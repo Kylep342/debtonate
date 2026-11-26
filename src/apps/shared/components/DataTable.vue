@@ -55,16 +55,16 @@ const handleExportJson = (): void => {
 </script>
 
 <template>
-  <div class="card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-5 flex flex-col gap-3.5 flex-1 min-h-0">
+  <div class="card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4 flex flex-col gap-3 flex-1 min-h-0">
     <!-- Header with Title, Subtitle, and Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-3 shrink-0">
-      <div>
-        <h3 class="text-base sm:text-lg font-bold text-base-content tracking-tight">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-sm sm:text-base font-bold text-base-content tracking-tight truncate">
           {{ title }}
         </h3>
         <p
           v-if="subtitle"
-          class="text-xs text-base-content/60 mt-0.5"
+          class="text-xs text-base-content/60 mt-0.5 truncate"
         >
           {{ subtitle }}
         </p>

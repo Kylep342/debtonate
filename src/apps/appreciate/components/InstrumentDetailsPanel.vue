@@ -117,18 +117,19 @@ watch(
 <template>
   <base-modal
     :id="constants.INSTRUMENT_DETAILS_ID"
-    :max-width="'4xl'"
+    :max-width="'5xl'"
+    :body-classes="['p-2.5', 'sm:p-4', 'flex', 'flex-col']"
     composite-size="details"
     @exit="state.unviewInstrument"
   >
     <template #header>
-      <div class="flex flex-col min-w-0 pr-2">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 pr-2">
         <h2 class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate">
           {{ panelTitle }}
         </h2>
         <p
           v-if="panelSubtitle"
-          class="hidden sm:block text-xs text-base-content/60 font-mono truncate mt-0.5"
+          class="hidden sm:block text-xs text-base-content/70 font-mono truncate"
         >
           {{ panelSubtitle }}
         </p>
@@ -142,33 +143,33 @@ watch(
         x
       </base-button>
     </template>
-    <template #body>
+    <template #subHeader>
       <div
         v-if="currentInstrument"
-        class="flex flex-col gap-3 sm:gap-4 flex-1 min-h-0 h-full"
+        class="flex flex-col gap-2.5"
       >
-        <!-- Top Stat Ribbon -->
-        <div class="bg-base-200/50 rounded-xl p-3.5 border border-base-content/10 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shrink-0">
+        <!-- Compact Stat Ribbon -->
+        <div class="bg-base-200/50 rounded-xl px-3.5 py-2.5 border border-base-content/10 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 text-xs">
           <div>
-            <span class="text-base-content/60 text-[11px] block">Current Balance</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-base-content">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Current Balance</span>
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ globalOptions.Money(currentInstrument.currentBalance) }}
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">Expected Return</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-primary">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Expected Return</span>
+            <span class="font-mono font-bold text-sm leading-snug text-primary mt-0.5 block">
               {{ (currentInstrument.annualRate * 100).toFixed(2) }}%
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">Annual Limit</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-base-content">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Annual Limit</span>
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ currentInstrument.annualLimit ? globalOptions.Money(currentInstrument.annualLimit) : 'No Limit' }}
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">Current Phase</span>
+            <span class="text-base-content/60 text-[11px] leading-tight block">Current Phase</span>
             <span class="badge badge-sm badge-primary uppercase text-[10px] mt-0.5 whitespace-nowrap tracking-wider font-semibold">
               {{ isCareerPhase ? 'Accumulation' : 'Retirement' }}
             </span>
@@ -176,7 +177,7 @@ watch(
         </div>
 
         <!-- Paired Navigation Tabs & Budget Dropdown -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2 shrink-0">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div class="tabs tabs-boxed bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex">
             <button
               type="button"
@@ -196,17 +197,23 @@ watch(
             </button>
           </div>
 
-          <div class="flex items-center justify-between sm:justify-end gap-2">
+          <div class="flex items-center justify-between sm:justify-end gap-1.5">
             <span class="text-xs text-base-content/60 font-medium">Budget:</span>
             <base-menu
               :text="budgetDropdownLabel"
               :buttons="budgetDropdownButtons"
-              :classes="['btn-sm', 'btn-outline']"
+              :classes="['btn-xs', 'sm:btn-sm', 'btn-outline']"
               align="end"
             />
           </div>
         </div>
-
+      </div>
+    </template>
+    <template #body>
+      <div
+        v-if="currentInstrument"
+        class="flex flex-col flex-1 min-h-0 h-full"
+      >
         <!-- Tab 1: Amortization Schedule (Direct Table, No Pivot Tabs) -->
         <div
           v-if="activeView === 'amortization'"

@@ -6,7 +6,7 @@ const props = withDefaults(
     id: string;
     bodyClasses?: string[];
     boxClasses?: string[];
-    maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | 'fit';
+    maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | 'fit';
     compositeSize?: 'auto' | 'details' | 'share';
   }>(),
   {
@@ -39,6 +39,8 @@ const maxWidthClass = computed(() => {
       return 'max-w-4xl';
     case '5xl':
       return 'max-w-5xl';
+    case '6xl':
+      return 'max-w-6xl';
     case 'fit':
       return 'max-w-fit';
     default:
@@ -74,7 +76,7 @@ const compositeSizeClass = computed(() => {
         'sm:w-full',
         maxWidthClass,
         compositeSizeClass,
-        'max-h-[90vh]',
+        'max-h-[94vh]',
         'min-w-0',
         'overflow-hidden',
         'rounded-2xl',
@@ -92,7 +94,7 @@ const compositeSizeClass = computed(() => {
         style="-webkit-overflow-scrolling: touch;"
       >
         <template #cardTitle>
-          <header class="navbar bg-secondary px-4 sm:px-6 py-3.5 sm:py-4 border-b border-base-content/10 min-h-0 shrink-0">
+          <header class="navbar bg-secondary px-4 sm:px-6 py-2.5 sm:py-3 border-b border-base-content/10 min-h-0 shrink-0">
             <div class="flex-1 min-w-0">
               <slot name="header" />
             </div>
@@ -104,7 +106,7 @@ const compositeSizeClass = computed(() => {
           </header>
           <div
             v-if="$slots.subHeader"
-            class="px-3 sm:px-6 py-2 bg-base-100 border-b border-base-content/10 shrink-0"
+            class="px-3 sm:px-5 py-2.5 bg-base-100 border-b border-base-content/10 shrink-0"
           >
             <slot name="subHeader" />
           </div>
@@ -115,7 +117,7 @@ const compositeSizeClass = computed(() => {
         <template #cardActions>
           <div
             v-if="$slots.actions"
-            class="card-actions justify-end px-4 sm:px-6 py-3 bg-base-200/30 border-t border-base-content/10 shrink-0"
+            class="card-actions justify-end px-4 sm:px-6 py-2.5 bg-base-200/30 border-t border-base-content/10 shrink-0"
           >
             <menu class="flex items-center gap-2 m-0 p-0">
               <slot name="actions" />

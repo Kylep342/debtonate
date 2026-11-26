@@ -48,4 +48,15 @@ describe('BaseCard Component', () => {
     expect(classes).not.toContain('p-4');
     expect(classes).not.toContain('md:px-6');
   });
+
+  it('omits default min-w-0 on card root when custom min-w-* class is provided', () => {
+    const wrapper = mount(BaseCard, {
+      attrs: {
+        class: 'w-90 min-w-90'
+      }
+    });
+
+    expect(wrapper.classes()).toContain('min-w-90');
+    expect(wrapper.classes()).not.toContain('min-w-0');
+  });
 });

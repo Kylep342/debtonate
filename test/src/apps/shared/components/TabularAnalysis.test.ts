@@ -217,4 +217,45 @@ describe('TabularAnalysis Component', () => {
     expect(wrapper.emitted('deleteItem')![0]).toEqual(['b2']);
     expect(wrapper.emitted('selectBaseline')).toBeFalsy();
   });
+
+  it('allows collapsing and expanding summary highlight cards and uses compact table-sm density', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    setActivePinia(pinia);
+
+    const wrapper = mount(TabularAnalysis, {
+      props: {
+        analysis: {
+          'Total Interest': { b1: '$4,000', b2: '$2,000' },
+          'Periods to Payoff': { b1: '60', b2: '40' },
+        },
+        items: mockItems as any,
+        title: 'Compact Analysis',
+        getItemName: mockGetItemName,
+      },
+      global: {
+        plugins: [pinia],
+      },
+    });
+
+    await nextTick();
+
+    expect(wrapper.find('table').classes()).toContain('table-sm');
+    expect(wrapper.text()).toContain('Lowest Total Interest');
+
+    const toggleBtn = wrapper.find('#btn-toggle-highlights');
+    expect(toggleBtn.exists()).toBe(true);
+    expect(toggleBtn.text()).toBe('Hide Highlights');
+
+    await toggleBtn.trigger('click');
+    await nextTick();
+
+    expect(toggleBtn.text()).toBe('Show Highlights');
+    expect(wrapper.text()).not.toContain('Lowest Total Interest');
+
+    await toggleBtn.trigger('click');
+    await nextTick();
+
+    expect(toggleBtn.text()).toBe('Hide Highlights');
+    expect(wrapper.text()).toContain('Lowest Total Interest');
+  });
 });

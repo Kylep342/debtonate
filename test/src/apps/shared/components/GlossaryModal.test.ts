@@ -35,7 +35,10 @@ describe('GlossaryModal Component', () => {
     });
 
     expect(wrapper.text()).toContain('Financial Glossary & Guide');
+    expect(wrapper.find('.modal-box').classes()).toContain('max-w-3xl');
+    expect(wrapper.find('.modal-box').classes()).toContain('modal-composite-details');
     expect(wrapper.find(`#${elementIds.INPUT_GLOSSARY_SEARCH}`).exists()).toBe(true);
+    expect(wrapper.find(`.card-body #${elementIds.INPUT_GLOSSARY_SEARCH}`).exists()).toBe(false);
     expect(wrapper.text()).toContain('Principal');
     expect(wrapper.text()).toContain('Snowball Method');
   });

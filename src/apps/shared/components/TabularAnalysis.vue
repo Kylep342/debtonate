@@ -32,6 +32,7 @@ const emit = defineEmits<{
 }>();
 
 const showDeltas = ref(Boolean(props.baselineId));
+const highlightsExpanded = ref(true);
 
 watch(
   () => props.baselineId,
@@ -412,21 +413,31 @@ const handleExportJson = (): void => {
 </script>
 
 <template>
-  <div class="card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-5 flex flex-col gap-3.5 flex-1 min-h-0">
+  <div class="card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4 flex flex-col gap-3 flex-1 min-h-0">
     <!-- Header with Title, Subtitle, and Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-3 shrink-0">
-      <div>
-        <h3 class="text-base sm:text-lg font-bold text-base-content tracking-tight">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-sm sm:text-base font-bold text-base-content tracking-tight truncate">
           {{ title }}
         </h3>
         <p
           v-if="subtitle"
-          class="text-xs text-base-content/60 mt-0.5"
+          class="text-xs text-base-content/60 mt-0.5 truncate"
         >
           {{ subtitle }}
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button
+          v-if="showSummaryCards && summaryHighlights.length > 0"
+          :id="elementIds.BTN_TOGGLE_HIGHLIGHTS"
+          type="button"
+          class="btn btn-xs transition-all"
+          :class="highlightsExpanded ? 'btn-ghost border border-base-content/20 text-base-content/80' : 'btn-outline border-base-content/20 text-base-content/70'"
+          @click="highlightsExpanded = !highlightsExpanded"
+        >
+          {{ highlightsExpanded ? 'Hide Highlights' : 'Show Highlights' }}
+        </button>
         <button
           v-if="items.length >= 2"
           type="button"
@@ -460,28 +471,28 @@ const handleExportJson = (): void => {
 
     <!-- Summary Highlight Cards -->
     <div
-      v-if="showSummaryCards && summaryHighlights.length > 0"
-      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 shrink-0"
+      v-if="showSummaryCards && highlightsExpanded && summaryHighlights.length > 0"
+      class="grid grid-cols-1 sm:grid-cols-3 gap-2 shrink-0"
     >
       <div
         v-for="card in summaryHighlights"
         :key="card.label"
-        class="bg-base-200/50 rounded-xl p-2.5 border border-base-content/10 flex flex-col gap-1 shadow-xs"
+        class="bg-base-200/50 rounded-xl px-3 py-2 border border-base-content/10 flex flex-col gap-1 shadow-xs min-w-0"
       >
-        <div class="flex items-center justify-between text-[11px] text-base-content/60">
-          <span>{{ card.label }}</span>
-          <span class="badge badge-xs badge-success uppercase font-semibold text-[9px] py-0 px-1.5">Optimal</span>
+        <div class="flex items-center justify-between gap-2 text-[11px] text-base-content/60 min-w-0">
+          <span class="truncate">{{ card.label }}</span>
+          <span class="badge badge-xs badge-success uppercase font-semibold text-[9px] py-0 px-1.5 shrink-0">Optimal</span>
         </div>
-        <div class="flex items-baseline justify-between mt-0.5">
+        <div class="flex items-baseline justify-between gap-2 min-w-0">
           <span class="font-bold text-xs sm:text-sm text-base-content truncate">{{ card.winner }}</span>
-          <span class="font-mono text-xs font-bold text-primary shrink-0">{{ card.highlight }}</span>
+          <span class="font-mono text-xs sm:text-sm font-bold text-primary shrink-0">{{ card.highlight }}</span>
         </div>
       </div>
     </div>
 
     <!-- Dynamic Crosstab Table -->
     <div class="overflow-x-auto overflow-y-auto flex-1 min-h-0 rounded-xl border border-base-content/10">
-      <table class="table table-zebra table-pin-rows w-full text-xs sm:text-sm">
+      <table class="table table-sm table-zebra table-pin-rows w-full text-xs sm:text-sm">
         <thead class="bg-base-200/60">
           <tr>
             <th class="w-1/3 min-w-[160px] text-left font-bold text-base-content">

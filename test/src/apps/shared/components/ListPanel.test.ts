@@ -41,6 +41,10 @@ describe('ListPanel Component', () => {
     });
 
     expect(wrapper.find('h2').text()).toBe('My Panel');
+    expect(wrapper.classes()).toContain('w-90');
+    expect(wrapper.classes()).toContain('min-w-90');
+    expect(wrapper.classes()).toContain('shrink-0');
+    expect(wrapper.classes()).not.toContain('min-w-0');
 
     // Check buttons
     const buttons = wrapper.findAll('button');

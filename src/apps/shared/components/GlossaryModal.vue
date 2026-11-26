@@ -66,11 +66,13 @@ const categoryButtons = computed<Button[]>(() =>
 <template>
   <base-modal
     :id="id"
-    :body-classes="['p-4', 'max-w-2xl']"
+    :max-width="'3xl'"
+    :body-classes="['p-3', 'sm:p-4']"
+    composite-size="details"
     @exit="globalOptions.closeGlossary"
   >
     <template #header>
-      <h3 class="text-lg md:text-xl font-bold">
+      <h3 class="text-base sm:text-lg font-bold">
         Financial Glossary & Guide
       </h3>
     </template>
@@ -78,17 +80,17 @@ const categoryButtons = computed<Button[]>(() =>
     <template #headerActions>
       <base-button
         :id="elementIds.BTN_GLOSSARY_CLOSE"
-        :class="['btn btn-circle btn-ghost']"
+        :class="['btn btn-circle btn-ghost btn-sm']"
         @click="globalOptions.closeGlossary"
       >
         x
       </base-button>
     </template>
 
-    <template #body>
-      <div class="flex flex-col gap-3">
+    <template #subHeader>
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2">
         <!-- Search Bar -->
-        <div>
+        <div class="flex-1 min-w-0">
           <input
             :id="elementIds.INPUT_GLOSSARY_SEARCH"
             v-model="searchQuery"
@@ -99,69 +101,71 @@ const categoryButtons = computed<Button[]>(() =>
         </div>
 
         <!-- Category Filter Dropdown -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center shrink-0">
           <base-menu
             :text="currentCategoryLabel"
             :buttons="categoryButtons"
             :classes="['btn-secondary', 'btn-sm', 'brightness-90']"
-            align="start"
+            align="end"
           />
         </div>
+      </div>
+    </template>
 
-        <!-- Entries List -->
+    <template #body>
+      <!-- Entries List -->
+      <div
+        v-if="filteredEntries.length > 0"
+        class="flex flex-col gap-3"
+      >
         <div
-          v-if="filteredEntries.length > 0"
-          class="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-1"
+          v-for="entry in filteredEntries"
+          :key="entry.id"
+          class="bg-base-200/50 rounded-xl p-3.5 border border-base-content/10"
         >
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="font-bold text-sm md:text-base text-base-content">
+              {{ entry.title }}
+            </span>
+            <span
+              class="badge badge-sm uppercase text-[10px]"
+              :class="categoryBadgeClass(entry.category)"
+            >
+              {{ categoryLabel(entry.category) }}
+            </span>
+          </div>
+
+          <p class="text-xs md:text-sm text-base-content/80 mb-2">
+            {{ entry.definition }}
+          </p>
+
           <div
-            v-for="entry in filteredEntries"
-            :key="entry.id"
-            class="bg-base-200/50 rounded-lg p-3 border border-base-content/10"
+            v-if="entry.formula"
+            class="font-mono text-xs bg-base-300/60 px-2 py-1 rounded text-primary border border-base-content/10 inline-block mb-1"
           >
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="font-bold text-sm md:text-base text-base-content">
-                {{ entry.title }}
-              </span>
-              <span
-                class="badge badge-sm uppercase text-[10px]"
-                :class="categoryBadgeClass(entry.category)"
-              >
-                {{ categoryLabel(entry.category) }}
-              </span>
-            </div>
+            {{ entry.formula }}
+          </div>
 
-            <p class="text-xs md:text-sm text-base-content/80 mb-2">
-              {{ entry.definition }}
-            </p>
-
-            <div
-              v-if="entry.formula"
-              class="font-mono text-xs bg-base-300/60 px-2 py-1 rounded text-primary border border-base-content/10 inline-block mb-1"
-            >
-              {{ entry.formula }}
-            </div>
-
-            <div
-              v-if="entry.strategyTip"
-              class="mt-2 text-xs bg-primary/15 text-base-content px-2 py-1.5 rounded border border-primary/20"
-            >
-              <span class="font-semibold text-primary">Strategy Tip:</span> {{ entry.strategyTip }}
-            </div>
+          <div
+            v-if="entry.strategyTip"
+            class="mt-2 text-xs bg-primary/15 text-base-content px-2 py-1.5 rounded border border-primary/20"
+          >
+            <span class="font-semibold text-primary">Strategy Tip:</span> {{ entry.strategyTip }}
           </div>
         </div>
+      </div>
 
-        <!-- Empty State -->
-        <div
-          v-else
-          class="text-center py-8 text-base-content/60"
-        >
-          <p class="text-base font-semibold">
-            No terms found matching "{{ searchQuery }}"
-          </p>
-          <p class="text-xs mt-1">
-            Try searching for another term or selecting "All Terms".
-          </p>
-        </div>
+      <!-- Empty State -->
+      <div
+        v-else
+        class="text-center py-8 text-base-content/60"
+      >
+        <p class="text-base font-semibold">
+          No terms found matching "{{ searchQuery }}"
+        </p>
+        <p class="text-xs mt-1">
+          Try searching for another term or selecting "All Terms".
+        </p>
       </div>
     </template>
 

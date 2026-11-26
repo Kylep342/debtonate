@@ -138,18 +138,19 @@ const onSelectBaseline = (id: string) => {
 <template>
   <base-modal
     :id="constants.BUDGET_DETAILS_ID"
-    :max-width="'4xl'"
+    :max-width="'5xl'"
+    :body-classes="['p-2.5', 'sm:p-4', 'flex', 'flex-col']"
     composite-size="details"
     @exit="state.unviewBudget"
   >
     <template #header>
-      <div class="flex flex-col min-w-0 pr-2">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 pr-2">
         <h2 class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate">
           {{ panelTitle }}
         </h2>
         <p
           v-if="panelSubtitle"
-          class="hidden sm:block text-xs text-base-content/60 font-mono truncate mt-0.5"
+          class="hidden sm:block text-xs text-base-content/70 font-mono truncate"
         >
           {{ panelSubtitle }}
         </p>
@@ -163,34 +164,34 @@ const onSelectBaseline = (id: string) => {
         x
       </base-button>
     </template>
-    <template #body>
+    <template #subHeader>
       <div
         v-if="currentBudget"
-        class="flex flex-col gap-3 sm:gap-4 flex-1 min-h-0 h-full"
+        class="flex flex-col gap-2.5"
       >
-        <!-- Top Stat Ribbon -->
-        <div class="bg-base-200/50 rounded-xl p-3.5 border border-base-content/10 shadow-sm grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs shrink-0">
+        <!-- Compact Stat Ribbon -->
+        <div class="bg-base-200/50 rounded-xl px-3.5 py-2.5 border border-base-content/10 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-xs">
           <div>
-            <span class="text-base-content/60 text-[11px] block">
+            <span class="text-base-content/60 text-[11px] leading-tight block">
               {{ isCareerPhase ? 'Monthly Contribution' : 'Monthly Withdrawal' }}
             </span>
-            <span class="font-mono font-bold text-sm sm:text-base text-base-content">
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ globalOptions.Money(currentBudget.absolute) }}/mo
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">
+            <span class="text-base-content/60 text-[11px] leading-tight block">
               {{ isCareerPhase ? 'Extra Relative Budget' : 'Target Net Income' }}
             </span>
             <span
-              class="font-mono font-bold text-sm sm:text-base"
+              class="font-mono font-bold text-sm leading-snug mt-0.5 block"
               :class="isCareerPhase ? 'text-primary' : 'text-base-content'"
             >
               {{ isCareerPhase ? `+${globalOptions.Money(currentBudget.relative)}/mo` : `${globalOptions.Money(state.desiredNetIncome)}/mo` }}
             </span>
           </div>
-          <div class="col-span-2 sm:col-span-1 flex items-center justify-between sm:block border-t border-base-content/10 pt-2.5 sm:border-t-0 sm:pt-0">
-            <span class="text-base-content/60 text-[11px] block whitespace-nowrap">Planning Phase</span>
+          <div class="col-span-2 sm:col-span-1 flex items-center justify-between sm:block border-t border-base-content/10 pt-2 sm:border-t-0 sm:pt-0">
+            <span class="text-base-content/60 text-[11px] leading-tight block whitespace-nowrap">Planning Phase</span>
             <span class="badge badge-sm badge-primary uppercase text-[10px] mt-0 sm:mt-0.5 whitespace-nowrap tracking-wider font-semibold">
               {{ isCareerPhase ? 'Career Accumulation' : 'Retirement Drawdown' }}
             </span>
@@ -198,7 +199,7 @@ const onSelectBaseline = (id: string) => {
         </div>
 
         <!-- Paired Navigation Tabs & Instrument Dropdown -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2 shrink-0">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div class="tabs tabs-boxed bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex">
             <button
               type="button"
@@ -218,17 +219,23 @@ const onSelectBaseline = (id: string) => {
             </button>
           </div>
 
-          <div class="flex items-center justify-between sm:justify-end gap-2">
+          <div class="flex items-center justify-between sm:justify-end gap-1.5">
             <span class="text-xs text-base-content/60 font-medium">Instrument:</span>
             <base-menu
               :text="instrumentDropdownLabel"
               :buttons="instrumentDropdownButtons"
-              :classes="['btn-sm', 'btn-outline']"
+              :classes="['btn-xs', 'sm:btn-sm', 'btn-outline']"
               align="end"
             />
           </div>
         </div>
-
+      </div>
+    </template>
+    <template #body>
+      <div
+        v-if="currentBudget"
+        class="flex flex-col flex-1 min-h-0 h-full"
+      >
         <!-- Tab 1: Amortization Schedule (Direct Table, No Pivot Tabs) -->
         <div
           v-if="activeView === 'amortization'"

@@ -178,18 +178,19 @@ watch(
 <template>
   <base-modal
     :id="constants.LOAN_DETAILS_ID"
-    :max-width="'4xl'"
+    :max-width="'5xl'"
+    :body-classes="['p-2.5', 'sm:p-4', 'flex', 'flex-col']"
     composite-size="details"
     @exit="state.unviewLoan"
   >
     <template #header>
-      <div class="flex flex-col min-w-0 pr-2">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 pr-2">
         <h2 class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate">
           {{ panelTitle }}
         </h2>
         <p
           v-if="panelSubtitle"
-          class="hidden sm:block text-xs text-base-content/60 font-mono truncate mt-0.5"
+          class="hidden sm:block text-xs text-base-content/70 font-mono truncate"
         >
           {{ panelSubtitle }}
         </p>
@@ -203,34 +204,34 @@ watch(
         x
       </base-button>
     </template>
-    <template #body>
+    <template #subHeader>
       <div
         v-if="currentLoan && activeScenario"
-        class="flex flex-col gap-3 sm:gap-4 flex-1 min-h-0 h-full"
+        class="flex flex-col gap-2.5"
       >
-        <!-- Top Stat Ribbon -->
-        <div class="bg-base-200/50 rounded-xl p-3.5 border border-base-content/10 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shrink-0">
+        <!-- Compact Stat Ribbon -->
+        <div class="bg-base-200/50 rounded-xl px-3.5 py-2.5 border border-base-content/10 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 text-xs">
           <div>
-            <span class="text-base-content/60 text-[11px] block">Current Balance</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-base-content">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Current Balance</span>
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ globalOptions.Money(activeScenario.currentBalance) }}
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">Interest Rate</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-secondary">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Interest Rate</span>
+            <span class="font-mono font-bold text-sm leading-snug text-secondary mt-0.5 block">
               {{ (Number(activeScenario.annualRate) * 100).toFixed(2) }}% APR
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">Minimum Monthly</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-base-content">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Minimum Monthly</span>
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ globalOptions.Money(activeScenario.minPayment) }}
             </span>
           </div>
           <div>
-            <span class="text-base-content/60 text-[11px] block">Original Term</span>
-            <span class="font-mono font-bold text-sm sm:text-base text-base-content">
+            <span class="text-base-content/60 text-[11px] leading-tight block">Original Term</span>
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ activeScenario.termInYears }} Years
             </span>
           </div>
@@ -240,14 +241,14 @@ watch(
         <div
           v-if="!hasRefinancingScenarios"
           :id="elementIds.BAR_REFINANCE_PROMPT"
-          class="bg-secondary/10 border border-secondary/25 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shrink-0"
+          class="bg-secondary/10 border border-secondary/25 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
         >
-          <span class="text-base-content/80 font-medium">
+          <span class="text-base-content/80 font-medium truncate">
             Refinance this loan to see a head-to-head scenario comparison.
           </span>
           <base-button
             :id="elementIds.BTN_DETAILS_REFINANCE"
-            class="btn-xs btn-secondary self-end sm:self-auto shrink-0"
+            class="btn-xs btn-secondary shrink-0"
             @click="state.refinanceLoan(currentLoan.id)"
           >
             {{ constants.BTN_REFINANCE }}
@@ -255,7 +256,7 @@ watch(
         </div>
 
         <!-- Paired Navigation Tabs & Pivot Dropdowns -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2 shrink-0">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div class="tabs tabs-boxed bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex">
             <button
               type="button"
@@ -278,28 +279,34 @@ watch(
           <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
             <div
               v-if="hasRefinancingScenarios"
-              class="flex items-center gap-2"
+              class="flex items-center gap-1.5"
             >
               <span class="text-xs text-base-content/60 font-medium">Scenario:</span>
               <base-menu
                 :text="scenarioDropdownLabel"
                 :buttons="scenarioDropdownButtons"
-                :classes="['btn-sm', 'btn-outline']"
+                :classes="['btn-xs', 'sm:btn-sm', 'btn-outline']"
                 align="end"
               />
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
               <span class="text-xs text-base-content/60 font-medium">Budget:</span>
               <base-menu
                 :text="budgetDropdownLabel"
                 :buttons="budgetDropdownButtons"
-                :classes="['btn-sm', 'btn-outline']"
+                :classes="['btn-xs', 'sm:btn-sm', 'btn-outline']"
                 align="end"
               />
             </div>
           </div>
         </div>
-
+      </div>
+    </template>
+    <template #body>
+      <div
+        v-if="currentLoan && activeScenario"
+        class="flex flex-col flex-1 min-h-0 h-full"
+      >
         <!-- Tab 1: Amortization Schedule (Direct Table, No Pivot Tabs) -->
         <div
           v-if="activeView === 'amortization'"

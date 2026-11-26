@@ -157,9 +157,9 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
           isCollapsed ? 'rounded-b-xl' : '',
         ]"
       >
-        <div class="flex justify-between items-center gap-1.5 min-w-0">
-          <div class="flex flex-col min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 min-w-0 truncate">
+        <div class="flex justify-between items-center gap-1.5 w-full min-w-0">
+          <div class="flex flex-col min-w-0 flex-1 overflow-hidden">
+            <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
               <h2 :class="['cardHeaderTitle', 'truncate', 'min-w-0', 'font-bold', 'text-sm', 'sm:text-base', 'tracking-tight', 'text-base-content']">
                 {{ title }}
               </h2>
@@ -203,7 +203,7 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
     >
       <div
         v-if="showGraph"
-        class="bg-base-200/30 rounded-lg p-2 border border-base-content/5 mb-1"
+        class="bg-base-200/30 rounded-lg p-2 border border-base-content/5 mb-1 w-full min-w-0 overflow-hidden"
       >
         <h3
           v-if="graphHeader"

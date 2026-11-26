@@ -80,6 +80,28 @@ describe('BaseModal Component', () => {
     expect(shareWrapper.find('.modal-box').classes()).toContain('modal-composite-share');
   });
 
+  it('supports expanded maxWidth variants (5xl, 6xl) and renders subHeader slot outside card-body', () => {
+    const wrapper = mount(BaseModal, {
+      props: {
+        id: 'wide-modal',
+        maxWidth: '6xl',
+      },
+      slots: {
+        header: '<h2>Header</h2>',
+        subHeader: '<div class="pinned-toolbar">Toolbar</div>',
+        body: '<div class="meat-content">Meat</div>',
+      },
+      global: { components: { BaseCard } },
+    });
+
+    const modalBox = wrapper.find('.modal-box');
+    expect(modalBox.classes()).toContain('max-w-6xl');
+    expect(modalBox.classes()).toContain('max-h-[94vh]');
+    expect(wrapper.find('.pinned-toolbar').exists()).toBe(true);
+    expect(wrapper.find('.card-body .pinned-toolbar').exists()).toBe(false);
+    expect(wrapper.find('.card-body .meat-content').exists()).toBe(true);
+  });
+
   it('emits exit when the dialog is closed', async () => {
     const wrapper = mount(BaseModal, {
       props: {

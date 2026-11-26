@@ -97,9 +97,11 @@ watch(
   <div class="relative flex items-center justify-center w-full min-w-0 overflow-hidden my-1">
     <svg
       :id="elId"
+      width="220"
+      height="220"
       viewBox="0 0 220 220"
       :class="[
-        'w-full h-auto',
+        'w-full h-auto aspect-square',
         compact ? 'max-w-[136px] max-h-[136px]' : 'max-w-[180px] max-h-[180px]'
       ]"
     />

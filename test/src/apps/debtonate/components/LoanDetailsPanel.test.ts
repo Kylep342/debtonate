@@ -92,6 +92,10 @@ describe('LoanDetailsPanel Component', () => {
     // Verify title and stats
     expect(wrapper.text()).toContain('Auto Loan');
     expect(wrapper.text()).toContain('6.00% APR');
+    expect(wrapper.find('.modal-box').classes()).toContain('max-w-5xl');
+    // Controls and stats live in pinned subHeader outside scrollable card-body
+    expect(wrapper.find('.card-body .tabs-boxed').exists()).toBe(false);
+    expect(wrapper.find('.card-body #bar-refinance-prompt').exists()).toBe(false);
 
     // Conditional refinance prompt bar is visible when no refinancing scenarios exist
     const promptBar = wrapper.find('#bar-refinance-prompt');

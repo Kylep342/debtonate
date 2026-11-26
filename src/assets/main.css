@@ -91,6 +91,12 @@ p {
     max-width: 64rem;
     width: min(64rem, calc(100vw - 2rem));
   }
+  dialog.modal .modal-box.max-w-6xl,
+  .sm\:modal-middle :where(.modal-box).max-w-6xl,
+  .modal-middle :where(.modal-box).max-w-6xl {
+    max-width: 72rem;
+    width: min(72rem, calc(100vw - 2rem));
+  }
 }
 
 /* Multi-view modals: bound by composite minimum/maximum dimensions effective for the viewport */
@@ -102,9 +108,9 @@ dialog.modal .modal-box.modal-details-box,
 .sm\:modal-middle :where(.modal-box).modal-details-box,
 .modal-middle :where(.modal-box).modal-details-box,
 .modal-bottom :where(.modal-box).modal-details-box {
-  min-height: min(85vh, 46rem);
-  max-height: min(90vh, 48rem);
-  height: min(90vh, 48rem);
+  min-height: min(88vh, 52rem);
+  max-height: min(94vh, 64rem);
+  height: min(92vh, 62rem);
 }
 
 dialog.modal .modal-box.modal-composite-share,

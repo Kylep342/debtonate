@@ -16,6 +16,7 @@ const BTN_CARD_COLLAPSE_PREFIX = 'btn-card-collapse';
 const BTN_DELETE_SCENARIO_PREFIX = 'btn-delete-scenario';
 const BAR_REFINANCE_PROMPT = 'bar-refinance-prompt';
 const BTN_DETAILS_REFINANCE = 'btn-details-refinance';
+const BTN_TOGGLE_HIGHLIGHTS = 'btn-toggle-highlights';
 
 export default Object.freeze({
   GLOBAL_OPTIONS_ID,
@@ -23,6 +24,7 @@ export default Object.freeze({
   BTN_CARD_COLLAPSE_PREFIX,
   BTN_DELETE_SCENARIO_PREFIX,
   BTN_DETAILS_REFINANCE,
+  BTN_TOGGLE_HIGHLIGHTS,
   BTN_COPY_SHARE_LINK,
   BTN_EXPORT_SCHEDULE_CSV,
   BTN_EXPORT_SCHEDULE_JSON,

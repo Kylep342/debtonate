@@ -76,6 +76,7 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
   <base-modal
     :id="constants.OPTIONS_FORM_ID"
     :max-width="'2xl'"
+    :body-classes="['p-3', 'sm:p-4']"
     @exit="state.exitOptionsForm"
   >
     <template #header>
@@ -108,7 +109,7 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
       </div>
     </template>
     <template #body>
-      <div class="p-3 sm:p-4 flex flex-col gap-4 min-h-[480px] sm:min-h-[520px]">
+      <div class="flex flex-col gap-3 min-h-[480px] sm:min-h-[520px]">
         <!-- Privacy & Data Ownership Disclaimer -->
         <div
           v-if="activeTab === 'all' || activeTab === 'storage'"

@@ -23,7 +23,7 @@ const createButton: ComputedRef<Button> = computed(() => ({
 <template>
   <base-card
     :id="panelId"
-    :class="['bg-base-100', 'w-90', 'flex-none', 'h-full', 'min-h-0', 'flex', 'flex-col', 'min-w-0', 'max-w-full']"
+    :class="['bg-base-100', 'w-90', 'min-w-90', 'shrink-0', 'flex-none', 'h-full', 'min-h-0', 'flex', 'flex-col', 'max-w-full']"
     :body-classes="['p-2', 'md:px-3', 'overflow-hidden', 'flex', 'flex-col', 'flex-1', 'min-h-0', 'w-full', 'max-w-full']"
   >
     <template #cardTitle>

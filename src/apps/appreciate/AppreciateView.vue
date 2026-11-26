@@ -181,19 +181,19 @@ const tabClass = (tab: string) => [
       <template v-else>
         <InstrumentsPanel
           v-if="activeTab === 'instruments'"
-          :class="['!w-full']"
+          :class="['!w-full', '!min-w-0']"
           :active-tab="ref(activeTab)"
         />
         <BudgetsPanel
           v-if="activeTab === 'budgets'"
-          :class="['!w-full']"
+          :class="['!w-full', '!min-w-0']"
           :active-tab="ref(activeTab)"
         />
       </template>
 
       <div
         v-if="isDesktop || activeTab === 'analysis'"
-        :class="['flex-1', 'flex', 'flex-col', 'items-center', 'overflow-y-auto', 'min-h-0', 'h-full']"
+        :class="['flex-1', 'flex', 'flex-col', 'items-center', 'overflow-y-auto', 'overflow-x-hidden', 'min-w-0', 'min-h-0', 'h-full']"
         style="-webkit-overflow-scrolling: touch;"
       >
         <div

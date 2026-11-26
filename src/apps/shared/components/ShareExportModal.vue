@@ -132,13 +132,14 @@ const handleFileUpload = (event: Event): void => {
 <template>
   <base-modal
     :id="constants.SHARE_EXPORT_MODAL_ID"
-    :body-classes="['overflow-y-auto', 'max-w-2xl']"
+    :max-width="'2xl'"
+    :body-classes="['p-3', 'sm:p-4', 'overflow-y-auto']"
     composite-size="share"
     @exit="globalOptions.closeShareExport"
   >
     <template #header>
-      <div class="flex items-center gap-2 pl-4">
-        <h2 class="text-lg font-bold">
+      <div class="flex items-center gap-2 pl-2">
+        <h2 class="text-base sm:text-lg font-bold">
           {{ constants.SHARE_EXPORT_MODAL_TITLE }}
         </h2>
       </div>
@@ -147,7 +148,7 @@ const handleFileUpload = (event: Event): void => {
     <template #headerActions>
       <base-button
         :id="elementIds.BTN_SHARE_EXPORT_CLOSE"
-        :class="['btn btn-circle btn-ghost']"
+        :class="['btn btn-circle btn-ghost btn-sm']"
         @click="globalOptions.closeShareExport"
       >
         x
@@ -155,7 +156,7 @@ const handleFileUpload = (event: Event): void => {
     </template>
 
     <template #body>
-      <div class="p-2 space-y-4 min-h-[22rem]">
+      <div class="space-y-3 min-h-[20rem]">
         <!-- Navigation Tabs -->
         <div class="flex flex-wrap gap-1">
           <button
