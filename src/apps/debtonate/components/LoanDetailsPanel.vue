@@ -73,13 +73,26 @@ const amortizationSubtitle: ComputedRef<string> = computed(() => {
   return state.buildAmortizationTableSubtitle(activeScenario.value, currentBudget.value);
 });
 
+const nominalPaymentSchedule: ComputedRef<paymentTypes.PaymentSchedule | undefined> = computed(() => {
+  if (!globalOptions.deflateAllMoney || !activeScenario.value || !viewedItemId.value) {
+    return undefined;
+  }
+  return state.getNominalPaymentSchedule?.(activeScenario.value.id, viewedItemId.value);
+});
+
 const tableRows: ComputedRef<{}[]> = computed(() => {
   if (!paymentSchedule.value) return [];
+  if (globalOptions.deflateAllMoney && nominalPaymentSchedule.value?.amortizationSchedule?.length) {
+    return state.amortizationTableRows(nominalPaymentSchedule.value, paymentSchedule.value);
+  }
   return state.amortizationTableRows(paymentSchedule.value);
 });
 
 const tableFooter: ComputedRef<{}> = computed(() => {
   if (!paymentSchedule.value) return [];
+  if (globalOptions.deflateAllMoney && nominalPaymentSchedule.value?.amortizationSchedule?.length) {
+    return state.amortizationTableTotals(nominalPaymentSchedule.value, paymentSchedule.value);
+  }
   return state.amortizationTableTotals(paymentSchedule.value);
 });
 
@@ -92,6 +105,20 @@ const panelTitle = computed(() => (
 const panelSubtitle = computed(() => (
   activeScenario.value ? state.buildLoanSubtitle(activeScenario.value) : ''
 ));
+
+const paymentWorthAtPayoff = computed<string | null>(() => {
+  if (
+    !activeScenario.value ||
+    !globalOptions.deflateAllMoney ||
+    (globalOptions.inflationRateBigInt ?? 0n) <= 0n ||
+    typeof globalOptions.deflate !== 'function'
+  ) {
+    return null;
+  }
+  const periods = paymentSchedule.value?.amortizationSchedule?.length || 0;
+  if (periods <= 0) return null;
+  return `${globalOptions.Money(globalOptions.deflate(Number(activeScenario.value.minPayment), periods))}/mo`;
+});
 
 const activeView = ref<'amortization' | 'comparative'>('amortization');
 
@@ -228,6 +255,12 @@ watch(
             <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ globalOptions.Money(activeScenario.minPayment) }}
             </span>
+            <span
+              v-if="paymentWorthAtPayoff"
+              class="font-mono text-[11px] leading-tight text-base-content/60 mt-0.5 block"
+            >
+              Worth {{ paymentWorthAtPayoff }} at payoff (CYM)
+            </span>
           </div>
           <div>
             <span class="text-base-content/60 text-[11px] leading-tight block">Original Term</span>
@@ -315,6 +348,7 @@ watch(
           <data-table
             :title="amortizationTitle"
             :subtitle="amortizationSubtitle"
+            :note="globalOptions.amortizationInflationNote"
             :headers="state.amortizationTableHeaders"
             :rows="tableRows"
             :totals="tableFooter"

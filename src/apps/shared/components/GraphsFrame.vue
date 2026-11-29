@@ -71,6 +71,13 @@ watch(() => props.watchedItems, (newItems) => {
     setViewedItemId(props.initialItemId);
   }
 });
+
+watch(() => props.graphs, (newGraphs) => {
+  const isExtra = props.extraViewIds?.includes(viewedGraphId.value);
+  if (!isExtra && !newGraphs[viewedGraphId.value]) {
+    viewedGraphId.value = props.initialGraphId;
+  }
+});
 </script>
 
 <template>

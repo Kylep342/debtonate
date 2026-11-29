@@ -54,7 +54,7 @@ const initializeChart = () => {
 
   const pie = d3.pie<Arc>()
     .sort(null)
-    .value(d => d.value);
+    .value(d => Math.max(0, Number(d.value) || 0));
 
   const positiveSlices = props.graph.filter(d => Number(d.value) > 0).length;
 

@@ -1,6 +1,6 @@
 import * as d3 from 'd3';
-import { loan, payments, paymentTypes, sorting } from 'moneyfunx';
-import { defineStore } from 'pinia';
+import { inflation, loan, payments, paymentTypes, sorting } from 'moneyfunx';
+import { acceptHMRUpdate, defineStore } from 'pinia';
 import { computed, ref, Ref, ComputedRef } from 'vue';
 
 import constants from '@/apps/debtonate/constants/constants';
@@ -64,6 +64,7 @@ export interface DebtonateCoreGetters {
   paymentSchedules: ComputedRef<
     Record<string, Record<string, paymentTypes.PaymentSchedule>>
   >;
+  paymentValueGraphs: ComputedRef<GraphConfig<LineGraphContent>>;
   percentOfPaymentAsPrincipalGraphs: ComputedRef<GraphConfig<LineGraphContent>>;
   periodLabel: ComputedRef<string>;
   rawTotalMinPayment: ComputedRef<number>;
@@ -87,10 +88,12 @@ export interface DebtonateCoreGetters {
 
 export interface DebtonateCoreActions {
   amortizationTableRows: (
-    schedule: paymentTypes.PaymentSchedule
+    schedule: paymentTypes.PaymentSchedule,
+    counterpartSchedule?: paymentTypes.PaymentSchedule
   ) => Record<string, string>[];
   amortizationTableTotals: (
-    schedule: paymentTypes.PaymentSchedule
+    schedule: paymentTypes.PaymentSchedule,
+    counterpartSchedule?: paymentTypes.PaymentSchedule
   ) => Record<string, string>;
   avalanche: () => UIDebtLoan[];
   buildAmortizationTableSubtitle: (
@@ -158,6 +161,10 @@ export interface DebtonateCoreActions {
     loanId: string,
     budgetId: string
   ) => paymentTypes.PaymentSchedule;
+  getNominalPaymentSchedule: (
+    loanId: string,
+    budgetId: string
+  ) => paymentTypes.PaymentSchedule;
   importState: (data: Record<string, any>) => void;
   loadState: () => void;
   openBudgetForm: () => void;
@@ -217,20 +224,23 @@ function toUILoan(biLoan: loan.Loan): UIDebtLoan {
   };
 }
 
+function toFloatSinglePaymentSchedule(entry: any): any {
+  return {
+    lifetimeInterest: Number(entry.lifetimeInterest) / 100,
+    lifetimePrincipal: Number(entry.lifetimePrincipal) / 100,
+    amortizationSchedule: entry.amortizationSchedule.map((record: any) => ({
+      period: record.period,
+      principal: Number(record.principal) / 100,
+      interest: Number(record.interest) / 100,
+      principalRemaining: Number(record.principalRemaining) / 100,
+    })),
+  };
+}
+
 function toFloatSchedule(biSchedule: any): any {
   const floatSchedule: any = {};
   Object.keys(biSchedule).forEach((key) => {
-    const entry = biSchedule[key];
-    floatSchedule[key] = {
-      lifetimeInterest: Number(entry.lifetimeInterest) / 100,
-      lifetimePrincipal: Number(entry.lifetimePrincipal) / 100,
-      amortizationSchedule: entry.amortizationSchedule.map((record: any) => ({
-        period: record.period,
-        principal: Number(record.principal) / 100,
-        interest: Number(record.interest) / 100,
-        principalRemaining: Number(record.principalRemaining) / 100,
-      })),
-    };
+    floatSchedule[key] = toFloatSinglePaymentSchedule(biSchedule[key]);
   });
   return floatSchedule;
 }
@@ -239,6 +249,19 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   // dependent stores
 
   const globalOptions = useGlobalOptionsStore();
+
+  const lensLoansPaymentSchedule = (
+    biSchedule: paymentTypes.LoansPaymentSchedule
+  ): paymentTypes.LoansPaymentSchedule => (
+    globalOptions.deflateAllMoney
+      ? inflation.deflateLoansPaymentSchedule(
+          biSchedule,
+          globalOptions.inflationRateBigInt,
+          constants.PERIODS_PER_YEAR,
+          globalOptions.inflationOptions
+        )
+      : biSchedule
+  );
 
   /** STATE */
 
@@ -375,10 +398,13 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           const biScenario = toBigIntLoan(scenario);
           const rawBiPayment = BigInt(Math.round(payment * 100));
           const biPayment = rawBiPayment < biScenario.minPayment ? biScenario.minPayment : rawBiPayment;
-          const paymentSchedule = payments.payLoans(
-            [biScenario],
-            biPayment,
-            false
+          const paymentSchedule = lensLoansPaymentSchedule(
+            payments.payLoans(
+              [biScenario],
+              biPayment,
+              false,
+              0
+            )
           );
           schedules[parentLoanId][scenario.id] = <PaymentScenario>{
             paymentAmount: payment,
@@ -398,10 +424,12 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     const parentLoan = getLoan(parentLoanId);
     if (!parentLoan) return analysis;
 
+    const showPaymentWorth = globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n;
     const metrics = [
       'Current Balance',
       'Interest Rate',
       'Monthly Payment',
+      ...(showPaymentWorth ? ['Payment Worth at Payoff (CYM)'] : []),
       'Total Interest',
       'Total Fees',
       'Total Cost',
@@ -420,22 +448,31 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     scenarios.forEach(scenario => {
       const schedule = getPaymentSchedule(scenario.id, budgetId);
       const principal = scenario.currentBalance;
+      const paidPrincipal = globalOptions.deflateAllMoney
+        ? Number(schedule.lifetimePrincipal)
+        : principal;
       const interest = Number(schedule.lifetimeInterest);
       const fees = scenario.fees || 0;
-      const total = principal + interest + fees;
+      const total = paidPrincipal + interest + fees;
       const basePayment = scenario.id === parentLoanId
         ? parentLoan.minPayment
         : refinancingScenarioPayment(parentLoan, scenario);
       const monthlyPayment = basePayment + extraPayment;
+      const payoffPeriods = schedule.amortizationSchedule.length;
 
       analysis['Current Balance'][scenario.id] = globalOptions.Money(principal);
       analysis['Interest Rate'][scenario.id] = globalOptions.Percent(Number(scenario.annualRate) * 100);
       analysis['Monthly Payment'][scenario.id] = globalOptions.Money(monthlyPayment);
+      if (showPaymentWorth) {
+        analysis['Payment Worth at Payoff (CYM)'][scenario.id] = globalOptions.Money(
+          globalOptions.deflate(monthlyPayment, payoffPeriods)
+        );
+      }
       analysis['Total Interest'][scenario.id] = globalOptions.Money(interest);
       analysis['Total Fees'][scenario.id] = globalOptions.Money(fees);
       analysis['Total Cost'][scenario.id] = globalOptions.Money(total);
-      analysis['Interest/Principal Ratio'][scenario.id] = principal > 0 ? (interest / principal).toFixed(4) : '0.0000';
-      analysis['Periods to Payoff'][scenario.id] = schedule.amortizationSchedule.length;
+      analysis['Interest/Principal Ratio'][scenario.id] = paidPrincipal > 0 ? (interest / paidPrincipal).toFixed(4) : '0.0000';
+      analysis['Periods to Payoff'][scenario.id] = payoffPeriods;
     });
 
     return analysis;
@@ -453,9 +490,11 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       : getLoan(loanId) || loansWithScenarios.value.find((s) => s.id === loanId);
     if (!isTotals && !loan) return analysis;
 
+    const showPaymentWorth = globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n;
     const metrics = [
       isTotals ? 'Total Principal' : 'Current Balance',
       'Interest Rate',
+      ...(showPaymentWorth ? ['Payment Worth at Payoff (CYM)'] : []),
       'Total Interest',
       'Total Fees',
       'Total Cost',
@@ -473,16 +512,26 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
 
     monthlyBudgets.value.forEach(budget => {
       const schedule = getPaymentSchedule(loanId, budget.id);
+      const paidPrincipal = globalOptions.deflateAllMoney
+        ? Number(schedule.lifetimePrincipal)
+        : principal;
       const interest = Number(schedule.lifetimeInterest);
-      const total = principal + interest + fees;
+      const total = paidPrincipal + interest + fees;
+      const payoffPeriods = schedule.amortizationSchedule.length;
+      const constantPayment = isTotals ? budget.absolute : ((loan?.minPayment || 0) + budget.relative);
 
       analysis[isTotals ? 'Total Principal' : 'Current Balance'][budget.id] = globalOptions.Money(principal);
       analysis['Interest Rate'][budget.id] = rateStr;
+      if (showPaymentWorth) {
+        analysis['Payment Worth at Payoff (CYM)'][budget.id] = globalOptions.Money(
+          globalOptions.deflate(constantPayment, payoffPeriods)
+        );
+      }
       analysis['Total Interest'][budget.id] = globalOptions.Money(interest);
       analysis['Total Fees'][budget.id] = globalOptions.Money(fees);
       analysis['Total Cost'][budget.id] = globalOptions.Money(total);
-      analysis['Interest/Principal Ratio'][budget.id] = principal > 0 ? (interest / principal).toFixed(4) : '0.0000';
-      analysis['Periods to Payoff'][budget.id] = schedule.amortizationSchedule.length;
+      analysis['Interest/Principal Ratio'][budget.id] = paidPrincipal > 0 ? (interest / paidPrincipal).toFixed(4) : '0.0000';
+      analysis['Periods to Payoff'][budget.id] = payoffPeriods;
     });
 
     return analysis;
@@ -493,9 +542,11 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     const budget = getBudget(budgetId);
     if (!budget) return analysis;
 
+    const showPaymentWorth = globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n;
     const metrics = [
       'Current Balance',
       'Interest Rate',
+      ...(showPaymentWorth ? ['Payment Worth at Payoff (CYM)'] : []),
       'Total Interest',
       'Total Fees',
       'Total Cost',
@@ -515,18 +566,28 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       const schedule = getPaymentSchedule(loanItem.id, budgetId);
       const isTotals = loanItem.id === constants.TOTALS;
       const principal = isTotals ? totalCurrentBalance.value : loanItem.currentBalance;
+      const paidPrincipal = globalOptions.deflateAllMoney
+        ? Number(schedule.lifetimePrincipal)
+        : principal;
       const rateStr = isTotals ? '-' : globalOptions.Percent(Number(loanItem.annualRate) * 100);
       const fees = isTotals ? totalFees.value : (loanItem.fees || 0);
       const interest = Number(schedule.lifetimeInterest);
-      const total = principal + interest + fees;
+      const total = paidPrincipal + interest + fees;
+      const payoffPeriods = schedule.amortizationSchedule.length;
+      const constantPayment = isTotals ? budget.absolute : (loanItem.minPayment + budget.relative);
 
       analysis['Current Balance'][loanItem.id] = globalOptions.Money(principal);
       analysis['Interest Rate'][loanItem.id] = rateStr;
+      if (showPaymentWorth) {
+        analysis['Payment Worth at Payoff (CYM)'][loanItem.id] = globalOptions.Money(
+          globalOptions.deflate(constantPayment, payoffPeriods)
+        );
+      }
       analysis['Total Interest'][loanItem.id] = globalOptions.Money(interest);
       analysis['Total Fees'][loanItem.id] = globalOptions.Money(fees);
       analysis['Total Cost'][loanItem.id] = globalOptions.Money(total);
-      analysis['Interest/Principal Ratio'][loanItem.id] = principal > 0 ? (interest / principal).toFixed(4) : '0.0000';
-      analysis['Periods to Payoff'][loanItem.id] = schedule.amortizationSchedule.length;
+      analysis['Interest/Principal Ratio'][loanItem.id] = paidPrincipal > 0 ? (interest / paidPrincipal).toFixed(4) : '0.0000';
+      analysis['Periods to Payoff'][loanItem.id] = payoffPeriods;
     });
 
     return analysis;
@@ -556,16 +617,27 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   );
 
   // Payments
+  const nominalPaymentBiScenarios: ComputedRef<
+    Record<string, paymentTypes.LoansPaymentSchedule>
+  > = computed(() => {
+    const scenarios: Record<string, paymentTypes.LoansPaymentSchedule> = {};
+    monthlyBudgets.value.forEach((budget) => {
+      const biLoans = loans.value.map(toBigIntLoan);
+      scenarios[budget.id] = payments.payLoans(
+        biLoans,
+        BigInt(Math.round(budget.absolute * 100)),
+        reducePayments.value,
+        0
+      );
+    });
+    return scenarios;
+  });
+
   const paymentScenarios: ComputedRef<Record<string, PaymentScenario>> = computed(
     () => {
       const scenarios: Record<string, PaymentScenario> = {};
       monthlyBudgets.value.forEach((budget) => {
-        const biLoans = loans.value.map(toBigIntLoan);
-        const biSchedule = payments.payLoans(
-          biLoans,
-          BigInt(Math.round(budget.absolute * 100)),
-          reducePayments.value
-        );
+        const biSchedule = lensLoansPaymentSchedule(nominalPaymentBiScenarios.value[budget.id]);
         scenarios[budget.id] = <PaymentScenario>{
           paymentAmount: budget.relative,
           paymentSchedule: toFloatSchedule(biSchedule),
@@ -606,10 +678,34 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     globalOptions.periodsAsDates ? d3.scaleTime : d3.scaleLinear
   );
 
+  const isInflationHoverActive: ComputedRef<boolean> = computed(
+    () => globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n
+  );
+
+  const getBudgetHoverLineName = (id: string, period?: number): string => {
+    const base = getBudgetAbsoluteRate(id);
+    if (!isInflationHoverActive.value || !period || period <= 0) {
+      return base;
+    }
+    const budget = getBudget(id);
+    if (!budget) return base;
+    return `${base} (${globalOptions.Money(globalOptions.deflate(budget.absolute, period))})`;
+  };
+
+  const getNominalInterestUpToPeriod = (
+    loanId: string,
+    budgetId: string,
+    period: number
+  ): number =>
+    getNominalPaymentSchedule(loanId, budgetId)
+      .amortizationSchedule.slice(0, period)
+      .reduce((acc, record) => acc + Number(record.interest), 0);
+
   // graph data
   const balancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
     () => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
       loansWithTotals.value.forEach((loan: UIDebtLoan) => {
         graphs[loan.id] = <LineGraphContent>{
           config: {
@@ -622,9 +718,16 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         };
         monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
           const line: Point[] = [];
+          const nomSchedule = trackNominal
+            ? getNominalPaymentSchedule(loan.id, budget.id).amortizationSchedule
+            : undefined;
           getPaymentSchedule(loan.id, budget.id).amortizationSchedule.forEach(
-            (record: paymentTypes.PaymentRecord) => {
-              line.push({ x: record.period, y: Number(record.principalRemaining) });
+            (record: paymentTypes.PaymentRecord, idx: number) => {
+              const pt: Point = { x: record.period, y: Number(record.principalRemaining) };
+              if (trackNominal && nomSchedule?.[idx]) {
+                pt.nominalY = Number(nomSchedule[idx].principalRemaining);
+              }
+              line.push(pt);
             }
           );
           graphs[loan.id].lines[budget.id] = line;
@@ -637,19 +740,22 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         color: getBudgetColor,
         graphs: graphs,
         header: (loanId: string) =>
-          `Balances over Time by Budget - ${getLoanName(loanId)}`,
+          `Balances over Time by Budget${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
         lineName: getBudgetAbsoluteRate,
+        tooltipLineName: getBudgetHoverLineName,
         seriesLabel: () => 'Budget',
-        valueLabel: () => 'Balance',
+        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
         subheader: () =>
-          'Compare accelerated debt elimination timelines and debt-free milestones across payment plans',
+          globalOptions.deflateAllMoney
+            ? 'Compare accelerated debt elimination timelines in today\'s real purchasing power (CYM)'
+            : 'Compare accelerated debt elimination timelines and debt-free milestones across payment plans',
         x: globalOptions.Period,
         xFormat: (x: number | Date) => globalOptions.Period(x, true),
         xLabel: () => globalOptions.Time,
         xScale: graphXScale.value,
         y: (y: number) => y,
         yFormat: globalOptions.Money,
-        yLabel: () => 'Balance',
+        yLabel: () => `Balance${globalOptions.cymSuffix}`,
         yScale: d3.scaleLinear,
       };
     }
@@ -727,24 +833,49 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   const interestSavedGraphs: ComputedRef<GraphConfig<LineGraphContent>> =
     computed(() => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
 
       loansWithTotals.value.forEach((loan: UIDebtLoan) => {
         const lines = <ChartSeries<Point>>{};
         const maxX = getNumPayments(loan.id, constants.DEFAULT);
         const defaultInterest = getLifetimeInterest(loan.id, constants.DEFAULT);
+        const nomDefaultSchedule = trackNominal
+          ? getNominalPaymentSchedule(loan.id, constants.DEFAULT)
+          : undefined;
+        const nomDefaultInterest = nomDefaultSchedule
+          ? Number(nomDefaultSchedule.lifetimeInterest)
+          : undefined;
 
         monthlyBudgets.value
           .filter((budget: MonthlyBudget) => budget.id !== constants.DEFAULT)
           .forEach((budget: MonthlyBudget) => {
             const line: Point[] = [];
+            const nomBudgetRows = trackNominal
+              ? getNominalPaymentSchedule(loan.id, budget.id).amortizationSchedule
+              : undefined;
+            const nomDefaultRows = nomDefaultSchedule?.amortizationSchedule;
+            let nomDefaultCum = 0;
+            let nomBudgetCum = 0;
             getPaymentSchedule(loan.id, constants.DEFAULT).amortizationSchedule.forEach(
               (record: paymentTypes.PaymentRecord, index: number) => {
-                line.push({
+                const pt: Point = {
                   x: record.period,
                   y:
                     getInterestUpToPeriod(loan.id, constants.DEFAULT, index) -
                     getInterestUpToPeriod(loan.id, budget.id, index),
-                });
+                };
+                if (trackNominal) {
+                  if (index > 0) {
+                    if (nomDefaultRows?.[index - 1]) {
+                      nomDefaultCum += Number(nomDefaultRows[index - 1].interest);
+                    }
+                    if (nomBudgetRows?.[index - 1]) {
+                      nomBudgetCum += Number(nomBudgetRows[index - 1].interest);
+                    }
+                  }
+                  pt.nominalY = nomDefaultCum - nomBudgetCum;
+                }
+                line.push(pt);
               }
             );
             lines[budget.id] = line;
@@ -753,7 +884,11 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         // Benchmark reference line for interest paid on default payment (max ceiling line)
         const defaultInterestLine: Point[] = [];
         for (let p = 1; p <= maxX; p++) {
-          defaultInterestLine.push({ x: p, y: defaultInterest });
+          const pt: Point = { x: p, y: defaultInterest };
+          if (trackNominal && nomDefaultInterest !== undefined) {
+            pt.nominalY = nomDefaultInterest;
+          }
+          defaultInterestLine.push(pt);
         }
         lines['default_interest_ref'] = defaultInterestLine;
 
@@ -778,17 +913,25 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           id === 'default_interest_ref' ? 2.5 : 2,
         graphs: graphs,
         header: (loanId: string) =>
-          `Interest Saved over Time by Budget - ${getLoanName(loanId)}`,
+          `Interest Saved over Time by Budget${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
         lineName: (id: string) => {
           if (id === 'default_interest_ref') {
             return 'Default Payment (Saved | Paid)';
           }
           return getBudgetAbsoluteRate(id);
         },
+        tooltipLineName: (id: string, period?: number) => {
+          if (id === 'default_interest_ref') {
+            return 'Default Payment (Saved | Paid)';
+          }
+          return getBudgetHoverLineName(id, period);
+        },
         seriesLabel: () => 'Budget / Metric',
-        valueLabel: () => 'Saved | Paid',
+        valueLabel: () => `Saved | Paid${globalOptions.cymSuffix}`,
         subheader: () =>
-          'Calculate cumulative dollars saved and interest expense eliminated compared to minimum payments',
+          globalOptions.deflateAllMoney
+            ? 'Calculate cumulative real purchasing power saved and interest eliminated in today\'s dollars (CYM)'
+            : 'Calculate cumulative dollars saved and interest expense eliminated compared to minimum payments',
         x: globalOptions.Period,
         xFormat: (x: number) => globalOptions.Period(x, true),
         xLabel: () => globalOptions.Time,
@@ -806,7 +949,32 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           const paid = getInterestUpToPeriod(parentId, id, p);
           return `${globalOptions.Money(y)} | ${globalOptions.Money(paid)}`;
         },
-        yLabel: () => 'Interest Saved',
+        tooltipYFormat: (y: number, id?: string, period?: number, anchorId?: string, point?: Point) => {
+          if (!id || typeof id !== 'string') {
+            return globalOptions.Money(y);
+          }
+          if (id === 'default_interest_ref') {
+            const paidStr = isInflationHoverActive.value && point?.nominalY !== undefined
+              ? formatMoneyWithAlt(point.nominalY, y)
+              : globalOptions.Money(y);
+            return `${globalOptions.Money(0)} | ${paidStr}`;
+          }
+          const parentId = anchorId || selectedLoanId.value || constants.TOTALS;
+          const p = period !== undefined ? period : 0;
+          const paid = getInterestUpToPeriod(parentId, id, p);
+          if (isInflationHoverActive.value && point?.nominalY !== undefined) {
+            const nomPaid = getNominalInterestUpToPeriod(parentId, id, p);
+            const savedStr = point.nominalY === 0 && y === 0
+              ? globalOptions.Money(0)
+              : formatMoneyWithAlt(point.nominalY, y);
+            const paidStr = nomPaid === 0 && paid === 0
+              ? globalOptions.Money(0)
+              : formatMoneyWithAlt(nomPaid, paid);
+            return `${savedStr} | ${paidStr}`;
+          }
+          return `${globalOptions.Money(y)} | ${globalOptions.Money(paid)}`;
+        },
+        yLabel: () => `Interest Saved${globalOptions.cymSuffix}`,
         yScale: d3.scaleLinear,
       };
     });
@@ -815,6 +983,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     GraphConfig<LineGraphContent>
   > = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
 
     loansWithTotals.value.forEach((loan: UIDebtLoan) => {
       const lines = <ChartSeries<Point>>{};
@@ -823,14 +992,23 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
 
       monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
         const schedule = getPaymentSchedule(loan.id, budget.id);
+        const nomRows = trackNominal
+          ? getNominalPaymentSchedule(loan.id, budget.id).amortizationSchedule
+          : undefined;
         let cumInterest = 0;
+        let nomCumInterest = 0;
         const line: Point[] = [];
-        schedule.amortizationSchedule.forEach((record: paymentTypes.PaymentRecord) => {
+        schedule.amortizationSchedule.forEach((record: paymentTypes.PaymentRecord, idx: number) => {
           cumInterest += Number(record.interest);
-          line.push({
+          const pt: Point = {
             x: record.period,
             y: cumInterest,
-          });
+          };
+          if (trackNominal && nomRows?.[idx]) {
+            nomCumInterest += Number(nomRows[idx].interest);
+            pt.nominalY = nomCumInterest;
+          }
+          line.push(pt);
         });
         lines[budget.id] = line;
         const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
@@ -864,7 +1042,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       strokeWidth: (id: string) => (id === 'principal_ref' ? 2.5 : 2),
       graphs,
       header: (loanId: string) =>
-        `Cumulative Interest Paid over Time by Budget - ${getLoanName(loanId)}`,
+        `Cumulative Interest Paid over Time by Budget${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
       lineName: (id: string) => {
         if (id === 'principal_ref') {
           const parentId = selectedLoanId.value || constants.TOTALS;
@@ -874,17 +1052,28 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         }
         return getBudgetAbsoluteRate(id);
       },
+      tooltipLineName: (id: string, period?: number, anchorId?: string) => {
+        if (id === 'principal_ref') {
+          const parentId = anchorId || selectedLoanId.value || constants.TOTALS;
+          const parentLoan = getLoan(parentId);
+          const bal = parentLoan?.currentBalance || 0;
+          return `Loan Principal (${globalOptions.Money(bal)})`;
+        }
+        return getBudgetHoverLineName(id, period);
+      },
       seriesLabel: () => 'Budget / Metric',
-      valueLabel: () => 'Interest Paid',
+      valueLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Quantify total lifetime borrowing costs and track how extra payments prevent interest from exceeding principal',
+        globalOptions.deflateAllMoney
+          ? 'Quantify real inflation-adjusted lifetime borrowing costs in today\'s dollars (CYM)'
+          : 'Quantify total lifetime borrowing costs and track how extra payments prevent interest from exceeding principal',
       x: globalOptions.Period,
       xFormat: (x: number) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Cumulative Interest Paid',
+      yLabel: () => `Cumulative Interest Paid${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
@@ -928,6 +1117,8 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           loanId
         )}`,
       lineName: getBudgetAbsoluteRate,
+      tooltipLineName: getBudgetHoverLineName,
+      tooltipNote: () => globalOptions.amortizationInflationNote,
       seriesLabel: () => 'Budget',
       valueLabel: () => 'Principal %',
       subheader: () =>
@@ -943,9 +1134,39 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     };
   });
 
+  const getScenarioPaymentRate = (id: string, anchorId?: string): number => {
+    const parentId = anchorId || selectedLoanId.value || constants.TOTALS;
+    const parentLoan = getLoan(parentId);
+    if (!parentLoan) return 0;
+    if (id === parentId) {
+      return parentLoan.minPayment;
+    }
+    return refinancingSchedules.value[parentId]?.[id]?.paymentAmount || 0;
+  };
+
+  const getScenarioLineName = (id: string, anchorId?: string): string => {
+    const payment = getScenarioPaymentRate(id, anchorId);
+    if (payment > 0) {
+      const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
+      return `${globalOptions.Money(payment)}/${suffix}`;
+    }
+    return id;
+  };
+
+  const getScenarioHoverLineName = (id: string, period?: number, anchorId?: string): string => {
+    const base = getScenarioLineName(id, anchorId);
+    if (!isInflationHoverActive.value || !period || period <= 0) {
+      return base;
+    }
+    const payment = getScenarioPaymentRate(id, anchorId);
+    if (payment <= 0) return base;
+    return `${base} (${globalOptions.Money(globalOptions.deflate(payment, period))})`;
+  };
+
   const refinancingBalancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
     () => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
 
       loansWithTotals.value.forEach((parentLoan) => {
         const parentLoanId = parentLoan.id;
@@ -967,15 +1188,24 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
               refinancingSchedules.value[parentLoanId][scenario.id]
                 .paymentSchedule[scenario.id];
           }
+          const nomRows = trackNominal
+            ? getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
+            : undefined;
 
           maxX = Math.max(maxX, schedule.amortizationSchedule.length);
           maxY = Math.max(maxY, scenario.currentBalance);
 
           lines[scenario.id] = schedule.amortizationSchedule.map(
-            (record: paymentTypes.PaymentRecord) => ({
-              x: record.period,
-              y: Number(record.principalRemaining),
-            })
+            (record: paymentTypes.PaymentRecord, idx: number) => {
+              const pt: Point = {
+                x: record.period,
+                y: Number(record.principalRemaining),
+              };
+              if (trackNominal && nomRows?.[idx]) {
+                pt.nominalY = Number(nomRows[idx].principalRemaining);
+              }
+              return pt;
+            }
           );
         });
 
@@ -988,32 +1218,6 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           lines,
         };
       });
-
-      const getScenarioNameLocal = (id: string) => {
-        const parentId = selectedLoanId.value || constants.TOTALS;
-        const parentLoan = getLoan(parentId);
-        if (!parentLoan) return id;
-
-        let payment = 0;
-        if (id === parentId) {
-          const schedule = getPaymentSchedule(parentId, constants.DEFAULT);
-          payment =
-            Number(schedule.amortizationSchedule[0]?.principal || 0n) +
-              Number(schedule.amortizationSchedule[0]?.interest || 0n) ||
-            parentLoan.minPayment;
-        } else {
-          const scenarioData = refinancingSchedules.value[parentId][id];
-          if (scenarioData) {
-            payment = scenarioData.paymentAmount;
-          }
-        }
-
-        if (payment > 0) {
-          const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
-          return `${globalOptions.Money(payment)}/${suffix}`;
-        }
-        return id;
-      };
 
       return <GraphConfig<LineGraphContent>>{
         id: 'RefinancingBalances',
@@ -1031,19 +1235,22 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           return globalOptions.colorPalette[0];
         },
         graphs: graphs,
-        header: (loanId: string) => `Balance Comparison - ${getLoanName(loanId)}`,
-        lineName: getScenarioNameLocal,
+        header: (loanId: string) => `Balance Comparison${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
+        lineName: (id: string) => getScenarioLineName(id),
+        tooltipLineName: getScenarioHoverLineName,
         seriesLabel: () => 'Scenario',
-        valueLabel: () => 'Balance',
+        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
         subheader: () =>
-          'Compare payoff trajectory and debt elimination speed between current terms and refinancing offers',
+          globalOptions.deflateAllMoney
+            ? 'Compare real debt elimination trajectories in today\'s dollars (CYM) between current terms and refinancing offers'
+            : 'Compare payoff trajectory and debt elimination speed between current terms and refinancing offers',
         x: globalOptions.Period,
         xFormat: (x: number | Date) => globalOptions.Period(x, true),
         xLabel: () => globalOptions.Time,
         xScale: graphXScale.value,
         y: (y: number) => y,
         yFormat: globalOptions.Money,
-        yLabel: () => 'Balance',
+        yLabel: () => `Balance${globalOptions.cymSuffix}`,
         yScale: d3.scaleLinear,
       };
     }
@@ -1053,6 +1260,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     GraphConfig<LineGraphContent>
   > = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
 
     loansWithTotals.value.forEach((parentLoan) => {
       const parentLoanId = parentLoan.id;
@@ -1074,17 +1282,26 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
             refinancingSchedules.value[parentLoanId][scenario.id]
               .paymentSchedule[scenario.id];
         }
+        const nomRows = trackNominal
+          ? getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
+          : undefined;
 
         maxX = Math.max(maxX, schedule.amortizationSchedule.length);
 
         let cumulativeInterest = 0;
+        let nomCumulativeInterest = 0;
         lines[scenario.id] = schedule.amortizationSchedule.map(
-          (record: paymentTypes.PaymentRecord) => {
+          (record: paymentTypes.PaymentRecord, idx: number) => {
             cumulativeInterest += Number(record.interest);
-            return {
+            const pt: Point = {
               x: record.period,
               y: cumulativeInterest,
             };
+            if (trackNominal && nomRows?.[idx]) {
+              nomCumulativeInterest += Number(nomRows[idx].interest);
+              pt.nominalY = nomCumulativeInterest;
+            }
+            return pt;
           }
         );
         maxY = Math.max(maxY, cumulativeInterest);
@@ -1099,32 +1316,6 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         lines,
       };
     });
-
-    const getScenarioNameLocal = (id: string) => {
-      const parentId = selectedLoanId.value || constants.TOTALS;
-      const parentLoan = getLoan(parentId);
-      if (!parentLoan) return id;
-
-      let payment = 0;
-      if (id === parentId) {
-        const schedule = getPaymentSchedule(parentId, constants.DEFAULT);
-        payment =
-          Number(schedule.amortizationSchedule[0]?.principal || 0n) +
-            Number(schedule.amortizationSchedule[0]?.interest || 0n) ||
-          parentLoan.minPayment;
-      } else {
-        const scenarioData = refinancingSchedules.value[parentId][id];
-        if (scenarioData) {
-          payment = scenarioData.paymentAmount;
-        }
-      }
-
-      if (payment > 0) {
-        const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
-        return `${globalOptions.Money(payment)}/${suffix}`;
-      }
-      return id;
-    };
 
     return <GraphConfig<LineGraphContent>>{
       id: 'RefinancingInterestPaid',
@@ -1143,19 +1334,167 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       },
       graphs: graphs,
       header: (loanId: string) =>
-        `Interest Paid Comparison - ${getLoanName(loanId)}`,
-      lineName: getScenarioNameLocal,
+        `Interest Paid Comparison${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
+      lineName: (id: string) => getScenarioLineName(id),
+      tooltipLineName: getScenarioHoverLineName,
       seriesLabel: () => 'Scenario',
-      valueLabel: () => 'Interest Paid',
+      valueLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Compare total lifetime interest expense between your current loan and new refinancing proposals',
+        globalOptions.deflateAllMoney
+          ? 'Compare real inflation-adjusted lifetime interest expense (CYM) between your current loan and refinancing proposals'
+          : 'Compare total lifetime interest expense between your current loan and new refinancing proposals',
       x: globalOptions.Period,
       xFormat: (x: number | Date) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Interest Paid',
+      yLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
+      yScale: d3.scaleLinear,
+    };
+  });
+
+  const paymentValueGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
+    const graphs: Graphs<LineGraphContent> = {};
+    const trackNominal = isInflationHoverActive.value;
+    loansWithTotals.value.forEach((loan: UIDebtLoan) => {
+      const lines: ChartSeries<Point> = {};
+      let overallMaxX = 0;
+      let overallMaxY = 0;
+
+      monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
+        const line: Point[] = [];
+        const nomRows = trackNominal
+          ? getNominalPaymentSchedule(loan.id, budget.id).amortizationSchedule
+          : undefined;
+        getPaymentSchedule(loan.id, budget.id).amortizationSchedule.forEach(
+          (record: paymentTypes.PaymentRecord, idx: number) => {
+            const paymentVal = Number(record.principal) + Number(record.interest);
+            const pt: Point = { x: record.period, y: paymentVal };
+            if (trackNominal && nomRows?.[idx]) {
+              pt.nominalY = Number(nomRows[idx].principal) + Number(nomRows[idx].interest);
+            }
+            line.push(pt);
+            overallMaxY = Math.max(overallMaxY, paymentVal);
+          }
+        );
+        lines[budget.id] = line;
+        if (line.length > 0) {
+          overallMaxX = Math.max(overallMaxX, line[line.length - 1].x);
+        }
+      });
+
+      graphs[loan.id] = <LineGraphContent>{
+        config: {
+          minX: 1,
+          minY: 0,
+          maxX: overallMaxX,
+          maxY: overallMaxY * 1.1,
+        },
+        lines,
+      };
+    });
+
+    return <GraphConfig<LineGraphContent>>{
+      id: 'PaymentValue',
+      type: 'line',
+      color: getBudgetColor,
+      graphs,
+      header: (loanId: string) =>
+        `Real Payment Value over Time${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
+      lineName: getBudgetAbsoluteRate,
+      seriesLabel: () => 'Budget',
+      valueLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
+      subheader: () =>
+        `See how ${globalOptions.Percent(globalOptions.inflationFactor)}/yr inflation erodes the real purchasing power of your constant monthly payment over time`,
+      x: globalOptions.Period,
+      xFormat: (x: number | Date) => globalOptions.Period(x, true),
+      xLabel: () => globalOptions.Time,
+      xScale: graphXScale.value,
+      y: (y: number) => y,
+      yFormat: globalOptions.Money,
+      yLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
+      yScale: d3.scaleLinear,
+    };
+  });
+
+  const refinancingPaymentValueGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
+    const graphs: Graphs<LineGraphContent> = {};
+    const trackNominal = isInflationHoverActive.value;
+    loansWithTotals.value.forEach((parentLoan) => {
+      const parentLoanId = parentLoan.id;
+      const scenarios = [
+        parentLoan,
+        ...(refinancingScenarios.value[parentLoanId] || []),
+      ];
+
+      let maxX = 0;
+      let maxY = 0;
+      const lines: ChartSeries<Point> = {};
+
+      scenarios.forEach((scenario) => {
+        const schedule = scenario.id === parentLoanId
+          ? getPaymentSchedule(parentLoanId, constants.DEFAULT)
+          : refinancingSchedules.value[parentLoanId][scenario.id].paymentSchedule[scenario.id];
+        const nomRows = trackNominal
+          ? getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
+          : undefined;
+
+        maxX = Math.max(maxX, schedule.amortizationSchedule.length);
+        lines[scenario.id] = schedule.amortizationSchedule.map(
+          (record: paymentTypes.PaymentRecord, idx: number) => {
+            const paymentVal = Number(record.principal) + Number(record.interest);
+            maxY = Math.max(maxY, paymentVal);
+            const pt: Point = { x: record.period, y: paymentVal };
+            if (trackNominal && nomRows?.[idx]) {
+              pt.nominalY = Number(nomRows[idx].principal) + Number(nomRows[idx].interest);
+            }
+            return pt;
+          }
+        );
+      });
+
+      graphs[parentLoanId] = <LineGraphContent>{
+        config: {
+          minX: 1,
+          maxX,
+          minY: 0,
+          maxY: maxY * 1.1,
+        },
+        lines,
+      };
+    });
+
+    return <GraphConfig<LineGraphContent>>{
+      id: 'RefinancingPaymentValue',
+      type: 'line',
+      color: (id: string) => {
+        if (getLoan(id)) return globalOptions.colorPalette[0];
+        for (const scenarios of Object.values(refinancingScenarios.value)) {
+          const index = scenarios.findIndex((s) => s.id === id);
+          if (index !== -1) {
+            return globalOptions.colorPalette[
+              (index + 1) % globalOptions.colorPalette.length
+            ];
+          }
+        }
+        return globalOptions.colorPalette[0];
+      },
+      graphs,
+      header: (loanId: string) =>
+        `Real Payment Value Comparison${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
+      lineName: (id: string) => getScenarioLineName(id),
+      seriesLabel: () => 'Scenario',
+      valueLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
+      subheader: () =>
+        `Compare how ${globalOptions.Percent(globalOptions.inflationFactor)}/yr inflation reduces the real monthly payment burden of your current loan vs refinancing offers`,
+      x: globalOptions.Period,
+      xFormat: (x: number | Date) => globalOptions.Period(x, true),
+      xLabel: () => globalOptions.Time,
+      xScale: graphXScale.value,
+      y: (y: number) => y,
+      yFormat: globalOptions.Money,
+      yLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
@@ -1168,6 +1507,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         [constants.GRAPH_BALANCES_OVER_TIME]: refinancingBalancesGraphs.value,
         [constants.GRAPH_INTEREST_PAID_OVER_TIME]:
           refinancingInterestPaidGraphs.value,
+        ...(globalOptions.deflateAllMoney
+          ? { [constants.GRAPH_PAYMENT_VALUE_OVER_TIME]: refinancingPaymentValueGraphs.value }
+          : {}),
       };
     }
     return {
@@ -1176,6 +1518,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       [constants.GRAPH_INTEREST_SAVED_OVER_TIME]: interestSavedGraphs.value,
       [constants.GRAPH_PERCENT_OF_PAYMENT_AS_PRINCIPAL]:
         percentOfPaymentAsPrincipalGraphs.value,
+      ...(globalOptions.deflateAllMoney
+        ? { [constants.GRAPH_PAYMENT_VALUE_OVER_TIME]: paymentValueGraphs.value }
+        : {}),
     };
   });
 
@@ -1671,10 +2016,13 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           const biScenario = toBigIntLoan(scenario);
           const rawBiPayment = BigInt(Math.round(totalPayment * 100));
           const biPayment = rawBiPayment < biScenario.minPayment ? biScenario.minPayment : rawBiPayment;
-          const biSchedule = payments.payLoans(
-            [biScenario],
-            biPayment,
-            false
+          const biSchedule = lensLoansPaymentSchedule(
+            payments.payLoans(
+              [biScenario],
+              biPayment,
+              false,
+              0
+            )
           );
           return toFloatSchedule(biSchedule)[scenario.id];
         }
@@ -1712,25 +2060,112 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     { key: constants.TK_PRINCIPAL_REMAINING, label: 'Principal Remaining' },
   ]);
 
-  const amortizationTableRows = (schedule: paymentTypes.PaymentSchedule) => {
+  const getNominalPaymentSchedule = (
+    loanId: string,
+    budgetId: string
+  ): paymentTypes.PaymentSchedule => {
+    const nominalScenario = nominalPaymentBiScenarios.value[budgetId];
+    if (nominalScenario && nominalScenario[loanId]) {
+      return toFloatSinglePaymentSchedule(nominalScenario[loanId]);
+    }
+    for (const [parentLoanId, scenarios] of Object.entries(refinancingScenarios.value)) {
+      const scenario = scenarios.find((s) => s.id === loanId);
+      if (scenario) {
+        const parentLoan = getLoan(parentLoanId);
+        if (parentLoan) {
+          const budget = getBudget(budgetId);
+          const basePayment = refinancingScenarioPayment(parentLoan, scenario);
+          const totalPayment = basePayment + (budget?.relative || 0);
+          const biScenario = toBigIntLoan(scenario);
+          const rawBiPayment = BigInt(Math.round(totalPayment * 100));
+          const biPayment = rawBiPayment < biScenario.minPayment ? biScenario.minPayment : rawBiPayment;
+          const biSchedule = payments.payLoans([biScenario], biPayment, false, 0);
+          return toFloatSinglePaymentSchedule(biSchedule[scenario.id]);
+        }
+      }
+    }
+    return {
+      lifetimeInterest: 0,
+      lifetimePrincipal: 0,
+      amortizationSchedule: [],
+    } as any;
+  };
+
+  const resolveCounterpartPaymentSchedule = (
+    schedule: paymentTypes.PaymentSchedule,
+    counterpartSchedule?: paymentTypes.PaymentSchedule
+  ): paymentTypes.PaymentSchedule | null => {
+    if (!globalOptions.deflateAllMoney || globalOptions.inflationRateBigInt <= 0n || !schedule?.amortizationSchedule?.length) {
+      return null;
+    }
+    if (counterpartSchedule && counterpartSchedule.amortizationSchedule?.length === schedule.amortizationSchedule.length) {
+      return counterpartSchedule;
+    }
+    return null;
+  };
+
+  const formatMoneyWithAlt = (primary: number, secondary?: number): string => {
+    if (typeof globalOptions.MoneyWithParenthetical === 'function') {
+      return globalOptions.MoneyWithParenthetical(primary, secondary);
+    }
+    const primaryStr = globalOptions.Money(primary);
+    return secondary === undefined ? primaryStr : `${primaryStr} (${globalOptions.Money(secondary)})`;
+  };
+
+  const amortizationTableRows = (
+    schedule: paymentTypes.PaymentSchedule,
+    counterpartSchedule?: paymentTypes.PaymentSchedule
+  ) => {
+    const counterpart = resolveCounterpartPaymentSchedule(schedule, counterpartSchedule);
     return schedule.amortizationSchedule.map(
-      (record: paymentTypes.PaymentRecord) => ({
-        [constants.TK_PERIOD]: globalOptions.Period(record.period, true) as string,
-        [constants.TK_AMOUNT_PAID]: globalOptions.Money(record.interest + record.principal),
-        [constants.TK_PRINCIPAL_PAID]: globalOptions.Money(record.principal),
-        [constants.TK_INTEREST_PAID]: globalOptions.Money(record.interest),
-        [constants.TK_PRINCIPAL_REMAINING]: globalOptions.Money(record.principalRemaining),
-      })
+      (record: paymentTypes.PaymentRecord, idx: number) => {
+        const alt = counterpart?.amortizationSchedule[idx];
+        const totalPayment = Number(record.interest) + Number(record.principal);
+        const altTotalPayment = alt !== undefined
+          ? Number(alt.interest) + Number(alt.principal)
+          : undefined;
+        return {
+          [constants.TK_PERIOD]: globalOptions.Period(record.period, true) as string,
+          [constants.TK_AMOUNT_PAID]: formatMoneyWithAlt(totalPayment, altTotalPayment),
+          [constants.TK_PRINCIPAL_PAID]: formatMoneyWithAlt(
+            Number(record.principal),
+            alt !== undefined ? Number(alt.principal) : undefined
+          ),
+          [constants.TK_INTEREST_PAID]: formatMoneyWithAlt(
+            Number(record.interest),
+            alt !== undefined ? Number(alt.interest) : undefined
+          ),
+          [constants.TK_PRINCIPAL_REMAINING]: Number(record.principalRemaining) === 0
+            ? globalOptions.Money(0)
+            : formatMoneyWithAlt(
+                Number(record.principalRemaining),
+                alt !== undefined ? Number(alt.principalRemaining) : undefined
+              ),
+        };
+      }
     );
   };
 
-  const amortizationTableTotals = (schedule: paymentTypes.PaymentSchedule) => {
-    const { lifetimePrincipal, lifetimeInterest } = schedule;
+  const amortizationTableTotals = (
+    schedule: paymentTypes.PaymentSchedule,
+    counterpartSchedule?: paymentTypes.PaymentSchedule
+  ) => {
+    const counterpart = resolveCounterpartPaymentSchedule(schedule, counterpartSchedule);
+    const lifetimePrincipal = Number(schedule.lifetimePrincipal);
+    const lifetimeInterest = Number(schedule.lifetimeInterest);
+    const altPrincipal = counterpart ? Number(counterpart.lifetimePrincipal) : undefined;
+    const altInterest = counterpart ? Number(counterpart.lifetimeInterest) : undefined;
+    const altTotal = altPrincipal !== undefined && altInterest !== undefined
+      ? altPrincipal + altInterest
+      : undefined;
     return {
       [constants.TK_PERIOD]: 'Totals',
-      [constants.TK_AMOUNT_PAID]: globalOptions.Money(lifetimePrincipal + lifetimeInterest),
-      [constants.TK_PRINCIPAL_PAID]: globalOptions.Money(lifetimePrincipal),
-      [constants.TK_INTEREST_PAID]: globalOptions.Money(lifetimeInterest),
+      [constants.TK_AMOUNT_PAID]: formatMoneyWithAlt(
+        lifetimePrincipal + lifetimeInterest,
+        altTotal
+      ),
+      [constants.TK_PRINCIPAL_PAID]: formatMoneyWithAlt(lifetimePrincipal, altPrincipal),
+      [constants.TK_INTEREST_PAID]: formatMoneyWithAlt(lifetimeInterest, altInterest),
       [constants.TK_PRINCIPAL_REMAINING]: globalOptions.Money(0),
     };
   };
@@ -1740,7 +2175,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     loan: loan.ILoan | UIDebtLoan,
     monthlyBudget: MonthlyBudget
   ): string =>
-    `Amortization Table - ${getLoanName(loan.id)} | ${getBudgetName(
+    `Amortization Table${globalOptions.cymSuffix} - ${getLoanName(loan.id)} | ${getBudgetName(
       monthlyBudget.id
     )}`;
 
@@ -1801,6 +2236,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     monthlyBudgets,
     paymentScenarios,
     paymentSchedules,
+    paymentValueGraphs,
     percentOfPaymentAsPrincipalGraphs,
     periodLabel,
     rawTotalMinPayment,
@@ -1852,6 +2288,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     getLoanIndex,
     getLoanName,
     getNumPayments,
+    getNominalPaymentSchedule,
     getPaymentSchedule,
     importState,
     loadState,
@@ -1881,3 +2318,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
 });
 
 export type DebtonateCoreStore = ReturnType<typeof useDebtonateCoreStore>;
+
+if (import.meta.hot) {
+  import.meta.hot.accept(acceptHMRUpdate(useDebtonateCoreStore, import.meta.hot));
+}

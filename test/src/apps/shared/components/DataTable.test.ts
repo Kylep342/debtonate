@@ -119,4 +119,50 @@ describe('DataTable Component', () => {
     await csvBtn.trigger('click');
     expect(csvSpy).toHaveBeenCalledWith('mortgage_schedule_1591837f', mockHeaders, mockRows, mockTotals);
   });
+
+  it('renders optional inflation note and styles parenthetical cell values cleanly', () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        title: 'Amortization Table',
+        subtitle: '15 Year Fixed',
+        note: "Values in parentheses show worth in today's dollars after 3%/yr inflation.",
+        headers: mockHeaders,
+        rows: [
+          { col1: '1', col2: '$1,000.00 ($997.51)' },
+        ],
+        totals: { col1: 'Totals', col2: '$12,000.00 ($11,800.00)' },
+      },
+      global: {
+        components: {
+          BaseButton,
+          BaseTable,
+        },
+      },
+    });
+
+    expect(wrapper.text()).toContain("Values in parentheses show worth in today's dollars after 3%/yr inflation.");
+    const bodyCells = wrapper.findAll('tbody td');
+    expect(bodyCells[1].text()).toBe('$1,000.00($997.51)');
+    expect(bodyCells[1].findAll('span').length).toBe(2);
+    expect(bodyCells[1].findAll('span')[0].text()).toBe('$1,000.00');
+    expect(bodyCells[1].findAll('span')[1].text()).toBe('($997.51)');
+
+    const footerCells = wrapper.findAll('tfoot td');
+    expect(footerCells[1].find('b').text()).toBe('$12,000.00');
+    expect(footerCells[1].find('span').text()).toBe('($11,800.00)');
+
+    // First column (period/date) is pinned horizontally across header, body, and footer
+    const headerCells = wrapper.findAll('thead th');
+    expect(headerCells[0].classes()).toContain('sticky');
+    expect(headerCells[0].classes()).toContain('left-0');
+    expect(headerCells[1].classes()).not.toContain('sticky');
+
+    expect(bodyCells[0].classes()).toContain('sticky');
+    expect(bodyCells[0].classes()).toContain('left-0');
+    expect(bodyCells[1].classes()).not.toContain('sticky');
+
+    expect(footerCells[0].classes()).toContain('sticky');
+    expect(footerCells[0].classes()).toContain('left-0');
+    expect(footerCells[1].classes()).not.toContain('sticky');
+  });
 });

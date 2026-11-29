@@ -70,8 +70,16 @@ watch(() => globalOptions.language, (newLanguage) => {
   }
 });
 
+const inflationLensPreview = computed<string>(() => {
+  const tenYearReal = globalOptions.deflate(1000, 10 * constants.PERIODS_PER_YEAR);
+  const cadenceLabel = globalOptions.inflationCadence === 'annual' ? 'annual steps' : 'monthly compounding';
+  return `At ${globalOptions.Percent(globalOptions.inflationFactor)}/yr (${cadenceLabel}), ${globalOptions.Money(1000)} in 10 yrs = ${globalOptions.Money(tenYearReal)} today (CYM).`;
+});
+
 const buttonStyle = (flag: boolean): string => (flag ? 'btn-success' : 'btn-error');
+const lensButtonStyle = (flag: boolean): string => (flag ? 'btn-success' : 'btn-ghost border border-base-content/20');
 const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constants.BTN_OFF);
+const inflationToggleText = (flag: boolean): string => (flag ? 'Inflation: On' : 'Inflation: Off');
 const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark');
 </script>
 
@@ -111,6 +119,82 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
         >
           {{ buttonText(globalOptions.periodsAsDates) }}
         </base-button>
+      </div>
+    </div>
+
+    <!-- Unified Inflation Adjustment (CYM) -->
+    <div class="bg-base-200/50 rounded-xl p-4 border border-base-content/10 shadow-sm flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="font-bold text-sm text-base-content">Adjust for Inflation (Today's Dollars / CYM)</span>
+          <p class="text-xs text-base-content/70 mt-0.5">
+            Adjust debt paydown, career savings, and retirement spending for inflation so all figures reflect today's purchasing power.
+          </p>
+        </div>
+        <div class="flex items-end gap-2">
+          <div class="form-control">
+            <label
+              :for="`${htmlid.GLOBAL_OPTIONS_ID}-inflation-factor`"
+              class="label py-0 pb-1"
+            >
+              <span class="label-text text-[11px] font-semibold text-base-content/70">Annual Inflation Rate</span>
+            </label>
+            <div class="relative">
+              <input
+                :id="`${htmlid.GLOBAL_OPTIONS_ID}-inflation-factor`"
+                v-model.number="globalOptions.inflationFactor"
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                min="0"
+                :max="constants.MAX_DELTA_FACTOR - 0.1"
+                class="input input-bordered input-xs sm:input-sm w-24 pr-6 font-mono text-right bg-base-100/80"
+              >
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-base-content/60 pointer-events-none select-none">%</span>
+            </div>
+          </div>
+          <base-button
+            :id="`${htmlid.GLOBAL_OPTIONS_ID}-inflation-lens`"
+            :class="lensButtonStyle(globalOptions.deflateAllMoney)"
+            class="btn-xs sm:btn-sm whitespace-nowrap"
+            @click="globalOptions.toggleDeflateAllMoney(globalOptions.inflationFactor)"
+          >
+            {{ inflationToggleText(globalOptions.deflateAllMoney) }}
+          </base-button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-base-content/10">
+        <div>
+          <span class="font-semibold text-xs text-base-content">Inflation Cadence</span>
+          <p class="text-[11px] text-base-content/70">
+            Choose between continuous monthly compounding or once-per-year step adjustments.
+          </p>
+        </div>
+        <div class="join w-full sm:w-auto shrink-0">
+          <button
+            :id="`${htmlid.GLOBAL_OPTIONS_ID}-inflation-cadence-periodic`"
+            type="button"
+            class="join-item btn btn-xs flex-1 sm:flex-initial"
+            :class="globalOptions.inflationCadence === 'periodic' ? 'btn-primary' : 'btn-ghost border border-base-content/20'"
+            @click="globalOptions.setInflationCadence('periodic')"
+          >
+            Monthly
+          </button>
+          <button
+            :id="`${htmlid.GLOBAL_OPTIONS_ID}-inflation-cadence-annual`"
+            type="button"
+            class="join-item btn btn-xs flex-1 sm:flex-initial"
+            :class="globalOptions.inflationCadence === 'annual' ? 'btn-primary' : 'btn-ghost border border-base-content/20'"
+            @click="globalOptions.setInflationCadence('annual')"
+          >
+            Annual
+          </button>
+        </div>
+      </div>
+
+      <div class="font-mono text-xs bg-base-300/60 px-2.5 py-1.5 rounded-lg text-primary border border-base-content/10">
+        {{ inflationLensPreview }}
       </div>
     </div>
 

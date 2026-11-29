@@ -64,8 +64,8 @@ const copyStateToClipboard = async (): Promise<void> => {
   }
 };
 
-const deflationExample: ComputedRef<string> = computed(
-  () => `When enabled this deflates all future money to current year money (CYM) at a rate of ${globalOptions.Percent(state.inflationFactor)} per year`
+const inflationIndexingSummary: ComputedRef<string> = computed(
+  () => `Using global inflation rate of ${globalOptions.Percent(globalOptions.inflationFactor)}/yr (${globalOptions.inflationCadence === 'annual' ? 'annual steps' : 'monthly compounding'}). Adjust rate & Today's Dollars (CYM) lens under Display.`
 );
 
 const buttonStyle = (flag: boolean) => (flag ? 'btn-success' : 'btn-ghost border border-base-content/20');
@@ -167,38 +167,65 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
             </div>
           </div>
 
-          <!-- Inflation & Deflation -->
-          <div class="bg-base-200/50 rounded-xl p-4 border border-base-content/10 shadow-sm flex flex-col gap-2">
-            <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Inflation-Indexed Cashflows & Limits -->
+          <div class="bg-base-200/50 rounded-xl p-4 border border-base-content/10 shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
               <div>
-                <span class="font-bold text-sm text-base-content">Inflation Adjustment (CYM)</span>
+                <span class="font-bold text-sm text-base-content">Escalate Career Contributions with Inflation</span>
                 <p class="text-xs text-base-content/70 mt-0.5">
-                  Deflate future projected values to Current Year Money purchasing power.
+                  Increase nominal monthly contributions over time to preserve constant real savings power.
                 </p>
               </div>
-              <div class="flex items-center gap-2">
-                <div class="relative">
-                  <input
-                    :id="`${constants.OPTIONS_FORM_ID}-inflation-factor`"
-                    v-model.number="state.inflationFactor"
-                    type="number"
-                    inputmode="decimal"
-                    step="0.01"
-                    class="input input-bordered input-xs sm:input-sm w-20 pr-6 font-mono text-right bg-base-100/80"
-                  >
-                  <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-base-content/60 pointer-events-none select-none">%</span>
-                </div>
-                <base-button
-                  :class="buttonStyle(state.deflateAllMoney)"
-                  class="btn-xs sm:btn-sm"
-                  @click="state.toggleDeflateAllMoney(state.inflationFactor)"
-                >
-                  {{ buttonText(state.deflateAllMoney) }}
-                </base-button>
-              </div>
+              <base-button
+                :id="`${constants.OPTIONS_FORM_ID}-inflate-contributions`"
+                :class="buttonStyle(state.inflateContributions)"
+                class="btn-xs sm:btn-sm"
+                @click="state.toggleInflateContributions"
+              >
+                {{ buttonText(state.inflateContributions) }}
+              </base-button>
             </div>
+
+            <div class="divider my-0 opacity-50" />
+
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="font-bold text-sm text-base-content">Index Contribution Limits to Inflation</span>
+                <p class="text-xs text-base-content/70 mt-0.5">
+                  Step up annual tax-advantaged contribution caps (e.g. 401k, IRA) each year with inflation.
+                </p>
+              </div>
+              <base-button
+                :id="`${constants.OPTIONS_FORM_ID}-index-limits`"
+                :class="buttonStyle(state.indexLimitsToInflation)"
+                class="btn-xs sm:btn-sm"
+                @click="state.toggleIndexLimitsToInflation"
+              >
+                {{ buttonText(state.indexLimitsToInflation) }}
+              </base-button>
+            </div>
+
+            <div class="divider my-0 opacity-50" />
+
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="font-bold text-sm text-base-content">Escalate Retirement Spending with Inflation</span>
+                <p class="text-xs text-base-content/70 mt-0.5">
+                  Treat target retirement income in today's dollars and escalate nominal withdrawals with inflation.
+                </p>
+              </div>
+              <base-button
+                :id="`${constants.OPTIONS_FORM_ID}-inflate-withdrawals`"
+                :class="buttonStyle(state.inflateWithdrawals)"
+                class="btn-xs sm:btn-sm"
+                @click="state.toggleInflateWithdrawals"
+              >
+                {{ buttonText(state.inflateWithdrawals) }}
+              </base-button>
+            </div>
+
             <div class="font-mono text-xs bg-base-300/60 px-2.5 py-1.5 rounded-lg text-primary border border-base-content/10 mt-1">
-              {{ deflationExample }}
+              {{ inflationIndexingSummary }}
             </div>
           </div>
         </div>

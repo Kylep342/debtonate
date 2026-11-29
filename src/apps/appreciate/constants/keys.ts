@@ -7,6 +7,9 @@ const LS_VIEW_PHASE = 'appreciate.viewPhase';
 const LS_DEFLATE_ALL_MONEY = 'appreciate.deflateAllMoney';
 const LS_DESIRED_NET_INCOME = 'appreciate.desiredNetIncome';
 const LS_RETIREMENT_TAX_RATE = 'appreciate.retirementTaxRate';
+const LS_INDEX_LIMITS_TO_INFLATION = 'appreciate.indexLimitsToInflation';
+const LS_INFLATE_CONTRIBUTIONS = 'appreciate.inflateContributions';
+const LS_INFLATE_WITHDRAWALS = 'appreciate.inflateWithdrawals';
 const LS_INFLATION_FACTOR = 'appreciate.inflationFactor';
 const LS_INSTRUMENTS = 'appreciate.instruments';
 const LS_STATE_HISTORY = 'appreciate.stateHistory';
@@ -22,6 +25,9 @@ export default Object.freeze({
   LS_DEFLATE_ALL_MONEY,
   LS_DESIRED_NET_INCOME,
   LS_RETIREMENT_TAX_RATE,
+  LS_INDEX_LIMITS_TO_INFLATION,
+  LS_INFLATE_CONTRIBUTIONS,
+  LS_INFLATE_WITHDRAWALS,
   LS_INFLATION_FACTOR,
   LS_INSTRUMENTS,
   LS_STATE_HISTORY,

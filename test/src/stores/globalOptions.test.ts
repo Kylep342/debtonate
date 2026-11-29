@@ -74,6 +74,9 @@ describe('Global Options Store', () => {
 
     expect(Object.keys(initialState)).toStrictEqual([
       keys.LS_CURRENCY,
+      keys.LS_DEFLATE_ALL_MONEY,
+      keys.LS_INFLATION_CADENCE,
+      keys.LS_INFLATION_FACTOR,
       keys.LS_LANGUAGE,
       keys.LS_PERIODS_AS_DATES,
     ]);
@@ -81,18 +84,27 @@ describe('Global Options Store', () => {
     globalOptions.togglePeriodsAsDates();
     globalOptions.setCurrency('JPY');
     globalOptions.setLanguage('en-GB');
+    globalOptions.setInflationFactor(4.25);
+    globalOptions.setInflationCadence('annual');
+    globalOptions.toggleDeflateAllMoney();
     const changedState = globalOptions.exportState();
 
     globalOptions.saveState();
     globalOptions.clearState();
 
     expect(globalOptions.currency).toBe(initialState[keys.LS_CURRENCY]);
+    expect(globalOptions.deflateAllMoney).toBe(initialState[keys.LS_DEFLATE_ALL_MONEY]);
+    expect(globalOptions.inflationCadence).toBe(initialState[keys.LS_INFLATION_CADENCE]);
+    expect(globalOptions.inflationFactor).toBe(initialState[keys.LS_INFLATION_FACTOR]);
     expect(globalOptions.language).toBe(initialState[keys.LS_LANGUAGE]);
     expect(globalOptions.periodsAsDates).toBe(initialState[keys.LS_PERIODS_AS_DATES]);
 
     globalOptions.loadState();
 
     expect(globalOptions.currency).toBe(changedState[keys.LS_CURRENCY]);
+    expect(globalOptions.deflateAllMoney).toBe(changedState[keys.LS_DEFLATE_ALL_MONEY]);
+    expect(globalOptions.inflationCadence).toBe(changedState[keys.LS_INFLATION_CADENCE]);
+    expect(globalOptions.inflationFactor).toBe(changedState[keys.LS_INFLATION_FACTOR]);
     expect(globalOptions.language).toBe(changedState[keys.LS_LANGUAGE]);
     expect(globalOptions.periodsAsDates).toBe(changedState[keys.LS_PERIODS_AS_DATES]);
   });
@@ -322,6 +334,78 @@ describe('Global Options Store', () => {
 
       globalOptions.importState({ [keys.LS_AUTO_SAVE_STATE]: true });
       expect(globalOptions.autoSaveState).toBe(true);
+    });
+  });
+
+  describe('unified moneyfunx inflation lens', () => {
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    it('computes pure BigInt deflate and inflate consistently across periodic and annual cadences', () => {
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      expect(globalOptions.inflationFactor).toBe(constants.DEFAULT_INFLATION_FACTOR);
+      expect(globalOptions.inflationRate).toBeCloseTo(0.03, 6);
+      expect(globalOptions.inflationRateBigInt).toBe(30_000n);
+      expect(globalOptions.deflateAllMoney).toBe(false);
+      expect(globalOptions.cymSuffix).toBe('');
+
+      // Base period identity
+      expect(globalOptions.deflate(1000, 0)).toBe(1000);
+      expect(globalOptions.inflate(1000, 0)).toBe(1000);
+
+      // Periodic compounding over 10 years at 3%
+      const deflatedPeriodic = globalOptions.deflate(1000, 120);
+      const inflatedPeriodic = globalOptions.inflate(1000, 120);
+      expect(deflatedPeriodic).toBeLessThan(1000);
+      expect(deflatedPeriodic).toBeGreaterThan(730);
+      expect(inflatedPeriodic).toBeGreaterThan(1340);
+      expect(globalOptions.deflate(inflatedPeriodic, 120)).toBeCloseTo(1000, 1);
+
+      // Annual cadence steps once per year boundary
+      globalOptions.setInflationCadence('annual');
+      expect(globalOptions.inflationOptions.cadence).toBe('annual');
+      expect(globalOptions.deflate(1000, 6)).toBe(1000);
+      expect(globalOptions.deflate(1000, 13)).toBeLessThan(1000);
+
+      // Toggle CYM lens and override factor
+      globalOptions.toggleDeflateAllMoney(4.5);
+      expect(globalOptions.deflateAllMoney).toBe(true);
+      expect(globalOptions.inflationFactor).toBe(4.5);
+      expect(globalOptions.inflationRateBigInt).toBe(45_000n);
+      expect(globalOptions.cymSuffix).toBe(' (CYM)');
+
+      // Zero inflation leaves values unchanged
+      globalOptions.setInflationFactor(0);
+      expect(globalOptions.inflationRateBigInt).toBe(0n);
+      expect(globalOptions.deflate(1000, 120)).toBe(1000);
+      expect(globalOptions.inflate(1000, 120)).toBe(1000);
+
+      // Rejects invalid bounds
+      globalOptions.setInflationFactor(-1);
+      expect(globalOptions.inflationFactor).toBe(0);
+      globalOptions.setInflationFactor(constants.MAX_DELTA_FACTOR + 5);
+      expect(globalOptions.inflationFactor).toBe(0);
+    });
+
+    it('hydrates legacy appreciate inflation keys via importState and loadState', () => {
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      globalOptions.importState({
+        'appreciate.deflateAllMoney': true,
+        'appreciate.inflationFactor': 3.75,
+      });
+      expect(globalOptions.deflateAllMoney).toBe(true);
+      expect(globalOptions.inflationFactor).toBe(3.75);
+
+      globalOptions.clearState();
+      expect(globalOptions.deflateAllMoney).toBe(false);
+      expect(globalOptions.inflationFactor).toBe(constants.DEFAULT_INFLATION_FACTOR);
+
+      localStorage.setItem('appreciate.deflateAllMoney', 'true');
+      localStorage.setItem('appreciate.inflationFactor', '2.25');
+      globalOptions.loadState();
+      expect(globalOptions.deflateAllMoney).toBe(true);
+      expect(globalOptions.inflationFactor).toBe(2.25);
     });
   });
 });

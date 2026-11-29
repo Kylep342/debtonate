@@ -6,6 +6,7 @@ import { setActivePinia } from 'pinia';
 
 import BudgetDetailsPanel from '@/apps/debtonate/components/BudgetDetailsPanel.vue';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -202,5 +203,39 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
     store.viewPhase = 'Debtonate';
     await nextTick();
     expect(menu.props('text')).toBe('All Loans');
+  });
+
+  it('shows post-inflation payment worth in stat ribbon only when inflation is toggled on', async () => {
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    vi.mocked(store.getBudget).mockReturnValue(mockBudget as any);
+    vi.mocked(store.getBudgetName).mockReturnValue('Budget 1');
+    vi.mocked(store.getLoan).mockReturnValue(mockLoan as any);
+    vi.mocked(store.getLoanName).mockReturnValue('All Loans');
+    vi.mocked(store.getPaymentSchedule).mockReturnValue({
+      lifetimeInterest: 2000n,
+      lifetimePrincipal: 20000n,
+      amortizationSchedule: new Array(60).fill({
+        period: 1,
+        interest: 100,
+        principal: 400,
+        principalRemaining: 19600,
+      }),
+    } as any);
+
+    const wrapper = mount(BudgetDetailsPanel, {
+      props: { id: 'budgetDetailsPanel' },
+      global: globalConfig,
+    });
+    await nextTick();
+
+    expect(wrapper.text()).not.toContain('at payoff (CYM)');
+
+    globalOptions.setInflationFactor(3);
+    globalOptions.toggleDeflateAllMoney();
+    await nextTick();
+
+    const expected = globalOptions.Money(globalOptions.deflate(mockBudget.absolute, 60));
+    expect(wrapper.text()).toContain(`Worth ${expected}/mo at payoff (CYM)`);
   });
 });

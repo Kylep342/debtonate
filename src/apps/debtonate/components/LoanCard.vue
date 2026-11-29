@@ -23,6 +23,23 @@ const isTotals: ComputedRef<boolean> = computed(() => props.loan.id === constant
 
 const loanInterestRate: ComputedRef<string> = computed(() => `${globalOptions.Percent(Number(props.loan.annualRate) * 100)}`);
 const loanMinPayment: ComputedRef<string> = computed(() => `${globalOptions.Money(props.loan.minPayment)}/month`);
+const payoffPeriods: ComputedRef<number> = computed(() => {
+  const schedule = typeof state.getPaymentSchedule === 'function'
+    ? state.getPaymentSchedule(props.loan.id, props.viewedBudgetId)
+    : undefined;
+  return schedule?.amortizationSchedule?.length || props.loan.periods || 0;
+});
+const showPaymentWorthAtPayoff: ComputedRef<boolean> = computed(() =>
+  Boolean(
+    globalOptions.deflateAllMoney &&
+    (globalOptions.inflationRateBigInt ?? 0n) > 0n &&
+    typeof globalOptions.deflate === 'function' &&
+    payoffPeriods.value > 0
+  )
+);
+const paymentWorthAtPayoff: ComputedRef<string> = computed(() =>
+  `${globalOptions.Money(globalOptions.deflate(props.loan.minPayment, payoffPeriods.value))}/month`
+);
 const loanPrincipal: ComputedRef<string> = computed(() => `${globalOptions.Money(props.loan.principal)}`);
 const loanTermInYears: ComputedRef<string> = computed(() => `${props.loan.termInYears}`);
 const loanFees: ComputedRef<string | null> = computed(() => props.loan.fees ? `${globalOptions.Money(props.loan.fees)}` : null);
@@ -56,7 +73,7 @@ const cardBadge: ComputedRef<CardBadge | null> = computed(() =>
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
   const rows: CardMetricRow[] = [
     {
-      label: 'Total Paid',
+      label: `Total Paid${globalOptions.cymSuffix}`,
       value: loanTotalPaid.value,
     },
     {
@@ -73,6 +90,13 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       value: loanMinPayment.value,
     },
   ];
+
+  if (showPaymentWorthAtPayoff.value) {
+    rows.push({
+      label: isMobile.value ? 'Final Pmt (CYM)' : 'Payment Worth at Payoff (CYM)',
+      value: paymentWorthAtPayoff.value,
+    });
+  }
 
   if (Number(props.loan.principal) !== Number(props.loan.currentBalance)) {
     rows.push({

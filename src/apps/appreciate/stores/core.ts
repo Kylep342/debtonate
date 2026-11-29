@@ -1,7 +1,16 @@
 import * as d3 from 'd3';
-import { contributions, contributionTypes, instrument, sorting, withdrawals, withdrawalTypes } from 'moneyfunx';
-import { defineStore } from 'pinia';
-import { computed, ref, ComputedRef, Ref } from 'vue';
+import {
+  contributions,
+  contributionTypes,
+  inflation,
+  instrument,
+  primitives,
+  sorting,
+  withdrawals,
+  withdrawalTypes,
+} from 'moneyfunx';
+import { acceptHMRUpdate, defineStore } from 'pinia';
+import { computed, ref, ComputedRef, Ref, WritableComputedRef } from 'vue';
 
 import constants from '@/apps/appreciate/constants/constants';
 import keys from '@/apps/appreciate/constants/keys';
@@ -44,10 +53,13 @@ export interface AppreciateCoreState {
   budgets: Ref<Budget[]>;
   currentBudgetId: Ref<string | null>;
   currentInstrumentId: Ref<string | null>;
-  deflateAllMoney: Ref<boolean>;
+  deflateAllMoney: WritableComputedRef<boolean>;
   desiredNetIncome: Ref<number>;
+  indexLimitsToInflation: Ref<boolean>;
+  inflateContributions: Ref<boolean>;
+  inflateWithdrawals: Ref<boolean>;
   retirementTaxRate: Ref<number>;
-  inflationFactor: Ref<number>;
+  inflationFactor: WritableComputedRef<number>;
   instrumentDetailsPanelActive: Ref<boolean>;
   instrumentFormActive: Ref<boolean>;
   instruments: Ref<UIInstrument[]>;
@@ -109,10 +121,12 @@ export interface AppreciateCoreGetters {
 
 export interface AppreciateCoreActions {
   amortizationTableRows: (
-    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
+    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule,
+    counterpartSchedule?: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
   ) => Record<string, string>[];
   amortizationTableTotals: (
-    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
+    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule,
+    counterpartSchedule?: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
   ) => Record<string, string>;
   avalanche: () => UIInstrument[];
   buildAmortizationTableSubtitle: (
@@ -162,7 +176,15 @@ export interface AppreciateCoreActions {
     instrumentId: string,
     budgetId: string
   ) => contributionTypes.ContributionSchedule;
+  getNominalContributionSchedule: (
+    instrumentId: string,
+    budgetId: string
+  ) => contributionTypes.ContributionSchedule;
   getWithdrawalSchedule: (
+    instrumentId: string,
+    budgetId: string
+  ) => withdrawalTypes.WithdrawalSchedule;
+  getNominalWithdrawalSchedule: (
     instrumentId: string,
     budgetId: string
   ) => withdrawalTypes.WithdrawalSchedule;
@@ -208,7 +230,10 @@ export interface AppreciateCoreActions {
   setYearsToSpend: (newYears: number) => void;
   sortInstruments: () => void;
   toggleAccrueBeforeContribution: () => void;
-  toggleDeflateAllMoney: (newFactor: number) => void;
+  toggleDeflateAllMoney: (newFactor?: number) => void;
+  toggleIndexLimitsToInflation: () => void;
+  toggleInflateContributions: () => void;
+  toggleInflateWithdrawals: () => void;
   togglePhase: () => void;
   unviewBudget: () => void;
   unviewInstrument: () => void;
@@ -217,13 +242,29 @@ export interface AppreciateCoreActions {
 }
 
 // MAPPING UTILITIES
-function toBigIntInstrument(uiInst: UIInstrument): instrument.Instrument {
+function toBigIntInstrument(
+  uiInst: UIInstrument,
+  indexLimits: boolean = false,
+  inflationRateBigInt: bigint = 0n,
+  inflationOptions?: inflation.InflationOptions,
+): instrument.Instrument {
+  const baseLimitCents = BigInt(Math.round(uiInst.annualLimit * 100));
+  const annualLimit: bigint | primitives.LimitSchedule =
+    indexLimits && baseLimitCents > 0n
+      ? inflation.inflationAdjustedLimit(
+          baseLimitCents,
+          inflationRateBigInt,
+          uiInst.periodsPerYear,
+          { cadence: 'annual', basePeriod: inflationOptions?.basePeriod ?? 0 }
+        )
+      : baseLimitCents;
+
   const biInst = new instrument.Instrument(
     BigInt(Math.round(uiInst.currentBalance * 100)),
     BigInt(Math.round(uiInst.annualRate * 1_000_000)),
     uiInst.periodsPerYear,
     uiInst.name,
-    BigInt(Math.round(uiInst.annualLimit * 100))
+    annualLimit
   );
   biInst.id = uiInst.id;
   return biInst;
@@ -241,39 +282,45 @@ function toUIInstrument(biInst: instrument.Instrument): UIInstrument {
   };
 }
 
+function toFloatSingleContributionSchedule(entry: any): any {
+  return {
+    lifetimeGrowth: Number(entry.lifetimeGrowth) / 100,
+    lifetimeContribution: Number(entry.lifetimeContribution) / 100,
+    amortizationSchedule: entry.amortizationSchedule.map((record: any) => ({
+      period: record.period,
+      contribution: Number(record.contribution) / 100,
+      growth: Number(record.growth) / 100,
+      currentBalance: Number(record.currentBalance) / 100,
+    })),
+  };
+}
+
 function toFloatContributionSchedule(biSchedule: any): any {
   const floatSchedule: any = {};
   Object.keys(biSchedule).forEach((key) => {
-    const entry = biSchedule[key];
-    floatSchedule[key] = {
-      lifetimeGrowth: Number(entry.lifetimeGrowth) / 100,
-      lifetimeContribution: Number(entry.lifetimeContribution) / 100,
-      amortizationSchedule: entry.amortizationSchedule.map((record: any) => ({
-        period: record.period,
-        contribution: Number(record.contribution) / 100,
-        growth: Number(record.growth) / 100,
-        currentBalance: Number(record.currentBalance) / 100,
-      })),
-    };
+    floatSchedule[key] = toFloatSingleContributionSchedule(biSchedule[key]);
   });
   return floatSchedule;
+}
+
+function toFloatSingleWithdrawalSchedule(entry: any): any {
+  return {
+    lifetimeGrowth: Number(entry.lifetimeGrowth) / 100,
+    lifetimeWithdrawal: Number(entry.lifetimeWithdrawal) / 100,
+    amortizationSchedule: entry.amortizationSchedule.map((record: any) => ({
+      period: record.period,
+      withdrawal: Number(record.withdrawal) / 100,
+      netAmount: Number(record.netAmount) / 100,
+      growth: Number(record.growth) / 100,
+      currentBalance: Number(record.currentBalance) / 100,
+    })),
+  };
 }
 
 function toFloatWithdrawalSchedule(biSchedule: any): any {
   const floatSchedule: any = {};
   Object.keys(biSchedule).forEach((key) => {
-    const entry = biSchedule[key];
-    floatSchedule[key] = {
-      lifetimeGrowth: Number(entry.lifetimeGrowth) / 100,
-      lifetimeWithdrawal: Number(entry.lifetimeWithdrawal) / 100,
-      amortizationSchedule: entry.amortizationSchedule.map((record: any) => ({
-        period: record.period,
-        withdrawal: Number(record.withdrawal) / 100,
-        netAmount: Number(record.netAmount) / 100,
-        growth: Number(record.growth) / 100,
-        currentBalance: Number(record.currentBalance) / 100,
-      })),
-    };
+    floatSchedule[key] = toFloatSingleWithdrawalSchedule(biSchedule[key]);
   });
   return floatSchedule;
 }
@@ -291,10 +338,23 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const budgets: Ref<Budget[]> = ref([]);
   const currentBudgetId: Ref<string | null> = ref(null);
   const currentInstrumentId: Ref<string | null> = ref(null);
-  const deflateAllMoney: Ref<boolean> = ref(false);
+  const deflateAllMoney: WritableComputedRef<boolean> = computed({
+    get: () => globalOptions.deflateAllMoney,
+    set: (val: boolean) => {
+      globalOptions.deflateAllMoney = val;
+    },
+  });
   const desiredNetIncome: Ref<number> = ref(constants.DEFAULT_DESIRED_NET_INCOME);
+  const indexLimitsToInflation: Ref<boolean> = ref(false);
+  const inflateContributions: Ref<boolean> = ref(false);
+  const inflateWithdrawals: Ref<boolean> = ref(false);
   const retirementTaxRate: Ref<number> = ref(constants.DEFAULT_RETIREMENT_TAX_RATE);
-  const inflationFactor: Ref<number> = ref(constants.DEFAULT_INFLATION_FACTOR);
+  const inflationFactor: WritableComputedRef<number> = computed({
+    get: () => globalOptions.inflationFactor,
+    set: (val: number) => {
+      globalOptions.inflationFactor = val;
+    },
+  });
   const instrumentDetailsPanelActive: Ref<boolean> = ref(false);
   const instrumentFormActive: Ref<boolean> = ref(false);
   const instruments: Ref<UIInstrument[]> = ref([]);
@@ -313,7 +373,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
   // total values across all instruments
   const inflationRate: ComputedRef<number> = computed(
-    () => inflationFactor.value / 100
+    () => globalOptions.inflationRate
   );
 
   const retirementTaxRateEffective: ComputedRef<number> = computed(
@@ -377,33 +437,123 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     }))
   );
 
+  const lensContributionSchedule = (
+    biSchedule: contributionTypes.InstrumentsContributionSchedule
+  ): contributionTypes.InstrumentsContributionSchedule => (
+    globalOptions.deflateAllMoney
+      ? inflation.deflateInstrumentsContributionSchedule(
+          biSchedule,
+          globalOptions.inflationRateBigInt,
+          constants.PERIODS_PER_YEAR,
+          globalOptions.inflationOptions
+        )
+      : biSchedule
+  );
+
+  const lensWithdrawalSchedule = (
+    biSchedule: withdrawalTypes.InstrumentsWithdrawalSchedule
+  ): withdrawalTypes.InstrumentsWithdrawalSchedule => (
+    globalOptions.deflateAllMoney
+      ? inflation.deflateInstrumentsWithdrawalSchedule(
+          biSchedule,
+          globalOptions.inflationRateBigInt,
+          constants.PERIODS_PER_YEAR,
+          globalOptions.inflationOptions
+        )
+      : biSchedule
+  );
+
+  const buildWithdrawalInput = (monthlyNetDollars: number): primitives.PaymentScheduleInput => {
+    const baseNetCents = BigInt(Math.round(monthlyNetDollars * 100));
+    if (inflateWithdrawals.value && baseNetCents > 0n) {
+      return inflation.inflationAdjustedPayment(
+        baseNetCents,
+        globalOptions.inflationRateBigInt,
+        constants.PERIODS_PER_YEAR,
+        {
+          ...globalOptions.inflationOptions,
+          startPeriod: careerOffsetPeriods.value,
+        }
+      );
+    }
+    return baseNetCents;
+  };
+
+  // Pure BigInt nominal career contribution scenarios (single source of truth for Stage 2 & Stage 3 handoff)
+  const nominalContributionBiScenarios: ComputedRef<
+    Record<string, contributionTypes.InstrumentsContributionSchedule>
+  > = computed(() => {
+    const scenarios: Record<string, contributionTypes.InstrumentsContributionSchedule> = {};
+    monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
+      const biInstruments = instruments.value.map((inst) => toBigIntInstrument(
+        inst,
+        indexLimitsToInflation.value,
+        globalOptions.inflationRateBigInt,
+        globalOptions.inflationOptions
+      ));
+      const baseContribCents = BigInt(Math.round(budget.relative * 100));
+      const contribInput: primitives.PaymentScheduleInput =
+        inflateContributions.value && baseContribCents > 0n
+          ? inflation.inflationAdjustedPayment(
+              baseContribCents,
+              globalOptions.inflationRateBigInt,
+              constants.PERIODS_PER_YEAR,
+              {
+                ...globalOptions.inflationOptions,
+                startPeriod: 0,
+              }
+            )
+          : baseContribCents;
+
+      scenarios[budget.id] = contributions.contributeInstruments(
+        biInstruments,
+        contribInput,
+        yearsToContribute.value * constants.PERIODS_PER_YEAR,
+        accrueBeforeContribution.value,
+        0
+      );
+    });
+    return scenarios;
+  });
+
+  const buildRetirementBigIntInstruments = (
+    careerBudgetId: string,
+    rateDelta: number = 0
+  ): instrument.Instrument[] => {
+    const nominalCareer = nominalContributionBiScenarios.value[careerBudgetId];
+    return instruments.value.map((inst) => {
+      const instContributionSchedule = nominalCareer?.[inst.id];
+      const finalBalanceCents = instContributionSchedule && instContributionSchedule.amortizationSchedule.length > 0
+        ? instContributionSchedule.amortizationSchedule[instContributionSchedule.amortizationSchedule.length - 1].currentBalance
+        : BigInt(Math.round(inst.currentBalance * 100));
+      const adjustedRate = Math.max(0, inst.annualRate + rateDelta);
+      const retirementInstrument = new instrument.Instrument(
+        finalBalanceCents,
+        BigInt(Math.round(adjustedRate * 1_000_000)),
+        inst.periodsPerYear,
+        inst.name,
+        BigInt(Math.round(inst.annualLimit * 100))
+      );
+      retirementInstrument.id = inst.id;
+      return retirementInstrument;
+    });
+  };
+
   const careerRetirementComparison: ComputedRef<
     Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule>
   > = computed(() => {
     const comparison: Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule> = {};
     monthlyBudgets.value.forEach((careerBudget: MonthlyBudget) => {
-      const retirementInstruments = instruments.value.map((inst) => {
-        const instContributionSchedule = contributionScenarios.value[careerBudget.id].contributionSchedule[inst.id];
-        const finalBalance = instContributionSchedule.amortizationSchedule.length > 0
-          ? instContributionSchedule.amortizationSchedule.slice(-1)[0].currentBalance
-          : inst.currentBalance;
-        const retirementInstrument = new instrument.Instrument(
-          BigInt(Math.round(Number(finalBalance) * 100)),
-          BigInt(Math.round(inst.annualRate * 1_000_000)),
-          inst.periodsPerYear,
-          inst.name,
-          BigInt(Math.round(inst.annualLimit * 100))
-        );
-        retirementInstrument.id = inst.id;
-        return retirementInstrument;
-      });
-
-      const biSchedule = withdrawals.drawdownInstruments(
-        retirementInstruments,
-        BigInt(Math.round(desiredNetIncome.value * 100)),
-        yearsToSpend.value * constants.PERIODS_PER_YEAR,
-        retirementTaxRateEffective.value,
-        true
+      const retirementInstruments = buildRetirementBigIntInstruments(careerBudget.id);
+      const biSchedule = lensWithdrawalSchedule(
+        withdrawals.drawdownInstruments(
+          retirementInstruments,
+          buildWithdrawalInput(desiredNetIncome.value),
+          yearsToSpend.value * constants.PERIODS_PER_YEAR,
+          retirementTaxRateEffective.value,
+          true,
+          careerOffsetPeriods.value
+        )
       );
       comparison[careerBudget.id] = toFloatWithdrawalSchedule(biSchedule);
     });
@@ -423,18 +573,12 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       : 'Creating an Instrument'
   );
 
-  // Contriubtions
+  // Contributions
   const contributionScenarios: ComputedRef<Record<string, ContributionScenario>> =
     computed(() => {
       const scenarios: Record<string, ContributionScenario> = {};
       monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
-        const biInstruments = instruments.value.map(toBigIntInstrument);
-        const biSchedule = contributions.contributeInstruments(
-          biInstruments,
-          BigInt(Math.round(budget.relative * 100)),
-          yearsToContribute.value * constants.PERIODS_PER_YEAR,
-          accrueBeforeContribution.value
-        );
+        const biSchedule = lensContributionSchedule(nominalContributionBiScenarios.value[budget.id]);
         scenarios[budget.id] = <ContributionScenario>{
           contributionAmount: budget.relative,
           contributionSchedule: toFloatContributionSchedule(biSchedule),
@@ -442,6 +586,23 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       });
       return scenarios;
     });
+
+  // Always-deflated (CYM) career schedules for the dedicated Purchasing Power graph (never double-deflated)
+  const realContributionScenarios: ComputedRef<
+    Record<string, contributionTypes.InstrumentsContributionSchedule>
+  > = computed(() => {
+    const scenarios: Record<string, contributionTypes.InstrumentsContributionSchedule> = {};
+    monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
+      const realBi = inflation.deflateInstrumentsContributionSchedule(
+        nominalContributionBiScenarios.value[budget.id],
+        globalOptions.inflationRateBigInt,
+        constants.PERIODS_PER_YEAR,
+        globalOptions.inflationOptions
+      );
+      scenarios[budget.id] = toFloatContributionSchedule(realBi);
+    });
+    return scenarios;
+  });
 
   const contributionSchedules: ComputedRef<
     Record<string, Record<string, contributionTypes.ContributionSchedule>>
@@ -468,8 +629,8 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     return schedules;
   });
 
-  // Withdrawals
-  const withdrawalScenarios: ComputedRef<
+  // Pure BigInt nominal withdrawal scenarios aligned to careerOffsetPeriods
+  const nominalWithdrawalBiScenarios: ComputedRef<
     Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule>
   > = computed(() => {
     const scenarios: Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule> = {};
@@ -477,36 +638,49 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       ? monthlyBudgets.value
       : monthlyWithdrawalBudgets.value;
 
-    const baseCareerId = (selectedCareerBudgetId.value && contributionScenarios.value[selectedCareerBudgetId.value])
+    const baseCareerId = (selectedCareerBudgetId.value && nominalContributionBiScenarios.value[selectedCareerBudgetId.value])
       ? selectedCareerBudgetId.value
       : constants.DEFAULT;
 
     baseBudgets.forEach((budget: MonthlyBudget) => {
-      const retirementInstruments = instruments.value.map((inst) => {
-        const scenario = contributionScenarios.value[baseCareerId];
-        const instContributionSchedule = scenario.contributionSchedule[inst.id];
-        const finalBalance = instContributionSchedule.amortizationSchedule.length > 0
-          ? instContributionSchedule.amortizationSchedule.slice(-1)[0].currentBalance
-          : inst.currentBalance;
-        const retirementInstrument = new instrument.Instrument(
-          BigInt(Math.round(Number(finalBalance) * 100)),
-          BigInt(Math.round(inst.annualRate * 1_000_000)),
-          inst.periodsPerYear,
-          inst.name,
-          BigInt(Math.round(inst.annualLimit * 100))
-        );
-        retirementInstrument.id = inst.id;
-        return retirementInstrument;
-      });
-
-      const biSchedule = withdrawals.drawdownInstruments(
+      const retirementInstruments = buildRetirementBigIntInstruments(baseCareerId);
+      scenarios[budget.id] = withdrawals.drawdownInstruments(
         retirementInstruments,
-        BigInt(Math.round(budget.relative * 100)),
+        buildWithdrawalInput(budget.relative),
         yearsToSpend.value * constants.PERIODS_PER_YEAR,
         retirementTaxRateEffective.value,
-        true // accrueBeforeWithdrawal
+        true,
+        careerOffsetPeriods.value
       );
-      scenarios[budget.id] = toFloatWithdrawalSchedule(biSchedule);
+    });
+    return scenarios;
+  });
+
+  // Withdrawals
+  const withdrawalScenarios: ComputedRef<
+    Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule>
+  > = computed(() => {
+    const scenarios: Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule> = {};
+    Object.keys(nominalWithdrawalBiScenarios.value).forEach((budgetId) => {
+      const biSchedule = lensWithdrawalSchedule(nominalWithdrawalBiScenarios.value[budgetId]);
+      scenarios[budgetId] = toFloatWithdrawalSchedule(biSchedule);
+    });
+    return scenarios;
+  });
+
+  // Always-deflated (CYM) retirement schedules for the dedicated Purchasing Power graph (never double-deflated)
+  const realWithdrawalScenarios: ComputedRef<
+    Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule>
+  > = computed(() => {
+    const scenarios: Record<string, withdrawalTypes.InstrumentsWithdrawalSchedule> = {};
+    Object.keys(nominalWithdrawalBiScenarios.value).forEach((budgetId) => {
+      const realBi = inflation.deflateInstrumentsWithdrawalSchedule(
+        nominalWithdrawalBiScenarios.value[budgetId],
+        globalOptions.inflationRateBigInt,
+        constants.PERIODS_PER_YEAR,
+        globalOptions.inflationOptions
+      );
+      scenarios[budgetId] = toFloatWithdrawalSchedule(realBi);
     });
     return scenarios;
   });
@@ -778,10 +952,45 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     globalOptions.periodsAsDates ? d3.scaleTime : d3.scaleLinear
   );
 
+  const isInflationHoverActive: ComputedRef<boolean> = computed(
+    () => globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n
+  );
+
+  const getCareerBudgetHoverLineName = (id: string, period?: number): string => {
+    const base = getBudgetAbsoluteRate(id);
+    if (!isInflationHoverActive.value || !period || period <= 0) {
+      return base;
+    }
+    const budget = getBudget(id);
+    if (!budget || budget.absolute === 0) return base;
+    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
+    if (inflateContributions.value) {
+      const nom = globalOptions.inflate(budget.absolute, period);
+      return `${globalOptions.Money(nom)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
+    }
+    return `${base} (${globalOptions.Money(globalOptions.deflate(budget.absolute, period))})`;
+  };
+
+  const getWithdrawalBudgetHoverLineName = (id: string, period?: number): string => {
+    const base = getWithdrawalBudgetAbsoluteRate(id);
+    if (!isInflationHoverActive.value || !period || period <= 0) {
+      return base;
+    }
+    const budget = getWithdrawalBudget(id);
+    if (!budget || budget.absolute === 0) return base;
+    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
+    if (inflateWithdrawals.value) {
+      const nom = globalOptions.inflate(budget.absolute, period);
+      return `${globalOptions.Money(nom)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
+    }
+    return `${base} (${globalOptions.Money(globalOptions.deflate(budget.absolute, period))})`;
+  };
+
   // graph data
   const balancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
     () => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
       instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
         const lines = <ChartSeries<Point>>{};
         let overallMaxX = 0;
@@ -789,9 +998,16 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
         monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
           const line: Point[] = [];
+          const nomRows = trackNominal
+            ? getNominalContributionSchedule(instrument.id, budget.id).amortizationSchedule
+            : undefined;
           getContributionSchedule(instrument.id, budget.id).amortizationSchedule.forEach(
-            (record: contributionTypes.ContributionRecord) => {
-              line.push({ x: record.period, y: Number(record.currentBalance) });
+            (record: contributionTypes.ContributionRecord, idx: number) => {
+              const pt: Point = { x: record.period, y: Number(record.currentBalance) };
+              if (trackNominal && nomRows?.[idx]) {
+                pt.nominalY = Number(nomRows[idx].currentBalance);
+              }
+              line.push(pt);
             }
           );
           lines[budget.id] = line;
@@ -819,19 +1035,22 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         color: getBudgetColor,
         graphs: graphs,
         header: (instrumentId: string) =>
-          `Balances over Time by Budget - ${getInstrumentName(instrumentId)}`,
+          `Balances over Time by Budget${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
         lineName: getBudgetAbsoluteRate,
+        tooltipLineName: getCareerBudgetHoverLineName,
         seriesLabel: () => 'Budget',
-        valueLabel: () => 'Balance',
+        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
         subheader: () =>
-          'Project nominal portfolio wealth accumulation across contribution plans over time',
+          globalOptions.deflateAllMoney
+            ? 'Project real inflation-adjusted portfolio wealth accumulation in today\'s dollars (CYM)'
+            : 'Project nominal portfolio wealth accumulation across contribution plans over time',
         x: globalOptions.Period,
         xFormat: (x: number | Date) => globalOptions.Period(x, true),
         xLabel: () => globalOptions.Time,
         xScale: graphXScale.value,
         y: (y: number) => y,
         yFormat: globalOptions.Money,
-        yLabel: () => 'Balance',
+        yLabel: () => `Balance${globalOptions.cymSuffix}`,
         yScale: d3.scaleLinear,
       };
     }
@@ -913,6 +1132,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const purchasingPowerGraphs: ComputedRef<GraphConfig<LineGraphContent>> =
     computed(() => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
       instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
         const lines = <ChartSeries<Point>>{};
         let overallMaxX = 0;
@@ -920,12 +1140,20 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
         monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
           const line: Point[] = [];
-          getContributionSchedule(instrument.id, budget.id).amortizationSchedule.forEach(
-            (record: contributionTypes.ContributionRecord) => {
-              line.push({
+          const realSchedule = realContributionScenarios.value[budget.id]?.[instrument.id];
+          const nomRows = trackNominal
+            ? getNominalContributionSchedule(instrument.id, budget.id).amortizationSchedule
+            : undefined;
+          realSchedule?.amortizationSchedule?.forEach(
+            (record: contributionTypes.ContributionRecord, idx: number) => {
+              const pt: Point = {
                 x: record.period,
-                y: deflate(Number(record.currentBalance), record.period),
-              });
+                y: Number(record.currentBalance),
+              };
+              if (trackNominal && nomRows?.[idx]) {
+                pt.nominalY = Number(nomRows[idx].currentBalance);
+              }
+              line.push(pt);
             }
           );
           lines[budget.id] = line;
@@ -957,6 +1185,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
             instrumentId
           )}`,
         lineName: getBudgetAbsoluteRate,
+        tooltipLineName: getCareerBudgetHoverLineName,
         seriesLabel: () => 'Budget',
         valueLabel: () => 'Purchasing Power',
         subheader: () =>
@@ -975,6 +1204,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const withdrawalBalancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
     () => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
       instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
         const lines = <ChartSeries<Point>>{};
         let overallMaxX = 0;
@@ -988,11 +1218,26 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
             ? careerSchedule.amortizationSchedule.slice(-1)[0].currentBalance
             : (getInstrument(instrument.id)?.currentBalance || 0);
 
-          line.push({ x: careerOffsetPeriods.value, y: Number(initialBalance) });
+          const initPt: Point = { x: careerOffsetPeriods.value, y: Number(initialBalance) };
+          if (trackNominal) {
+            const nomCareer = getNominalContributionSchedule(instrument.id, baseCareerId);
+            const nomInit = nomCareer.amortizationSchedule.length > 0
+              ? nomCareer.amortizationSchedule[nomCareer.amortizationSchedule.length - 1].currentBalance
+              : (getInstrument(instrument.id)?.currentBalance || 0);
+            initPt.nominalY = Number(nomInit);
+          }
+          line.push(initPt);
 
+          const nomRows = trackNominal
+            ? getNominalWithdrawalSchedule(instrument.id, budget.id).amortizationSchedule
+            : undefined;
           getWithdrawalSchedule(instrument.id, budget.id).amortizationSchedule.forEach(
-            (record: withdrawalTypes.WithdrawalRecord) => {
-              line.push({ x: careerOffsetPeriods.value + record.period, y: Number(record.currentBalance) });
+            (record: withdrawalTypes.WithdrawalRecord, idx: number) => {
+              const pt: Point = { x: record.period, y: Number(record.currentBalance) };
+              if (trackNominal && nomRows?.[idx]) {
+                pt.nominalY = Number(nomRows[idx].currentBalance);
+              }
+              line.push(pt);
             }
           );
           lines[budget.id] = line;
@@ -1020,19 +1265,22 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         color: getBudgetColor,
         graphs: graphs,
         header: (instrumentId: string) =>
-          `Drawdown over Time by Withdrawal Budget - ${getInstrumentName(instrumentId)}`,
+          `Drawdown over Time by Withdrawal Budget${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
         lineName: getWithdrawalBudgetAbsoluteRate,
+        tooltipLineName: getWithdrawalBudgetHoverLineName,
         seriesLabel: () => 'Budget',
-        valueLabel: () => 'Balance',
+        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
         subheader: () =>
-          'Monitor retirement depletion horizons and capital longevity across spending strategies',
+          globalOptions.deflateAllMoney
+            ? 'Monitor retirement depletion horizons in today\'s real purchasing power (CYM)'
+            : 'Monitor retirement depletion horizons and capital longevity across spending strategies',
         x: globalOptions.Period,
         xFormat: (x: number | Date) => globalOptions.Period(x, true),
         xLabel: () => globalOptions.Time,
         xScale: graphXScale.value,
         y: (y: number) => y,
         yFormat: globalOptions.Money,
-        yLabel: () => 'Balance',
+        yLabel: () => `Balance${globalOptions.cymSuffix}`,
         yScale: d3.scaleLinear,
       };
     }
@@ -1041,6 +1289,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const withdrawalPurchasingPowerGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
     () => {
       const graphs = <Graphs<LineGraphContent>>{};
+      const trackNominal = isInflationHoverActive.value;
       instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
         const lines = <ChartSeries<Point>>{};
         let overallMaxX = 0;
@@ -1049,22 +1298,38 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         monthlyWithdrawalBudgets.value.forEach((budget: MonthlyBudget) => {
           const line: Point[] = [];
           const baseCareerId = selectedCareerBudgetId.value || constants.DEFAULT;
-          const careerSchedule = getContributionSchedule(instrument.id, baseCareerId);
-          const initialBalance = careerSchedule.amortizationSchedule.length > 0
-            ? careerSchedule.amortizationSchedule.slice(-1)[0].currentBalance
-            : (getInstrument(instrument.id)?.currentBalance || 0);
+          const realCareerSchedule = realContributionScenarios.value[baseCareerId]?.[instrument.id];
+          const initialRealBalance = realCareerSchedule && realCareerSchedule.amortizationSchedule.length > 0
+            ? Number(realCareerSchedule.amortizationSchedule[realCareerSchedule.amortizationSchedule.length - 1].currentBalance)
+            : deflate(getInstrument(instrument.id)?.currentBalance || 0, careerOffsetPeriods.value);
 
-          line.push({
+          const initPt: Point = {
             x: careerOffsetPeriods.value,
-            y: deflate(Number(initialBalance), careerOffsetPeriods.value),
-          });
+            y: initialRealBalance,
+          };
+          if (trackNominal) {
+            const nomCareer = getNominalContributionSchedule(instrument.id, baseCareerId);
+            const nomInit = nomCareer.amortizationSchedule.length > 0
+              ? nomCareer.amortizationSchedule[nomCareer.amortizationSchedule.length - 1].currentBalance
+              : (getInstrument(instrument.id)?.currentBalance || 0);
+            initPt.nominalY = Number(nomInit);
+          }
+          line.push(initPt);
 
-          getWithdrawalSchedule(instrument.id, budget.id).amortizationSchedule.forEach(
-            (record: withdrawalTypes.WithdrawalRecord) => {
-              line.push({
-                x: careerOffsetPeriods.value + record.period,
-                y: deflate(Number(record.currentBalance), careerOffsetPeriods.value + record.period),
-              });
+          const realWithdrawalSchedule = realWithdrawalScenarios.value[budget.id]?.[instrument.id];
+          const nomRows = trackNominal
+            ? getNominalWithdrawalSchedule(instrument.id, budget.id).amortizationSchedule
+            : undefined;
+          realWithdrawalSchedule?.amortizationSchedule?.forEach(
+            (record: withdrawalTypes.WithdrawalRecord, idx: number) => {
+              const pt: Point = {
+                x: record.period,
+                y: Number(record.currentBalance),
+              };
+              if (trackNominal && nomRows?.[idx]) {
+                pt.nominalY = Number(nomRows[idx].currentBalance);
+              }
+              line.push(pt);
             }
           );
           lines[budget.id] = line;
@@ -1094,6 +1359,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         header: (instrumentId: string) =>
           `Purchasing Power Drawdown over Time by Withdrawal Budget - ${getInstrumentName(instrumentId)}`,
         lineName: getWithdrawalBudgetAbsoluteRate,
+        tooltipLineName: getWithdrawalBudgetHoverLineName,
         seriesLabel: () => 'Budget',
         valueLabel: () => 'Purchasing Power',
         subheader: () =>
@@ -1112,44 +1378,64 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
   const contributionsVsGrowthGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
 
     instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
       const lines = <ChartSeries<Point>>{};
       let overallMaxX = 0;
+      let overallMinY = 0;
       let overallMaxY = 0;
 
       monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
         const schedule = getContributionSchedule(instrument.id, budget.id);
+        const nomRows = trackNominal
+          ? getNominalContributionSchedule(instrument.id, budget.id).amortizationSchedule
+          : undefined;
         const growthLine: Point[] = [];
         const contribLine: Point[] = [];
 
         let cumGrowth = 0;
         let cumContrib = Number(instrument.currentBalance || 0);
+        let nomCumGrowth = 0;
+        let nomCumContrib = Number(instrument.currentBalance || 0);
 
-        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord) => {
+        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord, idx: number) => {
           cumGrowth += Number(record.growth);
           cumContrib += Number(record.contribution);
 
-          growthLine.push({ x: record.period, y: cumGrowth });
-          contribLine.push({ x: record.period, y: cumContrib });
+          const gPt: Point = { x: record.period, y: cumGrowth };
+          const cPt: Point = { x: record.period, y: cumContrib };
+          if (trackNominal && nomRows?.[idx]) {
+            nomCumGrowth += Number(nomRows[idx].growth);
+            nomCumContrib += Number(nomRows[idx].contribution);
+            gPt.nominalY = nomCumGrowth;
+            cPt.nominalY = nomCumContrib;
+          }
+          growthLine.push(gPt);
+          contribLine.push(cPt);
         });
 
         lines[`${budget.id}_growth`] = growthLine;
         lines[`${budget.id}_contrib`] = contribLine;
 
         const lineMaxX = growthLine.length > 0 ? growthLine[growthLine.length - 1].x : 0;
+        const lineMinY = Math.min(
+          growthLine.reduce((min, p) => Math.min(min, p.y), 0),
+          contribLine.reduce((min, p) => Math.min(min, p.y), 0)
+        );
         const lineMaxY = Math.max(
           growthLine.reduce((max, p) => Math.max(max, p.y), 0),
           contribLine.reduce((max, p) => Math.max(max, p.y), 0)
         );
         overallMaxX = Math.max(overallMaxX, lineMaxX);
+        overallMinY = Math.min(overallMinY, lineMinY);
         overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
       graphs[instrument.id] = <LineGraphContent>{
         config: {
           minX: 1,
-          minY: 0,
+          minY: overallMinY,
           maxX: overallMaxX,
           maxY: overallMaxY * 1.1,
         },
@@ -1165,61 +1451,79 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       strokeWidth: (id: string) => (id.endsWith('_growth') ? 2.5 : 2),
       graphs,
       header: (instrumentId: string) =>
-        `Cumulative Contributions vs Compound Growth - ${getInstrumentName(instrumentId)}`,
+        `Cumulative Contributions vs Compound Growth${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
       lineName: (id: string) => {
         const baseId = id.replace(/_growth|_contrib/, '');
         const name = getBudgetAbsoluteRate(baseId);
         return id.endsWith('_growth') ? `${name} (Growth)` : `${name} (Principal)`;
       },
       seriesLabel: () => 'Budget / Component',
-      valueLabel: () => 'Cumulative Amount',
+      valueLabel: () => `Cumulative Amount${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Measure wealth engine efficiency by tracking physical deposits against exponential compound returns',
+        globalOptions.deflateAllMoney
+          ? 'Measure real wealth engine efficiency in today\'s dollars (CYM), accounting for inflation drag'
+          : 'Measure wealth engine efficiency by tracking physical deposits against exponential compound returns',
       x: globalOptions.Period,
       xFormat: (x: number | Date) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Cumulative Amount',
+      yLabel: () => `Cumulative Amount${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
 
   const escapeVelocityGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
 
     instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
       const lines = <ChartSeries<Point>>{};
       let overallMaxX = 0;
+      let overallMinY = 0;
       let overallMaxY = 0;
 
       monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
         const schedule = getContributionSchedule(instrument.id, budget.id);
+        const nomRows = trackNominal
+          ? getNominalContributionSchedule(instrument.id, budget.id).amortizationSchedule
+          : undefined;
         const growthLine: Point[] = [];
         const contribLine: Point[] = [];
 
-        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord) => {
-          growthLine.push({ x: record.period, y: Number(record.growth) });
-          contribLine.push({ x: record.period, y: Number(record.contribution) });
+        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord, idx: number) => {
+          const gPt: Point = { x: record.period, y: Number(record.growth) };
+          const cPt: Point = { x: record.period, y: Number(record.contribution) };
+          if (trackNominal && nomRows?.[idx]) {
+            gPt.nominalY = Number(nomRows[idx].growth);
+            cPt.nominalY = Number(nomRows[idx].contribution);
+          }
+          growthLine.push(gPt);
+          contribLine.push(cPt);
         });
 
         lines[`${budget.id}_growth`] = growthLine;
         lines[`${budget.id}_contrib`] = contribLine;
 
         const lineMaxX = growthLine.length > 0 ? growthLine[growthLine.length - 1].x : 0;
+        const lineMinY = Math.min(
+          growthLine.reduce((min, p) => Math.min(min, p.y), 0),
+          contribLine.reduce((min, p) => Math.min(min, p.y), 0)
+        );
         const lineMaxY = Math.max(
           growthLine.reduce((max, p) => Math.max(max, p.y), 0),
           contribLine.reduce((max, p) => Math.max(max, p.y), 0)
         );
         overallMaxX = Math.max(overallMaxX, lineMaxX);
+        overallMinY = Math.min(overallMinY, lineMinY);
         overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
       graphs[instrument.id] = <LineGraphContent>{
         config: {
           minX: 1,
-          minY: 0,
+          minY: overallMinY,
           maxX: overallMaxX,
           maxY: overallMaxY * 1.1,
         },
@@ -1235,29 +1539,32 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       strokeWidth: (id: string) => (id.endsWith('_growth') ? 2.5 : 2),
       graphs,
       header: (instrumentId: string) =>
-        `Escape Velocity (Periodic Return vs Contribution) - ${getInstrumentName(instrumentId)}`,
+        `Escape Velocity (Periodic Return vs Contribution)${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
       lineName: (id: string) => {
         const baseId = id.replace(/_growth|_contrib/, '');
         const name = getBudgetAbsoluteRate(baseId);
         return id.endsWith('_growth') ? `${name} (Monthly Return)` : `${name} (Monthly Deposit)`;
       },
       seriesLabel: () => 'Budget / Stream',
-      valueLabel: () => 'Monthly Amount',
+      valueLabel: () => `Monthly Amount${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Pinpoint the crossover milestone where monthly compound returns overtake monthly savings deposits',
+        globalOptions.deflateAllMoney
+          ? 'Pinpoint the crossover milestone in today\'s dollars (CYM) where real monthly returns overtake deposits'
+          : 'Pinpoint the crossover milestone where monthly compound returns overtake monthly savings deposits',
       x: globalOptions.Period,
       xFormat: (x: number | Date) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Monthly Amount',
+      yLabel: () => `Monthly Amount${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
 
   const passiveIncomeGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
 
     instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
       const lines = <ChartSeries<Point>>{};
@@ -1267,14 +1574,22 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
         const line: Point[] = [];
         const schedule = getContributionSchedule(instrument.id, budget.id);
+        const nomRows = trackNominal
+          ? getNominalContributionSchedule(instrument.id, budget.id).amortizationSchedule
+          : undefined;
         const taxRate = Number(retirementTaxRateEffective.value || 0);
 
-        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord) => {
+        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord, idx: number) => {
           const balance = Number(record.currentBalance);
           const annualGross = balance * 0.04;
           const monthlyGross = annualGross / 12;
           const monthlyNet = monthlyGross * (1 - taxRate);
-          line.push({ x: record.period, y: monthlyNet });
+          const pt: Point = { x: record.period, y: monthlyNet };
+          if (trackNominal && nomRows?.[idx]) {
+            const nomBalance = Number(nomRows[idx].currentBalance);
+            pt.nominalY = ((nomBalance * 0.04) / 12) * (1 - taxRate);
+          }
+          line.push(pt);
         });
 
         lines[budget.id] = line;
@@ -1287,7 +1602,15 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       // Target benchmark line across all periods
       const targetLine: Point[] = [];
       for (let p = 1; p <= overallMaxX; p++) {
-        targetLine.push({ x: p, y: desiredNetIncome.value });
+        const targetVal = (!globalOptions.deflateAllMoney && inflateWithdrawals.value)
+          ? globalOptions.inflate(desiredNetIncome.value, p)
+          : desiredNetIncome.value;
+        const pt: Point = { x: p, y: targetVal };
+        if (trackNominal) {
+          pt.nominalY = globalOptions.inflate(desiredNetIncome.value, p);
+        }
+        targetLine.push(pt);
+        overallMaxY = Math.max(overallMaxY, targetVal);
       }
       lines['target'] = targetLine;
 
@@ -1310,58 +1633,58 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       strokeWidth: (id: string) => (id === 'target' ? 2.5 : 2),
       graphs,
       header: (instrumentId: string) =>
-        `Passive Monthly Income over Time - ${getInstrumentName(instrumentId)}`,
+        `Passive Monthly Income over Time${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
       lineName: (id: string) =>
         id === 'target'
-          ? `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo)`
+          ? `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo${inflateWithdrawals.value && !globalOptions.deflateAllMoney ? ' indexed' : ''})`
           : getBudgetAbsoluteRate(id),
+      tooltipLineName: (id: string, period?: number) =>
+        id === 'target'
+          ? `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo${inflateWithdrawals.value && !globalOptions.deflateAllMoney ? ' indexed' : ''})`
+          : getCareerBudgetHoverLineName(id, period),
       seriesLabel: () => 'Budget / Goal',
-      valueLabel: () => 'Monthly Income',
+      valueLabel: () => `Monthly Income${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Track Financial Independence by measuring sustainable monthly passive income (4% SWR) against your target goal',
+        globalOptions.deflateAllMoney
+          ? 'Track Financial Independence in today\'s purchasing power (CYM) against your target income goal'
+          : 'Track Financial Independence by measuring sustainable monthly passive income (4% SWR) against your target goal',
       x: globalOptions.Period,
       xFormat: (x: number | Date) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Net Monthly Income',
+      yLabel: () => `Net Monthly Income${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
 
   const withdrawalLongevityEnvelopeGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
     const baseCareerId = selectedCareerBudgetId.value || constants.DEFAULT;
     const baseBudget = monthlyWithdrawalBudgets.value[0] || { relative: 0, id: constants.DEFAULT };
 
-    const simulateDrawdown = (rateDelta: number): Record<string, withdrawalTypes.WithdrawalSchedule> => {
-      const retirementInstruments = instruments.value.map((inst) => {
-        const scenario = contributionScenarios.value[baseCareerId];
-        const instContribSched = scenario?.contributionSchedule[inst.id];
-        const finalBalance = instContribSched && instContribSched.amortizationSchedule.length > 0
-          ? instContribSched.amortizationSchedule.slice(-1)[0].currentBalance
-          : inst.currentBalance;
-        const adjustedRate = Math.max(0, inst.annualRate + rateDelta);
-        const retInst = new instrument.Instrument(
-          BigInt(Math.round(Number(finalBalance) * 100)),
-          BigInt(Math.round(adjustedRate * 1_000_000)),
-          inst.periodsPerYear,
-          inst.name,
-          BigInt(Math.round(inst.annualLimit * 100))
-        );
-        retInst.id = inst.id;
-        return retInst;
-      });
+    const simulateDrawdown = (
+      rateDelta: number
+    ): {
+      lensed: Record<string, withdrawalTypes.WithdrawalSchedule>;
+      nominal: Record<string, withdrawalTypes.WithdrawalSchedule>;
+    } => {
+      const retirementInstruments = buildRetirementBigIntInstruments(baseCareerId, rateDelta);
 
-      const biSchedule = withdrawals.drawdownInstruments(
+      const rawBiSchedule = withdrawals.drawdownInstruments(
         retirementInstruments,
-        BigInt(Math.round(baseBudget.relative * 100)),
+        buildWithdrawalInput(baseBudget.relative),
         yearsToSpend.value * constants.PERIODS_PER_YEAR,
         retirementTaxRateEffective.value,
-        true
+        true,
+        careerOffsetPeriods.value
       );
-      return toFloatWithdrawalSchedule(biSchedule);
+      return {
+        lensed: toFloatWithdrawalSchedule(lensWithdrawalSchedule(rawBiSchedule)),
+        nominal: toFloatWithdrawalSchedule(rawBiSchedule),
+      };
     };
 
     const bullSchedules = simulateDrawdown(0.02);
@@ -1376,22 +1699,43 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       const initialBalance = careerSchedule.amortizationSchedule.length > 0
         ? careerSchedule.amortizationSchedule.slice(-1)[0].currentBalance
         : (getInstrument(inst.id)?.currentBalance || 0);
+      const nomCareerSchedule = trackNominal
+        ? getNominalContributionSchedule(inst.id, baseCareerId)
+        : undefined;
+      const nomInitialBalance = nomCareerSchedule && nomCareerSchedule.amortizationSchedule.length > 0
+        ? nomCareerSchedule.amortizationSchedule[nomCareerSchedule.amortizationSchedule.length - 1].currentBalance
+        : (getInstrument(inst.id)?.currentBalance || 0);
 
-      const scenarios: Array<{ id: string; schedule: withdrawalTypes.WithdrawalSchedule }> = [
-        { id: 'bull', schedule: bullSchedules[inst.id] },
-        { id: 'base', schedule: getWithdrawalSchedule(inst.id, baseBudget.id) },
-        { id: 'bear', schedule: bearSchedules[inst.id] },
+      const scenarios: Array<{
+        id: string;
+        schedule: withdrawalTypes.WithdrawalSchedule;
+        nominalSchedule?: withdrawalTypes.WithdrawalSchedule;
+      }> = [
+        { id: 'bull', schedule: bullSchedules.lensed[inst.id], nominalSchedule: bullSchedules.nominal[inst.id] },
+        {
+          id: 'base',
+          schedule: getWithdrawalSchedule(inst.id, baseBudget.id),
+          nominalSchedule: trackNominal ? getNominalWithdrawalSchedule(inst.id, baseBudget.id) : undefined,
+        },
+        { id: 'bear', schedule: bearSchedules.lensed[inst.id], nominalSchedule: bearSchedules.nominal[inst.id] },
       ];
 
-      scenarios.forEach(({ id, schedule }) => {
-        const line: Point[] = [
-          { x: careerOffsetPeriods.value, y: Number(initialBalance) }
-        ];
-        schedule?.amortizationSchedule?.forEach((record: withdrawalTypes.WithdrawalRecord) => {
-          line.push({
-            x: careerOffsetPeriods.value + record.period,
+      scenarios.forEach(({ id, schedule, nominalSchedule }) => {
+        const initPt: Point = { x: careerOffsetPeriods.value, y: Number(initialBalance) };
+        if (trackNominal) {
+          initPt.nominalY = Number(nomInitialBalance);
+        }
+        const line: Point[] = [initPt];
+        const nomRows = trackNominal ? nominalSchedule?.amortizationSchedule : undefined;
+        schedule?.amortizationSchedule?.forEach((record: withdrawalTypes.WithdrawalRecord, idx: number) => {
+          const pt: Point = {
+            x: record.period,
             y: Number(record.currentBalance),
-          });
+          };
+          if (trackNominal && nomRows?.[idx]) {
+            pt.nominalY = Number(nomRows[idx].currentBalance);
+          }
+          line.push(pt);
         });
         lines[id] = line;
 
@@ -1429,7 +1773,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       strokeWidth: (id: string) => (id === 'base' ? 2.5 : 2),
       graphs,
       header: (instrumentId: string) =>
-        `Longevity Envelope (Market Sensitivity) - ${getInstrumentName(instrumentId)}`,
+        `Longevity Envelope (Market Sensitivity)${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
       lineName: (id: string) => {
         if (id === 'bull') return 'Bull Market (+2% Return)';
         if (id === 'base') return 'Base Market (Expected Return)';
@@ -1437,56 +1781,74 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         return id;
       },
       seriesLabel: () => 'Market Scenario',
-      valueLabel: () => 'Balance',
+      valueLabel: () => `Balance${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Stress-test portfolio survival across Bull (+2%), Base (Expected), and Bear (-2%) market returns',
+        globalOptions.deflateAllMoney
+          ? 'Stress-test real portfolio survival (CYM) across Bull (+2%), Base (Expected), and Bear (-2%) market returns'
+          : 'Stress-test portfolio survival across Bull (+2%), Base (Expected), and Bear (-2%) market returns',
       x: globalOptions.Period,
       xFormat: (x: number | Date) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Balance',
+      yLabel: () => `Balance${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
 
   const withdrawalYieldVsDrawdownGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs = <Graphs<LineGraphContent>>{};
+    const trackNominal = isInflationHoverActive.value;
 
     instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
       const lines = <ChartSeries<Point>>{};
       let overallMaxX = 0;
+      let overallMinY = 0;
       let overallMaxY = 0;
 
       monthlyWithdrawalBudgets.value.forEach((budget: MonthlyBudget) => {
         const yieldLine: Point[] = [];
         const drawdownLine: Point[] = [];
         const sched = getWithdrawalSchedule(instrument.id, budget.id);
+        const nomRows = trackNominal
+          ? getNominalWithdrawalSchedule(instrument.id, budget.id).amortizationSchedule
+          : undefined;
 
-        sched.amortizationSchedule.forEach((record: withdrawalTypes.WithdrawalRecord) => {
+        sched.amortizationSchedule.forEach((record: withdrawalTypes.WithdrawalRecord, idx: number) => {
           const y = Number(record.growth);
           const w = Number(record.withdrawal);
-          yieldLine.push({ x: careerOffsetPeriods.value + record.period, y });
-          drawdownLine.push({ x: careerOffsetPeriods.value + record.period, y: w });
+          const yPt: Point = { x: record.period, y };
+          const wPt: Point = { x: record.period, y: w };
+          if (trackNominal && nomRows?.[idx]) {
+            yPt.nominalY = Number(nomRows[idx].growth);
+            wPt.nominalY = Number(nomRows[idx].withdrawal);
+          }
+          yieldLine.push(yPt);
+          drawdownLine.push(wPt);
         });
 
         lines[`${budget.id}_yield`] = yieldLine;
         lines[`${budget.id}_drawdown`] = drawdownLine;
 
         const lineMaxX = yieldLine.length > 0 ? yieldLine[yieldLine.length - 1].x : 0;
+        const lineMinY = Math.min(
+          yieldLine.reduce((min, p) => Math.min(min, p.y), 0),
+          drawdownLine.reduce((min, p) => Math.min(min, p.y), 0)
+        );
         const lineMaxY = Math.max(
           yieldLine.reduce((max, p) => Math.max(max, p.y), 0),
           drawdownLine.reduce((max, p) => Math.max(max, p.y), 0)
         );
         overallMaxX = Math.max(overallMaxX, lineMaxX);
+        overallMinY = Math.min(overallMinY, lineMinY);
         overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
       graphs[instrument.id] = <LineGraphContent>{
         config: {
           minX: careerOffsetPeriods.value,
-          minY: 0,
+          minY: overallMinY,
           maxX: overallMaxX,
           maxY: overallMaxY * 1.1,
         },
@@ -1507,23 +1869,25 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       strokeWidth: () => 2,
       graphs,
       header: (instrumentId: string) =>
-        `Periodic Yield vs Drawdown - ${getInstrumentName(instrumentId)}`,
+        `Periodic Yield vs Drawdown${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
       lineName: (id: string) => {
         const baseId = id.replace(/_yield|_drawdown/, '');
         const name = getWithdrawalBudgetAbsoluteRate(baseId);
         return id.endsWith('_yield') ? `${name} (Yield)` : `${name} (Withdrawal)`;
       },
       seriesLabel: () => 'Cash Flow Stream',
-      valueLabel: () => 'Cash Flow',
+      valueLabel: () => `Cash Flow${globalOptions.cymSuffix}`,
       subheader: () =>
-        'Determine retirement sustainability by comparing monthly investment yield against cash withdrawn',
+        globalOptions.deflateAllMoney
+          ? 'Determine real retirement sustainability in today\'s dollars (CYM) comparing real yield against cash withdrawn'
+          : 'Determine retirement sustainability by comparing monthly investment yield against cash withdrawn',
       x: globalOptions.Period,
       xFormat: (x: number | Date) => globalOptions.Period(x, true),
       xLabel: () => globalOptions.Time,
       xScale: graphXScale.value,
       y: (y: number) => y,
       yFormat: globalOptions.Money,
-      yLabel: () => 'Periodic Amount',
+      yLabel: () => `Periodic Amount${globalOptions.cymSuffix}`,
       yScale: d3.scaleLinear,
     };
   });
@@ -1559,10 +1923,11 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     budgets.value = [];
     currentBudgetId.value = null;
     currentInstrumentId.value = null;
-    deflateAllMoney.value = false;
     desiredNetIncome.value = constants.DEFAULT_DESIRED_NET_INCOME;
+    indexLimitsToInflation.value = false;
+    inflateContributions.value = false;
+    inflateWithdrawals.value = false;
     retirementTaxRate.value = constants.DEFAULT_RETIREMENT_TAX_RATE;
-    inflationFactor.value = constants.DEFAULT_INFLATION_FACTOR;
     instrumentDetailsPanelActive.value = false;
     instrumentFormActive.value = false;
     instruments.value = [];
@@ -1585,17 +1950,26 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     if (rawBudgets) {
       budgets.value = rawBudgets;
     }
-    if (data[keys.LS_DEFLATE_ALL_MONEY] !== undefined || data.deflateAllMoney !== undefined) {
-      deflateAllMoney.value = data[keys.LS_DEFLATE_ALL_MONEY] ?? data.deflateAllMoney;
-    }
     if (data[keys.LS_DESIRED_NET_INCOME] !== undefined || data.desiredNetIncome !== undefined) {
       desiredNetIncome.value = data[keys.LS_DESIRED_NET_INCOME] ?? data.desiredNetIncome;
     }
+    if (data[keys.LS_INDEX_LIMITS_TO_INFLATION] !== undefined || data.indexLimitsToInflation !== undefined) {
+      indexLimitsToInflation.value = Boolean(
+        data[keys.LS_INDEX_LIMITS_TO_INFLATION] ?? data.indexLimitsToInflation
+      );
+    }
+    if (data[keys.LS_INFLATE_CONTRIBUTIONS] !== undefined || data.inflateContributions !== undefined) {
+      inflateContributions.value = Boolean(
+        data[keys.LS_INFLATE_CONTRIBUTIONS] ?? data.inflateContributions
+      );
+    }
+    if (data[keys.LS_INFLATE_WITHDRAWALS] !== undefined || data.inflateWithdrawals !== undefined) {
+      inflateWithdrawals.value = Boolean(
+        data[keys.LS_INFLATE_WITHDRAWALS] ?? data.inflateWithdrawals
+      );
+    }
     if (data[keys.LS_RETIREMENT_TAX_RATE] !== undefined || data.retirementTaxRate !== undefined) {
       retirementTaxRate.value = data[keys.LS_RETIREMENT_TAX_RATE] ?? data.retirementTaxRate;
-    }
-    if (data[keys.LS_INFLATION_FACTOR] !== undefined || data.inflationFactor !== undefined) {
-      inflationFactor.value = data[keys.LS_INFLATION_FACTOR] ?? data.inflationFactor;
     }
     const rawInstruments = data[keys.LS_INSTRUMENTS] || data.instruments;
     if (rawInstruments) {
@@ -1640,17 +2014,20 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       keys.LS_ACCRUE_BEFORE_CONTRIBUTION
     );
     const storedBudgets = localStorage.getItem(keys.LS_BUDGETS);
-    const storedDeflateAllMoney = localStorage.getItem(
-      keys.LS_DEFLATE_ALL_MONEY
-    );
     const storedDesiredNetIncome = localStorage.getItem(
       keys.LS_DESIRED_NET_INCOME
     );
+    const storedIndexLimitsToInflation = localStorage.getItem(
+      keys.LS_INDEX_LIMITS_TO_INFLATION
+    );
+    const storedInflateContributions = localStorage.getItem(
+      keys.LS_INFLATE_CONTRIBUTIONS
+    );
+    const storedInflateWithdrawals = localStorage.getItem(
+      keys.LS_INFLATE_WITHDRAWALS
+    );
     const storedRetirementTaxRate = localStorage.getItem(
       keys.LS_RETIREMENT_TAX_RATE
-    );
-    const storedInflationFactor = localStorage.getItem(
-      keys.LS_INFLATION_FACTOR
     );
     const storedInstruments = localStorage.getItem(keys.LS_INSTRUMENTS);
     const storedSelectedCareerBudgetId = localStorage.getItem(keys.LS_SELECTED_CAREER_BUDGET_ID);
@@ -1667,17 +2044,20 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       );
     }
     if (storedBudgets) data[keys.LS_BUDGETS] = JSON.parse(storedBudgets);
-    if (storedDeflateAllMoney) {
-      data[keys.LS_DEFLATE_ALL_MONEY] = JSON.parse(storedDeflateAllMoney);
-    }
     if (storedDesiredNetIncome) {
       data[keys.LS_DESIRED_NET_INCOME] = JSON.parse(storedDesiredNetIncome);
     }
+    if (storedIndexLimitsToInflation) {
+      data[keys.LS_INDEX_LIMITS_TO_INFLATION] = JSON.parse(storedIndexLimitsToInflation);
+    }
+    if (storedInflateContributions) {
+      data[keys.LS_INFLATE_CONTRIBUTIONS] = JSON.parse(storedInflateContributions);
+    }
+    if (storedInflateWithdrawals) {
+      data[keys.LS_INFLATE_WITHDRAWALS] = JSON.parse(storedInflateWithdrawals);
+    }
     if (storedRetirementTaxRate) {
       data[keys.LS_RETIREMENT_TAX_RATE] = JSON.parse(storedRetirementTaxRate);
-    }
-    if (storedInflationFactor) {
-      data[keys.LS_INFLATION_FACTOR] = JSON.parse(storedInflationFactor);
     }
     if (storedInstruments) {
       data[keys.LS_INSTRUMENTS] = JSON.parse(storedInstruments);
@@ -1710,20 +2090,24 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     );
     localStorage.setItem(keys.LS_BUDGETS, JSON.stringify(budgets.value));
     localStorage.setItem(
-      keys.LS_DEFLATE_ALL_MONEY,
-      JSON.stringify(deflateAllMoney.value)
-    );
-    localStorage.setItem(
       keys.LS_DESIRED_NET_INCOME,
       JSON.stringify(desiredNetIncome.value)
     );
     localStorage.setItem(
-      keys.LS_RETIREMENT_TAX_RATE,
-      JSON.stringify(retirementTaxRate.value)
+      keys.LS_INDEX_LIMITS_TO_INFLATION,
+      JSON.stringify(indexLimitsToInflation.value)
     );
     localStorage.setItem(
-      keys.LS_INFLATION_FACTOR,
-      JSON.stringify(inflationFactor.value)
+      keys.LS_INFLATE_CONTRIBUTIONS,
+      JSON.stringify(inflateContributions.value)
+    );
+    localStorage.setItem(
+      keys.LS_INFLATE_WITHDRAWALS,
+      JSON.stringify(inflateWithdrawals.value)
+    );
+    localStorage.setItem(
+      keys.LS_RETIREMENT_TAX_RATE,
+      JSON.stringify(retirementTaxRate.value)
     );
     localStorage.setItem(keys.LS_INSTRUMENTS, JSON.stringify(instruments.value));
     localStorage.setItem(keys.LS_SELECTED_CAREER_BUDGET_ID, JSON.stringify(selectedCareerBudgetId.value));
@@ -1744,10 +2128,11 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
     [keys.LS_ACCRUE_BEFORE_CONTRIBUTION]: accrueBeforeContribution.value,
     [keys.LS_BUDGETS]: budgets.value,
-    [keys.LS_DEFLATE_ALL_MONEY]: deflateAllMoney.value,
     [keys.LS_DESIRED_NET_INCOME]: desiredNetIncome.value,
+    [keys.LS_INDEX_LIMITS_TO_INFLATION]: indexLimitsToInflation.value,
+    [keys.LS_INFLATE_CONTRIBUTIONS]: inflateContributions.value,
+    [keys.LS_INFLATE_WITHDRAWALS]: inflateWithdrawals.value,
     [keys.LS_RETIREMENT_TAX_RATE]: retirementTaxRate.value,
-    [keys.LS_INFLATION_FACTOR]: inflationFactor.value,
     [keys.LS_INSTRUMENTS]: instruments.value,
     [keys.LS_SELECTED_CAREER_BUDGET_ID]: selectedCareerBudgetId.value,
     [keys.LS_VIEW_PHASE]: viewPhase.value,
@@ -1760,13 +2145,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
   // appreciate settings
   const setInflationFactor = (newFactor: number): void => {
-    if (
-      !Number.isNaN(
-        newFactor && newFactor > 0 && newFactor < constants.MAX_DELTA_FACTOR
-      )
-    ) {
-      inflationFactor.value = newFactor;
-    }
+    globalOptions.setInflationFactor(newFactor);
   };
 
   const setDesiredNetIncome = (newIncome: number): void => {
@@ -1834,15 +2213,24 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     accrueBeforeContribution.value = !accrueBeforeContribution.value;
   };
 
-  const toggleDeflateAllMoney = (newFactor: number): void => {
-    deflateAllMoney.value = !deflateAllMoney.value;
-    if (deflateAllMoney.value) {
-      setInflationFactor(newFactor);
-    }
+  const toggleDeflateAllMoney = (newFactor?: number): void => {
+    globalOptions.toggleDeflateAllMoney(newFactor);
+  };
+
+  const toggleIndexLimitsToInflation = (): void => {
+    indexLimitsToInflation.value = !indexLimitsToInflation.value;
+  };
+
+  const toggleInflateContributions = (): void => {
+    inflateContributions.value = !inflateContributions.value;
+  };
+
+  const toggleInflateWithdrawals = (): void => {
+    inflateWithdrawals.value = !inflateWithdrawals.value;
   };
 
   const avalanche = (): UIInstrument[] => {
-    const biInsts = instruments.value.map(toBigIntInstrument);
+    const biInsts = instruments.value.map((inst) => toBigIntInstrument(inst));
     const sortedBi = sorting.sortWith(
       sorting.sortWith(biInsts, sorting.snowball),
       sorting.avalanche
@@ -1851,7 +2239,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   };
 
   const deflate = (amount: number, periods: number): number =>
-    amount * (1 - inflationRate.value / constants.PERIODS_PER_YEAR) ** periods;
+    globalOptions.deflate(amount, periods);
 
   const sortInstruments = () => {
     instruments.value = avalanche();
@@ -2046,6 +2434,20 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     } as unknown as contributionTypes.ContributionSchedule);
   };
 
+  const getNominalContributionSchedule = (
+    instrumentId: string,
+    budgetId: string
+  ): contributionTypes.ContributionSchedule => {
+    const biEntry = nominalContributionBiScenarios.value[budgetId]?.[instrumentId];
+    return biEntry
+      ? toFloatSingleContributionSchedule(biEntry)
+      : ({
+          lifetimeGrowth: 0n,
+          lifetimeContribution: 0n,
+          amortizationSchedule: [],
+        } as unknown as contributionTypes.ContributionSchedule);
+  };
+
   const getWithdrawalSchedule = (
     instrumentId: string,
     budgetId: string
@@ -2056,6 +2458,20 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       lifetimeWithdrawal: 0n,
       amortizationSchedule: [],
     } as unknown as withdrawalTypes.WithdrawalSchedule);
+  };
+
+  const getNominalWithdrawalSchedule = (
+    instrumentId: string,
+    budgetId: string
+  ): withdrawalTypes.WithdrawalSchedule => {
+    const biEntry = nominalWithdrawalBiScenarios.value[budgetId]?.[instrumentId];
+    return biEntry
+      ? toFloatSingleWithdrawalSchedule(biEntry)
+      : ({
+          lifetimeGrowth: 0n,
+          lifetimeWithdrawal: 0n,
+          amortizationSchedule: [],
+        } as unknown as withdrawalTypes.WithdrawalSchedule);
   };
 
   const getSteadyStateMonthlyWithdrawal = (
@@ -2072,34 +2488,70 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     const N = yearsToSpend.value * constants.PERIODS_PER_YEAR;
     if (N <= 0) return 0;
 
-    let totalNet = 0;
+    const nominalCareerScenario = nominalContributionBiScenarios.value[budgetId];
+    const taxRate = Number(retirementTaxRateEffective.value || 0);
+    let totalNetCents = 0n;
+
     targetInstruments.forEach(inst => {
-      const sched = getContributionSchedule(inst.id, budgetId);
-      const finalBal = sched.amortizationSchedule.length > 0
-        ? Number(sched.amortizationSchedule.slice(-1)[0].currentBalance)
-        : Number(inst.currentBalance || 0);
+      const sched = nominalCareerScenario?.[inst.id];
+      const finalNominalBalCents = sched && sched.amortizationSchedule.length > 0
+        ? sched.amortizationSchedule[sched.amortizationSchedule.length - 1].currentBalance
+        : BigInt(Math.round((inst.currentBalance || 0) * 100));
 
-      if (!finalBal || finalBal <= 0 || Number.isNaN(finalBal)) return;
+      if (finalNominalBalCents <= 0n) return;
 
-      const rate = Number(inst.annualRate || 0);
-      const r = rate / constants.PERIODS_PER_YEAR;
-      let pGross = 0;
-      if (r <= 0 || Number.isNaN(r)) {
-        pGross = finalBal / N;
+      const biInst = new instrument.Instrument(
+        finalNominalBalCents,
+        BigInt(Math.round((inst.annualRate || 0) * 1_000_000)),
+        inst.periodsPerYear || constants.PERIODS_PER_YEAR,
+        inst.name,
+        0n
+      );
+
+      let grossPeriodicCents: bigint;
+      if (inflateWithdrawals.value) {
+        const realBaseGrossCents = biInst.calculateMaxWithdrawal(
+          N,
+          finalNominalBalCents,
+          careerOffsetPeriods.value,
+          globalOptions.inflationRateBigInt,
+          globalOptions.inflationOptions
+        );
+        if (globalOptions.deflateAllMoney) {
+          grossPeriodicCents = realBaseGrossCents;
+        } else {
+          const startIdx = inflation.computePriceIndex(
+            careerOffsetPeriods.value + 1,
+            globalOptions.inflationRateBigInt,
+            constants.PERIODS_PER_YEAR,
+            globalOptions.inflationOptions
+          );
+          grossPeriodicCents = inflation.inflateAmount(realBaseGrossCents, startIdx);
+        }
       } else {
-        const factor = Math.pow(1 + r, N);
-        pGross = factor > 1 ? finalBal * (r * factor) / (factor - 1) : finalBal / N;
+        const nominalGrossCents = biInst.calculateMaxWithdrawal(
+          N,
+          finalNominalBalCents,
+          careerOffsetPeriods.value
+        );
+        if (globalOptions.deflateAllMoney) {
+          const retirementIdx = inflation.computePriceIndex(
+            careerOffsetPeriods.value,
+            globalOptions.inflationRateBigInt,
+            constants.PERIODS_PER_YEAR,
+            globalOptions.inflationOptions
+          );
+          grossPeriodicCents = inflation.deflateAmount(nominalGrossCents, retirementIdx);
+        } else {
+          grossPeriodicCents = nominalGrossCents;
+        }
       }
-      const taxRate = Number(retirementTaxRateEffective.value || 0);
-      const pNet = pGross * (1 - taxRate);
-      if (!Number.isNaN(pNet)) {
-        totalNet += pNet;
-      }
+
+      const netPeriodicCents = BigInt(Math.round(Number(grossPeriodicCents) * (1 - taxRate)));
+      totalNetCents += netPeriodicCents;
     });
 
-    return deflateAllMoney.value
-      ? deflate(totalNet, getNumContributions(constants.TOTALS, budgetId))
-      : totalNet;
+    return Number(totalNetCents) / 100;
   };
 
   const getCrossoverPeriod = (
@@ -2183,19 +2635,21 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     }
   };
 
-  const getStartingRetirementBalance = (instrumentId: string, careerBudgetId?: string): number => {
+  const getNominalStartingRetirementBalance = (instrumentId: string, careerBudgetId?: string): number => {
     const baseCareerId = careerBudgetId || selectedCareerBudgetId.value || constants.DEFAULT;
-    const careerSchedule = getContributionSchedule(instrumentId, baseCareerId);
-    return careerSchedule.amortizationSchedule.length > 0
-      ? Number(careerSchedule.amortizationSchedule.slice(-1)[0].currentBalance)
-      : (getInstrument(instrumentId)?.currentBalance || (instrumentId === constants.TOTALS ? totalCurrentBalance.value : 0));
+    const nominalSched = nominalContributionBiScenarios.value[baseCareerId]?.[instrumentId];
+    if (nominalSched && nominalSched.amortizationSchedule.length > 0) {
+      return Number(nominalSched.amortizationSchedule[nominalSched.amortizationSchedule.length - 1].currentBalance) / 100;
+    }
+    return getInstrument(instrumentId)?.currentBalance
+      || (instrumentId === constants.TOTALS ? totalCurrentBalance.value : 0);
   };
 
   const getSafeWithdrawalRate = (
     instrumentId: string,
     budgetId: string
   ): SafeWithdrawalRateResult => {
-    const nestEgg = getStartingRetirementBalance(instrumentId);
+    const nestEgg = getNominalStartingRetirementBalance(instrumentId);
     if (!nestEgg || nestEgg <= 0) {
       return {
         rate: 0,
@@ -2206,16 +2660,19 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       };
     }
 
-    const schedule = getWithdrawalSchedule(instrumentId, budgetId);
+    const nominalWithdrawalSched = nominalWithdrawalBiScenarios.value[budgetId]?.[instrumentId];
     let annualWithdrawal = 0;
-    if (schedule.amortizationSchedule.length > 0) {
-      annualWithdrawal = Number(schedule.amortizationSchedule[0].withdrawal) * constants.PERIODS_PER_YEAR;
+    if (nominalWithdrawalSched && nominalWithdrawalSched.amortizationSchedule.length > 0) {
+      annualWithdrawal = (Number(nominalWithdrawalSched.amortizationSchedule[0].withdrawal) / 100) * constants.PERIODS_PER_YEAR;
     } else {
       const budget = getWithdrawalBudget(budgetId);
       const monthlyNet = budget ? budget.relative : desiredNetIncome.value;
       const taxRate = retirementTaxRateEffective.value || 0;
-      const monthlyGross = taxRate < 1 ? monthlyNet / (1 - taxRate) : monthlyNet;
-      annualWithdrawal = monthlyGross * constants.PERIODS_PER_YEAR;
+      const baseMonthlyGross = taxRate < 1 ? monthlyNet / (1 - taxRate) : monthlyNet;
+      const effectiveMonthlyGross = inflateWithdrawals.value
+        ? globalOptions.inflate(baseMonthlyGross, careerOffsetPeriods.value + 1)
+        : baseMonthlyGross;
+      annualWithdrawal = effectiveMonthlyGross * constants.PERIODS_PER_YEAR;
     }
 
     if (annualWithdrawal <= 0) {
@@ -2243,7 +2700,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     careerBudgetId: string,
     instrumentId: string = constants.TOTALS
   ): SafeWithdrawalRateResult => {
-    const nestEgg = getStartingRetirementBalance(instrumentId, careerBudgetId);
+    const nestEgg = getNominalStartingRetirementBalance(instrumentId, careerBudgetId);
     if (!nestEgg || nestEgg <= 0) {
       return {
         rate: 0,
@@ -2255,8 +2712,11 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     }
 
     const taxRate = retirementTaxRateEffective.value || 0;
-    const monthlyGross = taxRate < 1 ? desiredNetIncome.value / (1 - taxRate) : desiredNetIncome.value;
-    const annualWithdrawal = monthlyGross * constants.PERIODS_PER_YEAR;
+    const baseMonthlyGross = taxRate < 1 ? desiredNetIncome.value / (1 - taxRate) : desiredNetIncome.value;
+    const effectiveMonthlyGross = inflateWithdrawals.value
+      ? globalOptions.inflate(baseMonthlyGross, careerOffsetPeriods.value + 1)
+      : baseMonthlyGross;
+    const annualWithdrawal = effectiveMonthlyGross * constants.PERIODS_PER_YEAR;
 
     if (annualWithdrawal <= 0) {
       return {
@@ -2335,22 +2795,71 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     }
   });
 
-  const amortizationTableRows = (schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule) => {
+  const resolveCounterpartAppreciateSchedule = (
+    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule,
+    counterpartSchedule?: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
+  ): any | null => {
+    if (!globalOptions.deflateAllMoney || globalOptions.inflationRateBigInt <= 0n || !schedule?.amortizationSchedule?.length) {
+      return null;
+    }
+    if (counterpartSchedule && counterpartSchedule.amortizationSchedule?.length === schedule.amortizationSchedule.length) {
+      return counterpartSchedule;
+    }
+    return null;
+  };
+
+  const formatMoneyWithAlt = (primary: number, secondary?: number): string => {
+    if (typeof globalOptions.MoneyWithParenthetical === 'function') {
+      return globalOptions.MoneyWithParenthetical(primary, secondary);
+    }
+    const primaryStr = globalOptions.Money(primary);
+    return secondary === undefined ? primaryStr : `${primaryStr} (${globalOptions.Money(secondary)})`;
+  };
+
+  const amortizationTableRows = (
+    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule,
+    counterpartSchedule?: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
+  ) => {
+    const counterpart = resolveCounterpartAppreciateSchedule(schedule, counterpartSchedule);
     return schedule.amortizationSchedule.map(
-      (record: any) => {
+      (record: any, idx: number) => {
+        const alt = counterpart?.amortizationSchedule?.[idx];
         const row: Record<string, string> = {
           [constants.TK_PERIOD]: globalOptions.Period(record.period, true) as string,
-          [constants.TK_TOTAL_GROWTH]: globalOptions.Money(record.growth),
-          [constants.TK_CURRENT_BALANCE]: globalOptions.Money(record.currentBalance),
+          [constants.TK_TOTAL_GROWTH]: formatMoneyWithAlt(
+            Number(record.growth),
+            alt !== undefined ? Number(alt.growth) : undefined
+          ),
+          [constants.TK_CURRENT_BALANCE]: Number(record.currentBalance) === 0
+            ? globalOptions.Money(0)
+            : formatMoneyWithAlt(
+                Number(record.currentBalance),
+                alt !== undefined ? Number(alt.currentBalance) : undefined
+              ),
         };
 
         if ('contribution' in record) {
-          row[constants.TK_CONTRIBUTION] = globalOptions.Money(record.contribution);
+          row[constants.TK_CONTRIBUTION] = Number(record.contribution) === 0
+            ? globalOptions.Money(0)
+            : formatMoneyWithAlt(
+                Number(record.contribution),
+                alt !== undefined ? Number(alt.contribution) : undefined
+              );
         }
 
         if ('withdrawal' in record) {
-          row['withdrawal'] = globalOptions.Money(record.withdrawal);
-          row['netAmount'] = globalOptions.Money(record.netAmount);
+          row['withdrawal'] = Number(record.withdrawal) === 0
+            ? globalOptions.Money(0)
+            : formatMoneyWithAlt(
+                Number(record.withdrawal),
+                alt !== undefined ? Number(alt.withdrawal) : undefined
+              );
+          row['netAmount'] = Number(record.netAmount) === 0
+            ? globalOptions.Money(0)
+            : formatMoneyWithAlt(
+                Number(record.netAmount),
+                alt !== undefined ? Number(alt.netAmount) : undefined
+              );
         }
 
         return row;
@@ -2358,23 +2867,50 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     );
   };
 
-  const amortizationTableTotals = (schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule) => {
-    const { lifetimeGrowth } = schedule;
+  const amortizationTableTotals = (
+    schedule: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule,
+    counterpartSchedule?: contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule
+  ) => {
+    const counterpart = resolveCounterpartAppreciateSchedule(schedule, counterpartSchedule);
+    const lifetimeGrowth = Number(schedule.lifetimeGrowth);
+    const altGrowth = counterpart ? Number(counterpart.lifetimeGrowth) : undefined;
     const totals: Record<string, string> = {
       [constants.TK_PERIOD]: 'Totals',
-      [constants.TK_TOTAL_GROWTH]: globalOptions.Money(lifetimeGrowth),
+      [constants.TK_TOTAL_GROWTH]: formatMoneyWithAlt(lifetimeGrowth, altGrowth),
     };
 
+    const finalBal = Number(schedule.amortizationSchedule.slice(-1)[0]?.currentBalance || 0);
+    const altFinalBal = counterpart
+      ? Number(counterpart.amortizationSchedule.slice(-1)[0]?.currentBalance || 0)
+      : undefined;
+
     if ('lifetimeContribution' in schedule) {
-      totals[constants.TK_CONTRIBUTION] = globalOptions.Money(schedule.lifetimeContribution);
-      totals[constants.TK_CURRENT_BALANCE] = globalOptions.Money(schedule.amortizationSchedule.slice(-1)[0]?.currentBalance || 0);
+      const lifetimeContrib = Number(schedule.lifetimeContribution);
+      const altContrib = counterpart ? Number(counterpart.lifetimeContribution) : undefined;
+      totals[constants.TK_CONTRIBUTION] = lifetimeContrib === 0
+        ? globalOptions.Money(0)
+        : formatMoneyWithAlt(lifetimeContrib, altContrib);
+      totals[constants.TK_CURRENT_BALANCE] = finalBal === 0
+        ? globalOptions.Money(0)
+        : formatMoneyWithAlt(finalBal, altFinalBal);
     }
 
     if ('lifetimeWithdrawal' in schedule) {
-      totals['withdrawal'] = globalOptions.Money(schedule.lifetimeWithdrawal);
-      const totalNet = schedule.amortizationSchedule.reduce((acc, r: any) => acc + (r.netAmount || 0), 0);
-      totals['netAmount'] = globalOptions.Money(totalNet);
-      totals[constants.TK_CURRENT_BALANCE] = globalOptions.Money(schedule.amortizationSchedule.slice(-1)[0]?.currentBalance || 0);
+      const lifetimeWithdrawal = Number(schedule.lifetimeWithdrawal);
+      const altWithdrawal = counterpart ? Number(counterpart.lifetimeWithdrawal) : undefined;
+      totals['withdrawal'] = lifetimeWithdrawal === 0
+        ? globalOptions.Money(0)
+        : formatMoneyWithAlt(lifetimeWithdrawal, altWithdrawal);
+      const totalNet = schedule.amortizationSchedule.reduce((acc, r: any) => acc + Number(r.netAmount || 0), 0);
+      const altTotalNet = counterpart
+        ? counterpart.amortizationSchedule.reduce((acc: number, r: any) => acc + Number(r.netAmount || 0), 0)
+        : undefined;
+      totals['netAmount'] = totalNet === 0
+        ? globalOptions.Money(0)
+        : formatMoneyWithAlt(totalNet, altTotalNet);
+      totals[constants.TK_CURRENT_BALANCE] = finalBal === 0
+        ? globalOptions.Money(0)
+        : formatMoneyWithAlt(finalBal, altFinalBal);
     }
 
     return totals;
@@ -2388,7 +2924,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       ? getBudgetName(monthlyBudget.id)
       : getWithdrawalBudgetName(monthlyBudget.id);
 
-    return `Amortization Table - ${getInstrumentName(
+    return `Amortization Table${globalOptions.cymSuffix} - ${getInstrumentName(
       instrument.id
     )} | ${budgetRate}`;
   };
@@ -2430,6 +2966,9 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     currentInstrumentId,
     deflateAllMoney,
     desiredNetIncome,
+    indexLimitsToInflation,
+    inflateContributions,
+    inflateWithdrawals,
     retirementTaxRate,
     inflationFactor,
     instrumentDetailsPanelActive,
@@ -2511,6 +3050,8 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     getWithdrawalBudget,
     getWithdrawalBudgetName,
     getContributionSchedule,
+    getNominalContributionSchedule,
+    getNominalWithdrawalSchedule,
     getWithdrawalSchedule,
     getSteadyStateMonthlyWithdrawal,
     getCrossoverPeriod,
@@ -2542,6 +3083,9 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     stateHash,
     toggleAccrueBeforeContribution,
     toggleDeflateAllMoney,
+    toggleIndexLimitsToInflation,
+    toggleInflateContributions,
+    toggleInflateWithdrawals,
     togglePhase,
     unviewBudget,
     unviewInstrument,
@@ -2551,3 +3095,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 });
 
 export type AppreciateCoreStore = ReturnType<typeof useAppreciateCoreStore>;
+
+if (import.meta.hot) {
+  import.meta.hot.accept(acceptHMRUpdate(useAppreciateCoreStore, import.meta.hot));
+}

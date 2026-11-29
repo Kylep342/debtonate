@@ -34,28 +34,21 @@ const viewedWithdrawalSummary: ComputedRef<withdrawalTypes.WithdrawalSchedule | 
 const netWorth: ComputedRef<number> = computed(() => {
   if (isCareerPhase.value && viewedContributionSummary.value) {
     const schedule = viewedContributionSummary.value.amortizationSchedule;
-    const finalBalance = schedule.length > 0
+    return schedule.length > 0
       ? Number(schedule.slice(-1)[0].currentBalance)
       : (state.getInstrument(props.viewedInstrumentId)?.currentBalance || (props.viewedInstrumentId === constants.TOTALS ? state.totalCurrentBalance : 0));
-    return state.deflateAllMoney
-      ? state.deflate(
-        finalBalance,
-        state.getNumContributions(constants.TOTALS, props.budget.id)
-      )
-      : finalBalance;
   } else if (viewedWithdrawalSummary.value) {
     const schedule = viewedWithdrawalSummary.value.amortizationSchedule;
-    const finalBalance = schedule.length > 0 ? Number(schedule.slice(-1)[0].currentBalance) : 0;
-    return state.deflateAllMoney
-      ? state.deflate(finalBalance, state.getNumWithdrawals(constants.TOTALS, props.budget.id))
-      : finalBalance;
+    return schedule.length > 0 ? Number(schedule.slice(-1)[0].currentBalance) : 0;
   }
   return 0;
 });
 
+const isCym: ComputedRef<boolean> = computed(() => Boolean(globalOptions.deflateAllMoney || state.deflateAllMoney));
+
 const netWorthLabel: ComputedRef<string> = computed(() => isCareerPhase.value
-  ? (state.deflateAllMoney ? 'Retirement Balance (CYM)' : 'Retirement Balance')
-  : (state.deflateAllMoney ? 'Ending Balance (CYM)' : 'Ending Balance')
+  ? (isCym.value ? 'Retirement Balance (CYM)' : 'Retirement Balance')
+  : (isCym.value ? 'Ending Balance (CYM)' : 'Ending Balance')
 );
 
 const budgetAmount: ComputedRef<string> = computed(() =>
@@ -87,11 +80,17 @@ const budgetPeriodCount: ComputedRef<string | number | Date> = computed(() => {
       return 'never';
     }
     const schedule = viewedWithdrawalSummary.value.amortizationSchedule;
-    const depletionRecord = schedule.find(r => Number(r.currentBalance) <= 0.01);
-    if (depletionRecord) {
-      return globalOptions.Period(depletionRecord.period, true);
+    const depletionIndex = schedule.findIndex(r => Number(r.currentBalance) <= 0.01);
+    if (depletionIndex !== -1) {
+      const depletionRecord = schedule[depletionIndex];
+      return globalOptions.periodsAsDates
+        ? globalOptions.Period(depletionRecord.period, true)
+        : depletionIndex + 1;
     }
-    return globalOptions.Period(schedule.length, true);
+    if (globalOptions.periodsAsDates && schedule.length > 0) {
+      return globalOptions.Period(schedule[schedule.length - 1].period, true);
+    }
+    return schedule.length;
   }
   return 0;
 });
@@ -106,7 +105,7 @@ const steadyStateWithdrawalFormatted: ComputedRef<string> = computed(() =>
 );
 
 const steadyStateLabel: ComputedRef<string> = computed(() =>
-  state.deflateAllMoney ? 'Steady-State Withdrawal (CYM)' : 'Steady-State Withdrawal'
+  isCym.value ? 'Steady-State Withdrawal (CYM)' : 'Steady-State Withdrawal'
 );
 
 const crossoverPoint = computed(() => {

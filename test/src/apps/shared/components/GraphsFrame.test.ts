@@ -177,4 +177,28 @@ describe('GraphsFrame Component', () => {
     expect(wrapper.emitted('update:viewed-item-id')![0]).toEqual(['item2']);
     expect(menus[1].props('text')).toBe('Loan: Name item2');
   });
+
+  it('falls back to initialGraphId when the active graph is removed from props.graphs', async () => {
+    const wrapper = mount(GraphsFrame, {
+      props: {
+        graphs: mockGraphs,
+        pivotItems: mockPivotItems,
+        watchedItems: mockWatchedItems,
+        getItemName: mockGetItemName,
+        initialItemId: 'item1',
+        initialGraphId: 'Graph 1',
+      },
+      global: globalConfig,
+    });
+
+    const graph2Btn = wrapper.findAll('li').find((li) => li.text() === 'Graph 2');
+    await graph2Btn?.trigger('click');
+    expect(wrapper.find('h2').text()).toBe('Graph 2');
+
+    // Remove Graph 2 from available graphs (e.g. toggling inflation off while viewing Payment Value)
+    await wrapper.setProps({
+      graphs: { 'Graph 1': mockGraphs['Graph 1'] },
+    });
+    expect(wrapper.find('h2').text()).toBe('Graph 1');
+  });
 });

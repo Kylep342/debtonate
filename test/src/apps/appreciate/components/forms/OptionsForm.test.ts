@@ -201,4 +201,32 @@ describe('Appreciate OptionsForm Component', () => {
     expect(history.value).toEqual([]);
     expect(wrapper.find('#optionsForm-history').exists()).toBe(false);
   });
+
+  it('toggles inflation-indexed career contributions, contribution limits, and retirement spending', async () => {
+    const { useAppreciateCoreStore } = await import('@/apps/appreciate/stores/core');
+    const store = useAppreciateCoreStore();
+    const wrapper = mount(OptionsForm, {
+      global: globalConfig,
+    });
+
+    const contribToggle = wrapper.find('#optionsForm-inflate-contributions');
+    const limitToggle = wrapper.find('#optionsForm-index-limits');
+    const withdrawalToggle = wrapper.find('#optionsForm-inflate-withdrawals');
+
+    expect(contribToggle.exists()).toBe(true);
+    expect(limitToggle.exists()).toBe(true);
+    expect(withdrawalToggle.exists()).toBe(true);
+
+    expect(store.inflateContributions).toBe(false);
+    await contribToggle.trigger('click');
+    expect(store.inflateContributions).toBe(true);
+
+    expect(store.indexLimitsToInflation).toBe(false);
+    await limitToggle.trigger('click');
+    expect(store.indexLimitsToInflation).toBe(true);
+
+    expect(store.inflateWithdrawals).toBe(false);
+    await withdrawalToggle.trigger('click');
+    expect(store.inflateWithdrawals).toBe(true);
+  });
 });

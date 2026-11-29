@@ -6,6 +6,7 @@ import { setActivePinia } from 'pinia';
 
 import LoanDetailsPanel from '@/apps/debtonate/components/LoanDetailsPanel.vue';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -218,5 +219,39 @@ describe('LoanDetailsPanel Component', () => {
     await nextTick();
 
     expect(store.deleteRefinancingScenario).toHaveBeenCalledWith('loan-1', 'scen-1');
+  });
+
+  it('shows post-inflation minimum payment worth in stat ribbon only when inflation is toggled on', async () => {
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    vi.mocked(store.getLoan).mockReturnValue(mockLoan as any);
+    vi.mocked(store.getLoanName).mockReturnValue('Auto Loan');
+    vi.mocked(store.buildLoanSubtitle).mockReturnValue('6.00% APR | $20,000 balance');
+    vi.mocked(store.getBudgetName).mockReturnValue('Minimum');
+    vi.mocked(store.getPaymentSchedule).mockReturnValue({
+      lifetimeInterest: 2000n,
+      lifetimePrincipal: 20000n,
+      amortizationSchedule: new Array(60).fill({
+        period: 1,
+        interest: 100,
+        principal: 286.66,
+        principalRemaining: 19713.34,
+      }),
+    } as any);
+
+    const wrapper = mount(LoanDetailsPanel, {
+      props: { id: 'loanDetailsPanel' },
+      global: globalConfig,
+    });
+    await nextTick();
+
+    expect(wrapper.text()).not.toContain('at payoff (CYM)');
+
+    globalOptions.setInflationFactor(3);
+    globalOptions.toggleDeflateAllMoney();
+    await nextTick();
+
+    const expected = globalOptions.Money(globalOptions.deflate(mockLoan.minPayment, 60));
+    expect(wrapper.text()).toContain(`Worth ${expected}/mo at payoff (CYM)`);
   });
 });

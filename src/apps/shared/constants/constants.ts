@@ -51,11 +51,15 @@ const COLOR_PALETTE = [
 
 const DATE = 'Date'
 const DEFAULT = 'default';
+const DEFAULT_INFLATION_FACTOR = 3;
 const GLOSSARY_MODAL_ID = 'glossaryModal';
 const GLOSSARY_MODAL_TITLE = 'Financial Glossary & Guide';
 const SHARE_EXPORT_MODAL_ID = 'shareExportModal';
 const SHARE_EXPORT_MODAL_TITLE = 'Share & Export Plan';
 const GRAPHS = 'Graphs';
+const INFLATION_CADENCE_ANNUAL = 'annual';
+const INFLATION_CADENCE_PERIODIC = 'periodic';
+const MAX_DELTA_FACTOR = 30;
 
 // Internationalization metadata
 //  for formatting money, percents, dates
@@ -173,10 +177,14 @@ export default Object.freeze({
   COLOR_PALETTE,
   DATE,
   DEFAULT,
+  DEFAULT_INFLATION_FACTOR,
   GLOSSARY_MODAL_ID,
   GLOSSARY_MODAL_TITLE,
   GRAPHS,
+  INFLATION_CADENCE_ANNUAL,
+  INFLATION_CADENCE_PERIODIC,
   LOCALES,
+  MAX_DELTA_FACTOR,
   NAME_APPRECIATE,
   NAME_DEBTONATE,
   NAME_MIN_BUDGET,

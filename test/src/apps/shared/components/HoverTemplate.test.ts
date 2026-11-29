@@ -69,4 +69,37 @@ describe('HoverTemplate Component', () => {
     expect(wrapper.text()).toContain('Series l_empty');
     expect(wrapper.text()).toContain('$0');
   });
+
+  it('passes point with nominalY and period to formatters, renders parenthetical segments and note', () => {
+    const lineNameSpy = vi.fn((id: string, period?: number) => `$1,000.00/mo ($${period ? 800 : 1000}.00)`);
+    const yFormatSpy = vi.fn((val: number, _id?: string, _period?: number, pt?: any) =>
+      pt?.nominalY !== undefined
+        ? `$${pt.nominalY} ($${val}) | $500 ($400)`
+        : `$${val}`
+    );
+    const config: TooltipConfig = {
+      ...mockTooltipConfig,
+      lineName: lineNameSpy,
+      yFormat: yFormatSpy,
+      lines: {
+        l1: [{ x: 12, y: 750, nominalY: 1000 }],
+      },
+      note: "Amounts show Nominal (Today's Dollars at 3% inflation).",
+    };
+
+    const wrapper = mount(HoverTemplate, {
+      props: {
+        tooltipConfig: config,
+        index: 12,
+      },
+    });
+
+    expect(lineNameSpy).toHaveBeenCalledWith('l1', 12);
+    expect(yFormatSpy).toHaveBeenCalledWith(750, 'l1', 12, { x: 12, y: 750, nominalY: 1000 });
+    expect(wrapper.text()).toContain('$1,000.00/mo');
+    expect(wrapper.text()).toContain('($800.00)');
+    expect(wrapper.text()).toContain('$1000');
+    expect(wrapper.text()).toContain('($750)');
+    expect(wrapper.text()).toContain("Today's Dollars");
+  });
 });

@@ -9,7 +9,8 @@
  *      period/date formatting
  *
  */
-import { defineStore } from 'pinia';
+import { inflation } from 'moneyfunx';
+import { acceptHMRUpdate, defineStore } from 'pinia';
 import { computed, ref, watch, ComputedRef, Ref } from 'vue';
 
 import { useTheme } from '@/apps/shared/composables/useTheme';
@@ -30,6 +31,9 @@ export interface GlobalOptionsState {
   colorPalette: ComputedRef<string[]>;
   currency: Ref<CurrencyCode>;
   darkMode: Ref<boolean>;
+  deflateAllMoney: Ref<boolean>;
+  inflationCadence: Ref<inflation.InflationCadence>;
+  inflationFactor: Ref<number>;
   isGlossaryActive: Ref<boolean>;
   isShareExportActive: Ref<boolean>;
   language: Ref<LanguageCode>;
@@ -38,6 +42,16 @@ export interface GlobalOptionsState {
 }
 
 export interface GlobalOptionsGetters {
+  /** Legend explaining parenthetical inflation-adjusted values in amortization tables */
+  amortizationInflationNote: ComputedRef<string>;
+  /** State-aware label suffix when the Today's Dollars (CYM) lens is active */
+  cymSuffix: ComputedRef<string>;
+  /** Inflation options object passed to moneyfunx inflation primitives */
+  inflationOptions: ComputedRef<inflation.InflationOptions>;
+  /** Annual inflation rate as a decimal float (e.g. 0.03 for 3%) */
+  inflationRate: ComputedRef<number>;
+  /** Annual inflation rate scaled by moneyfunx RATE_SCALE (10^6, e.g. 30_000n for 3%) */
+  inflationRateBigInt: ComputedRef<bigint>;
   /** State-aware label for periods in either period or date format */
   Time: ComputedRef<string>;
 }
@@ -49,11 +63,14 @@ export interface GlobalOptionsActions {
   closeGlossary: () => void;
   closeShareExport: () => void;
   CurrencySymbol: (currency: CurrencyCode, localeCode: LanguageCode) => string;
-  exportState: () => Record<string, string | boolean>;
+  deflate: (amount: number, periods: number, basePeriod?: number) => number;
+  exportState: () => Record<string, any>;
   hasSavedState: (appType: 'debtonate' | 'appreciate') => boolean;
   importState: (data: Record<string, any>) => void;
+  inflate: (amount: number, periods: number, basePeriod?: number) => number;
   loadState: () => void;
   Money: (amount: number | bigint) => string;
+  MoneyWithParenthetical: (primary: number | bigint, secondary?: number | bigint) => string;
   openGlossary: () => void;
   openShareExport: () => void;
   Percent: (amount: number | bigint) => string;
@@ -63,9 +80,12 @@ export interface GlobalOptionsActions {
   setAutoLoadState: (value: boolean) => void;
   setAutoSaveState: (value: boolean) => void;
   setCurrency: (newCurrency: CurrencyCode) => void;
+  setInflationCadence: (cadence: inflation.InflationCadence) => void;
+  setInflationFactor: (newFactor: number) => void;
   setLanguage: (newLanguage: LanguageCode) => void;
   toggleAutoLoadState: () => void;
   toggleAutoSaveState: () => void;
+  toggleDeflateAllMoney: (newFactor?: number) => void;
   toggleGlossary: () => void;
   togglePeriodsAsDates: () => void;
   toggleShareExport: () => void;
@@ -79,6 +99,9 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
   /** STATE */
 
   const baseDate: Ref<number> = ref(Date.now()); // TODO: consider letting users modify the base date
+  const deflateAllMoney: Ref<boolean> = ref(false);
+  const inflationCadence: Ref<inflation.InflationCadence> = ref(constants.INFLATION_CADENCE_PERIODIC);
+  const inflationFactor: Ref<number> = ref(constants.DEFAULT_INFLATION_FACTOR);
   const periodsAsDates: Ref<boolean> = ref(false);
   const isGlossaryActive: Ref<boolean> = ref(false);
   const isShareExportActive: Ref<boolean> = ref(false);
@@ -148,6 +171,9 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
   const clearState = (): void => {
     currency.value = defaultLocale.currency;
+    deflateAllMoney.value = false;
+    inflationCadence.value = constants.INFLATION_CADENCE_PERIODIC;
+    inflationFactor.value = constants.DEFAULT_INFLATION_FACTOR;
     language.value = defaultLocale.code;
     periodsAsDates.value = false;
     isGlossaryActive.value = false;
@@ -159,6 +185,20 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    */
   const importState = (data: Record<string, any>): void => {
     if (data[keys.LS_CURRENCY] !== undefined) currency.value = data[keys.LS_CURRENCY];
+    if (data[keys.LS_DEFLATE_ALL_MONEY] !== undefined) {
+      deflateAllMoney.value = Boolean(data[keys.LS_DEFLATE_ALL_MONEY]);
+    } else if (data['appreciate.deflateAllMoney'] !== undefined || data.deflateAllMoney !== undefined) {
+      deflateAllMoney.value = Boolean(data['appreciate.deflateAllMoney'] ?? data.deflateAllMoney);
+    }
+    if (data[keys.LS_INFLATION_CADENCE] === 'periodic' || data[keys.LS_INFLATION_CADENCE] === 'annual') {
+      inflationCadence.value = data[keys.LS_INFLATION_CADENCE];
+    }
+    const importedInflation = data[keys.LS_INFLATION_FACTOR]
+      ?? data['appreciate.inflationFactor']
+      ?? data.inflationFactor;
+    if (importedInflation !== undefined && !Number.isNaN(Number(importedInflation))) {
+      setInflationFactor(Number(importedInflation));
+    }
     if (data[keys.LS_LANGUAGE] !== undefined) language.value = data[keys.LS_LANGUAGE];
     if (data[keys.LS_PERIODS_AS_DATES] !== undefined) {
       periodsAsDates.value = Boolean(data[keys.LS_PERIODS_AS_DATES]);
@@ -178,12 +218,20 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
   const loadState = (): void => {
     const data: Record<string, any> = {};
     const storedCurrency = localStorage.getItem(keys.LS_CURRENCY);
+    const storedDeflateAllMoney = localStorage.getItem(keys.LS_DEFLATE_ALL_MONEY)
+      ?? localStorage.getItem('appreciate.deflateAllMoney');
+    const storedInflationCadence = localStorage.getItem(keys.LS_INFLATION_CADENCE);
+    const storedInflationFactor = localStorage.getItem(keys.LS_INFLATION_FACTOR)
+      ?? localStorage.getItem('appreciate.inflationFactor');
     const storedLanguage = localStorage.getItem(keys.LS_LANGUAGE);
     const storedPeriodsAsDates = localStorage.getItem(keys.LS_PERIODS_AS_DATES);
     const storedAutoLoadState = localStorage.getItem(keys.LS_AUTO_LOAD_STATE);
     const storedAutoSaveState = localStorage.getItem(keys.LS_AUTO_SAVE_STATE);
 
     if (storedCurrency) data[keys.LS_CURRENCY] = JSON.parse(storedCurrency);
+    if (storedDeflateAllMoney) data[keys.LS_DEFLATE_ALL_MONEY] = JSON.parse(storedDeflateAllMoney);
+    if (storedInflationCadence) data[keys.LS_INFLATION_CADENCE] = JSON.parse(storedInflationCadence);
+    if (storedInflationFactor) data[keys.LS_INFLATION_FACTOR] = JSON.parse(storedInflationFactor);
     if (storedLanguage) data[keys.LS_LANGUAGE] = JSON.parse(storedLanguage);
     if (storedPeriodsAsDates) data[keys.LS_PERIODS_AS_DATES] = JSON.parse(storedPeriodsAsDates);
     if (storedAutoLoadState !== null) {
@@ -210,6 +258,9 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    */
   const saveState = (): void => {
     localStorage.setItem(keys.LS_CURRENCY, JSON.stringify(currency.value));
+    localStorage.setItem(keys.LS_DEFLATE_ALL_MONEY, JSON.stringify(deflateAllMoney.value));
+    localStorage.setItem(keys.LS_INFLATION_CADENCE, JSON.stringify(inflationCadence.value));
+    localStorage.setItem(keys.LS_INFLATION_FACTOR, JSON.stringify(inflationFactor.value));
     // localStorage.setItem(keys.LS_THEME, JSON.stringify(darkMode.value));
     localStorage.setItem(keys.LS_LANGUAGE, JSON.stringify(language.value));
     localStorage.setItem(
@@ -323,6 +374,9 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    */
   const exportState = (): Record<string, any> => ({
     [keys.LS_CURRENCY]: currency.value,
+    [keys.LS_DEFLATE_ALL_MONEY]: deflateAllMoney.value,
+    [keys.LS_INFLATION_CADENCE]: inflationCadence.value,
+    [keys.LS_INFLATION_FACTOR]: inflationFactor.value,
     // [keys.LS_THEME]: darkMode.value,
     [keys.LS_LANGUAGE]: language.value,
     [keys.LS_PERIODS_AS_DATES]: periodsAsDates.value,
@@ -344,6 +398,19 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
       },
     ).format(amount)
   );
+
+  /**
+   * Formats a primary monetary value with an optional parenthetical counterpart
+   * (e.g. nominal dollars alongside inflation-devalued purchasing power).
+   */
+  const MoneyWithParenthetical = (
+    primary: number | bigint,
+    secondary?: number | bigint,
+  ): string => {
+    const primaryStr = Money(primary);
+    if (secondary === undefined) return primaryStr;
+    return `${primaryStr} (${Money(secondary)})`;
+  };
 
   /**
    * Formats a number as locale-aware percent
@@ -413,6 +480,66 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
   };
 
   /**
+   * Sets the annual inflation percentage factor (e.g. 3 for 3%)
+   */
+  const setInflationFactor = (newFactor: number): void => {
+    if (!Number.isNaN(newFactor) && newFactor >= 0 && newFactor < constants.MAX_DELTA_FACTOR) {
+      inflationFactor.value = newFactor;
+    }
+  };
+
+  /**
+   * Sets the inflation compounding cadence ('periodic' | 'annual')
+   */
+  const setInflationCadence = (cadence: inflation.InflationCadence): void => {
+    if (cadence === 'periodic' || cadence === 'annual') {
+      inflationCadence.value = cadence;
+    }
+  };
+
+  /**
+   * Toggles the Today's Dollars (CYM) inflation lens globally across all stages
+   */
+  const toggleDeflateAllMoney = (newFactor?: number): void => {
+    deflateAllMoney.value = !deflateAllMoney.value;
+    if (deflateAllMoney.value && newFactor !== undefined) {
+      setInflationFactor(newFactor);
+    }
+  };
+
+  /**
+   * Deflates a nominal dollar amount at `periods` back into `basePeriod` (today's) dollars
+   * using pure BigInt price-index math from moneyfunx.
+   */
+  const deflate = (amount: number, periods: number, basePeriod: number = 0): number => {
+    if (!Number.isFinite(amount)) return 0;
+    const cents = BigInt(Math.round(amount * 100));
+    const priceIndex = inflation.computePriceIndex(
+      periods,
+      inflationRateBigInt.value,
+      constants.PERIODS_PER_YEAR,
+      { cadence: inflationCadence.value, basePeriod },
+    );
+    return Number(inflation.deflateAmount(cents, priceIndex)) / 100;
+  };
+
+  /**
+   * Inflates a base-period (today's) dollar amount forward to `periods` nominal dollars
+   * using pure BigInt price-index math from moneyfunx.
+   */
+  const inflate = (amount: number, periods: number, basePeriod: number = 0): number => {
+    if (!Number.isFinite(amount)) return 0;
+    const cents = BigInt(Math.round(amount * 100));
+    const priceIndex = inflation.computePriceIndex(
+      periods,
+      inflationRateBigInt.value,
+      constants.PERIODS_PER_YEAR,
+      { cadence: inflationCadence.value, basePeriod },
+    );
+    return Number(inflation.inflateAmount(cents, priceIndex)) / 100;
+  };
+
+  /**
    * Sets the current language
    * @param {LanguageCode} newLanguage browser-standard language name
    */
@@ -471,11 +598,44 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
   /** GETTERS */
 
+  /** Annual inflation rate as a decimal float (e.g. 0.03 for 3%) */
+  const inflationRate: ComputedRef<number> = computed(() => {
+    const val = Number(inflationFactor.value);
+    if (!Number.isFinite(val) || val < 0) return 0;
+    return Math.min(val, constants.MAX_DELTA_FACTOR) / 100;
+  });
+
+  /** Annual inflation rate scaled by moneyfunx RATE_SCALE (10^6, e.g. 30_000n for 3%) */
+  const inflationRateBigInt: ComputedRef<bigint> = computed(() => {
+    const val = Number(inflationFactor.value);
+    const safeFactor = Number.isFinite(val) && val >= 0
+      ? Math.min(val, constants.MAX_DELTA_FACTOR)
+      : 0;
+    return BigInt(Math.round(safeFactor * 10_000));
+  });
+
+  /** Options object passed consistently to moneyfunx inflation primitives */
+  const inflationOptions: ComputedRef<inflation.InflationOptions> = computed(() => ({
+    cadence: inflationCadence.value,
+    basePeriod: 0,
+  }));
+
+  /** Display suffix when viewing values through the Today's Dollars (CYM) lens */
+  const cymSuffix: ComputedRef<string> = computed(() => (deflateAllMoney.value ? ' (CYM)' : ''));
+
+  /** Legend explaining parenthetical inflation-adjusted values in amortization tables */
+  const amortizationInflationNote: ComputedRef<string> = computed(() => {
+    if (!deflateAllMoney.value || inflationRateBigInt.value <= 0n) return '';
+    const rateLabel = Percent(inflationFactor.value);
+    return `Values in parentheses show worth in today's dollars after ${rateLabel}/yr inflation.`;
+  });
+
   /** state-aware label for periods in either period or date format */
   const Time: ComputedRef<string> = computed(() => periodsAsDates.value ? constants.DATE : constants.PERIOD)
 
 
   return {
+    amortizationInflationNote,
     autoLoadIfEnabled,
     autoLoadState,
     autoSaveIfEnabled,
@@ -487,16 +647,26 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     colorPalette,
     currency,
     CurrencySymbol,
+    cymSuffix,
     darkMode,
+    deflate,
+    deflateAllMoney,
     exportState,
     hasSavedState,
     importState,
+    inflate,
+    inflationCadence,
+    inflationFactor,
+    inflationOptions,
+    inflationRate,
+    inflationRateBigInt,
     isGlossaryActive,
     isShareExportActive,
     language,
     loadState,
     locales,
     Money,
+    MoneyWithParenthetical,
     openGlossary,
     openShareExport,
     Percent,
@@ -507,10 +677,13 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     setAutoLoadState,
     setAutoSaveState,
     setCurrency,
+    setInflationCadence,
+    setInflationFactor,
     setLanguage,
     Time,
     toggleAutoLoadState,
     toggleAutoSaveState,
+    toggleDeflateAllMoney,
     toggleGlossary,
     togglePeriodsAsDates,
     toggleShareExport,
@@ -519,3 +692,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 });
 
 export type GlobalOptionsStore = ReturnType<typeof useGlobalOptionsStore>;
+
+if (import.meta.hot) {
+  import.meta.hot.accept(acceptHMRUpdate(useGlobalOptionsStore, import.meta.hot));
+}

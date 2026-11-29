@@ -251,14 +251,18 @@ describe('Appreciate Core Store', () => {
     const initialState = state.exportState();
     expect(Object.keys(initialState)).toStrictEqual([
       sharedKeys.LS_CURRENCY,
+      sharedKeys.LS_DEFLATE_ALL_MONEY,
+      sharedKeys.LS_INFLATION_CADENCE,
+      sharedKeys.LS_INFLATION_FACTOR,
       sharedKeys.LS_LANGUAGE,
       sharedKeys.LS_PERIODS_AS_DATES,
       keys.LS_ACCRUE_BEFORE_CONTRIBUTION,
       keys.LS_BUDGETS,
-      keys.LS_DEFLATE_ALL_MONEY,
       keys.LS_DESIRED_NET_INCOME,
+      keys.LS_INDEX_LIMITS_TO_INFLATION,
+      keys.LS_INFLATE_CONTRIBUTIONS,
+      keys.LS_INFLATE_WITHDRAWALS,
       keys.LS_RETIREMENT_TAX_RATE,
-      keys.LS_INFLATION_FACTOR,
       keys.LS_INSTRUMENTS,
       keys.LS_SELECTED_CAREER_BUDGET_ID,
       keys.LS_VIEW_PHASE,
@@ -274,11 +278,14 @@ describe('Appreciate Core Store', () => {
     state.instruments = Instruments();
 
     expect(state.stateHash).not.toBe(initialHash);
-    state.setInflationFactor(0.05);
+    state.setInflationFactor(5);
     state.setDesiredNetIncome(6000);
     state.setRetirementTaxRate(20);
     state.toggleAccrueBeforeContribution();
-    state.toggleDeflateAllMoney(0.04);
+    state.toggleDeflateAllMoney(4);
+    state.toggleIndexLimitsToInflation();
+    state.toggleInflateContributions();
+    state.toggleInflateWithdrawals();
     state.setYearsToContribute(30);
     state.setYearsToSpend(42);
     globalOptions.setCurrency('JPY');
@@ -295,10 +302,13 @@ describe('Appreciate Core Store', () => {
       (instrument: any) => instrument.name
     ));
     expect(state.accrueBeforeContribution).toBe(initialState[keys.LS_ACCRUE_BEFORE_CONTRIBUTION]);
-    expect(state.deflateAllMoney).toBe(initialState[keys.LS_DEFLATE_ALL_MONEY]);
+    expect(state.deflateAllMoney).toBe(initialState[sharedKeys.LS_DEFLATE_ALL_MONEY]);
     expect(state.desiredNetIncome).toBe(initialState[keys.LS_DESIRED_NET_INCOME]);
+    expect(state.indexLimitsToInflation).toBe(initialState[keys.LS_INDEX_LIMITS_TO_INFLATION]);
+    expect(state.inflateContributions).toBe(initialState[keys.LS_INFLATE_CONTRIBUTIONS]);
+    expect(state.inflateWithdrawals).toBe(initialState[keys.LS_INFLATE_WITHDRAWALS]);
     expect(state.retirementTaxRate).toBe(initialState[keys.LS_RETIREMENT_TAX_RATE]);
-    expect(state.inflationFactor).toBe(initialState[keys.LS_INFLATION_FACTOR]);
+    expect(state.inflationFactor).toBe(initialState[sharedKeys.LS_INFLATION_FACTOR]);
     expect(state.yearsToContribute).toBe(initialState[keys.LS_YEARS_TO_CONTRIBUTE]);
     expect(state.yearsToSpend).toBe(initialState[keys.LS_YEARS_TO_SPEND]);
     expect(globalOptions.language).toBe(initialState[sharedKeys.LS_LANGUAGE]);
@@ -312,10 +322,13 @@ describe('Appreciate Core Store', () => {
       (instrument: any) => instrument.name
     ));
     expect(state.accrueBeforeContribution).toBe(changedState[keys.LS_ACCRUE_BEFORE_CONTRIBUTION]);
-    expect(state.deflateAllMoney).toBe(changedState[keys.LS_DEFLATE_ALL_MONEY]);
+    expect(state.deflateAllMoney).toBe(changedState[sharedKeys.LS_DEFLATE_ALL_MONEY]);
     expect(state.desiredNetIncome).toBe(changedState[keys.LS_DESIRED_NET_INCOME]);
+    expect(state.indexLimitsToInflation).toBe(changedState[keys.LS_INDEX_LIMITS_TO_INFLATION]);
+    expect(state.inflateContributions).toBe(changedState[keys.LS_INFLATE_CONTRIBUTIONS]);
+    expect(state.inflateWithdrawals).toBe(changedState[keys.LS_INFLATE_WITHDRAWALS]);
     expect(state.retirementTaxRate).toBe(changedState[keys.LS_RETIREMENT_TAX_RATE]);
-    expect(state.inflationFactor).toBe(changedState[keys.LS_INFLATION_FACTOR]);
+    expect(state.inflationFactor).toBe(changedState[sharedKeys.LS_INFLATION_FACTOR]);
     expect(state.yearsToContribute).toBe(changedState[keys.LS_YEARS_TO_CONTRIBUTE]);
     expect(state.yearsToSpend).toBe(changedState[keys.LS_YEARS_TO_SPEND]);
     expect(globalOptions.language).toBe(changedState[sharedKeys.LS_LANGUAGE]);
@@ -1076,6 +1089,236 @@ describe('Appreciate Core Store', () => {
 
       const steady = state.getSteadyStateMonthlyWithdrawal(inst.id, wBudget.id);
       expect(steady).toBeGreaterThanOrEqual(0);
+    });
+
+    it('applies consistent moneyfunx inflation lensing and escalation across career and retirement', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.instruments = [
+        mockInstrument(50000, 0.08, '401(K)', 20000),
+      ];
+      state.budgets = [{ id: 'b1', relative: 2000 }]; // exceeds $20k/yr ($1,666.67/mo) cap
+      state.withdrawalBudgets = [{ id: 'w1', relative: 4000 }];
+      state.yearsToContribute = 10;
+      state.yearsToSpend = 20;
+      state.desiredNetIncome = 4000;
+      state.retirementTaxRate = 15;
+      globalOptions.setInflationFactor(3);
+
+      const instId = state.instruments[0].id;
+
+      // 1. Nominal baseline
+      const nominalCareer = state.getContributionSchedule(constants.TOTALS, 'b1');
+      const nominalCareerEnd = Number(nominalCareer.amortizationSchedule.slice(-1)[0].currentBalance);
+      const nominalPurchasingPowerPts = state.purchasingPowerGraphs.graphs![constants.TOTALS].lines['b1'];
+
+      // Retirement periods are aligned to careerOffsetPeriods (120 -> periods 121..360)
+      state.setPhase(constants.PHASE_RETIREMENT);
+      state.setSelectedCareerBudgetId('b1');
+      const nominalRetirement = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      expect(nominalRetirement.amortizationSchedule[0].period).toBe(121);
+      expect(nominalRetirement.amortizationSchedule.slice(-1)[0].period).toBe(360);
+      const nominalWithdrawalPP = state.withdrawalPurchasingPowerGraphs.graphs![constants.TOTALS].lines['w1'];
+      const nominalSwr = state.getSafeWithdrawalRate(constants.TOTALS, 'w1').rate;
+      const nominalCareerSwr = state.getSafeWithdrawalRateForCareerBudget('b1', constants.TOTALS).rate;
+
+      // 2. Enable global CYM Inflation Lens
+      globalOptions.toggleDeflateAllMoney();
+      expect(state.deflateAllMoney).toBe(true);
+
+      const cymCareer = state.getContributionSchedule(constants.TOTALS, 'b1');
+      const cymCareerEnd = Number(cymCareer.amortizationSchedule.slice(-1)[0].currentBalance);
+      expect(cymCareerEnd).toBeLessThan(nominalCareerEnd);
+      // Real balance identity: start + realContribution + realGrowth === realEnd (within 1-cent rounding)
+      expect(
+        50000 + Number(cymCareer.lifetimeContribution) + Number(cymCareer.lifetimeGrowth)
+      ).toBeCloseTo(cymCareerEnd, 1);
+
+      // Dedicated Purchasing Power graphs NEVER double-deflate when CYM lens is toggled ON
+      const cymPurchasingPowerPts = state.purchasingPowerGraphs.graphs![constants.TOTALS].lines['b1'];
+      expect(cymPurchasingPowerPts[cymPurchasingPowerPts.length - 1].y).toBeCloseTo(
+        nominalPurchasingPowerPts[nominalPurchasingPowerPts.length - 1].y,
+        2
+      );
+      expect(cymPurchasingPowerPts[cymPurchasingPowerPts.length - 1].y).toBeCloseTo(cymCareerEnd, 2);
+
+      // Retirement drawdown schedule is deflated all the way back to period 0 (today's dollars)
+      const cymRetirement = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      expect(Number(cymRetirement.lifetimeWithdrawal)).toBeLessThan(Number(nominalRetirement.lifetimeWithdrawal));
+      const cymWithdrawalPP = state.withdrawalPurchasingPowerGraphs.graphs![constants.TOTALS].lines['w1'];
+      expect(cymWithdrawalPP[cymWithdrawalPP.length - 1].y).toBeCloseTo(
+        nominalWithdrawalPP[nominalWithdrawalPP.length - 1].y,
+        2
+      );
+
+      // SWR is dimensionless and strictly invariant to toggling the CYM display lens
+      expect(state.getSafeWithdrawalRate(constants.TOTALS, 'w1').rate).toBeCloseTo(nominalSwr, 6);
+      expect(state.getSafeWithdrawalRateForCareerBudget('b1', constants.TOTALS).rate).toBeCloseTo(nominalCareerSwr, 6);
+
+      // Graph headers & amortization table title indicate (CYM)
+      expect(state.balancesGraphs.header(constants.TOTALS)).toContain('(CYM)');
+      expect(state.withdrawalBalancesGraphs.header(constants.TOTALS)).toContain('(CYM)');
+      expect(state.buildAmortizationTableTitle(state.instruments[0], state.monthlyWithdrawalBudgets[0])).toContain('(CYM)');
+
+      // 3. Test inflation-indexed contribution limits & escalating contributions
+      globalOptions.toggleDeflateAllMoney(); // back to nominal to observe escalating nominal dollars
+      const fixedCapContrib = Number(state.getContributionSchedule(instId, 'b1').lifetimeContribution);
+
+      state.toggleIndexLimitsToInflation();
+      const indexedCapContrib = Number(state.getContributionSchedule(instId, 'b1').lifetimeContribution);
+      // Since $2,000/mo > $20k/yr initial cap, indexing the limit lets more dollars in each year
+      expect(indexedCapContrib).toBeGreaterThan(fixedCapContrib);
+
+      state.instruments = [mockInstrument(50000, 0.08, 'Taxable', 100000)];
+      const flatContribTotal = Number(state.getContributionSchedule(constants.TOTALS, 'b1').lifetimeContribution);
+      state.toggleInflateContributions();
+      const escalatedContribTotal = Number(state.getContributionSchedule(constants.TOTALS, 'b1').lifetimeContribution);
+      expect(escalatedContribTotal).toBeGreaterThan(flatContribTotal);
+
+      // 4. Test inflation-escalated retirement withdrawals & BigInt calculateMaxWithdrawal
+      const flatSteadyNominal = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
+      const flatWithdrawalSched = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      const flatFirstWithdrawal = Number(flatWithdrawalSched.amortizationSchedule[0].withdrawal);
+
+      state.toggleInflateWithdrawals();
+      const escalatedWithdrawalSched = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      const escalatedFirstWithdrawal = Number(escalatedWithdrawalSched.amortizationSchedule[0].withdrawal);
+      // Year-1 nominal withdrawal is inflated across career years (period 121)
+      expect(escalatedFirstWithdrawal).toBeGreaterThan(flatFirstWithdrawal);
+      // And period-240 nominal withdrawal is even higher than period-121 (while balance > 0)
+      const flatEndingBal = Number(flatWithdrawalSched.amortizationSchedule.slice(-1)[0].currentBalance);
+      const escalatedEndingBal = Number(escalatedWithdrawalSched.amortizationSchedule.slice(-1)[0].currentBalance);
+      expect(escalatedEndingBal).toBeLessThanOrEqual(flatEndingBal);
+
+      // Under inflation-escalated spending, SWR increases (because Year-1 nominal spend is inflated by career years)
+      expect(state.getSafeWithdrawalRateForCareerBudget('b1', constants.TOTALS).rate).toBeGreaterThan(nominalCareerSwr);
+
+      // Steady-state withdrawal using moneyfunx calculateMaxWithdrawal
+      const indexedSteadyNominal = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
+      globalOptions.toggleDeflateAllMoney();
+      const indexedSteadyCym = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
+      expect(indexedSteadyNominal).toBeGreaterThan(0);
+      expect(indexedSteadyCym).toBeGreaterThan(0);
+      expect(indexedSteadyCym).toBeLessThan(indexedSteadyNominal);
+      expect(indexedSteadyCym).toBeLessThan(flatSteadyNominal);
+
+      // Passive income target line escalates in nominal mode when inflateWithdrawals is ON
+      globalOptions.toggleDeflateAllMoney();
+      const passiveTargetPts = state.passiveIncomeGraphs.graphs![constants.TOTALS].lines['target'];
+      expect(passiveTargetPts[passiveTargetPts.length - 1].y).toBeGreaterThan(state.desiredNetIncome);
+    });
+
+    it('shows parenthetical inflation-devalued amounts in career and retirement tables only when inflation is toggled on', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.instruments = Instruments();
+      state.budgets = Budgets();
+      state.withdrawalBudgets = [{ id: 'w1', relative: 4000 }];
+      globalOptions.setInflationFactor(3);
+
+      const budgetId = state.budgets[0].id;
+
+      // Inflation OFF: clean nominal values only, no parentheses or note
+      const offCareerSched = state.getContributionSchedule(constants.TOTALS, budgetId);
+      const offCareerRows = state.amortizationTableRows(offCareerSched);
+      expect(offCareerRows[0][constants.TK_CURRENT_BALANCE]).not.toContain('(');
+      expect(globalOptions.amortizationInflationNote).toBe('');
+
+      // Inflation ON: primary = nominal, parenthetical = inflation-devalued today's dollars
+      globalOptions.toggleDeflateAllMoney();
+      const cymCareerSched = state.getContributionSchedule(constants.TOTALS, budgetId);
+      const nomCareerSched = state.getNominalContributionSchedule(constants.TOTALS, budgetId);
+      const careerRows = state.amortizationTableRows(nomCareerSched, cymCareerSched);
+      const careerTotals = state.amortizationTableTotals(nomCareerSched, cymCareerSched);
+
+      expect(careerRows[0][constants.TK_TOTAL_GROWTH]).toMatch(/\$.+\s\(.*\$[\d,]+\.\d{2}\)/);
+      expect(careerRows[0][constants.TK_CONTRIBUTION]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(careerRows[0][constants.TK_CURRENT_BALANCE]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(careerTotals[constants.TK_CURRENT_BALANCE]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(globalOptions.amortizationInflationNote).toContain("today's dollars");
+
+      // Retirement phase with inflation ON: parenthetical values are deflated back to period 0
+      state.setPhase(constants.PHASE_RETIREMENT);
+      const cymRetSched = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      const nomRetSched = state.getNominalWithdrawalSchedule(constants.TOTALS, 'w1');
+      const retRows = state.amortizationTableRows(nomRetSched, cymRetSched);
+      const retTotals = state.amortizationTableTotals(nomRetSched, cymRetSched);
+
+      expect(retRows[0]['withdrawal']).toMatch(/\$.+\s\(\$.+\)/);
+      expect(retRows[0]['netAmount']).toMatch(/\$.+\s\(\$.+\)/);
+      expect(retRows[0][constants.TK_CURRENT_BALANCE]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(retTotals['withdrawal']).toMatch(/\$.+\s\(\$.+\)/);
+      expect(retTotals['netAmount']).toMatch(/\$.+\s\(\$.+\)/);
+    });
+
+    it('attaches nominalY and inflation-aware hover labels across Career and Retirement money graphs only when inflation is toggled on', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.instruments = Instruments();
+      state.budgets = Budgets();
+      state.withdrawalBudgets = [{ id: 'w1', relative: 4000 }];
+      globalOptions.setInflationFactor(3);
+
+      const budgetId = state.budgets[0].id;
+
+      // Inflation OFF: no nominalY on points, no parenthetical in tooltipLineName
+      const offBal = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      expect(offBal.graphs![constants.TOTALS].lines[budgetId][24].nominalY).toBeUndefined();
+      expect(offBal.tooltipLineName?.(budgetId, 24)).not.toContain('(');
+
+      // Inflation ON
+      globalOptions.toggleDeflateAllMoney();
+
+      // Career graphs
+      const careerBal = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      const careerBalPt = careerBal.graphs![constants.TOTALS].lines[budgetId][24];
+      expect(careerBalPt.nominalY!).toBeGreaterThan(careerBalPt.y);
+      expect(careerBal.tooltipLineName?.(budgetId, 24)).toMatch(/\$.+\s\(\$.+\)/);
+
+      const ppGraph = state.graphs[constants.GRAPH_PURCHASING_POWER_OVER_TIME];
+      expect(ppGraph.graphs![constants.TOTALS].lines[budgetId][24].nominalY!).toBeGreaterThan(
+        ppGraph.graphs![constants.TOTALS].lines[budgetId][24].y
+      );
+
+      const cvgGraph = state.graphs[constants.GRAPH_CONTRIBUTIONS_VS_GROWTH_OVER_TIME];
+      expect(cvgGraph.graphs![constants.TOTALS].lines[`${budgetId}_growth`][24].nominalY!).toBeGreaterThan(
+        cvgGraph.graphs![constants.TOTALS].lines[`${budgetId}_growth`][24].y
+      );
+
+      const evGraph = state.graphs[constants.GRAPH_ESCAPE_VELOCITY_OVER_TIME];
+      expect(evGraph.graphs![constants.TOTALS].lines[`${budgetId}_contrib`][24].nominalY!).toBeGreaterThan(
+        evGraph.graphs![constants.TOTALS].lines[`${budgetId}_contrib`][24].y
+      );
+
+      const piGraph = state.graphs[constants.GRAPH_PASSIVE_INCOME_OVER_TIME];
+      expect(piGraph.graphs![constants.TOTALS].lines[budgetId][24].nominalY!).toBeGreaterThan(
+        piGraph.graphs![constants.TOTALS].lines[budgetId][24].y
+      );
+      expect(piGraph.graphs![constants.TOTALS].lines['target'][24].nominalY!).toBeGreaterThan(
+        piGraph.graphs![constants.TOTALS].lines['target'][24].y
+      );
+
+      // Retirement graphs
+      state.setPhase(constants.PHASE_RETIREMENT);
+      const retBal = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      const retBalPt = retBal.graphs![constants.TOTALS].lines['w1'][12];
+      expect(retBalPt.nominalY!).toBeGreaterThan(retBalPt.y);
+      expect(retBal.tooltipLineName?.('w1', retBalPt.x)).toMatch(/\$.+\s\(\$.+\)/);
+
+      const retPp = state.graphs[constants.GRAPH_PURCHASING_POWER_OVER_TIME];
+      expect(retPp.graphs![constants.TOTALS].lines['w1'][12].nominalY!).toBeGreaterThan(
+        retPp.graphs![constants.TOTALS].lines['w1'][12].y
+      );
+
+      const envGraph = state.graphs[constants.GRAPH_LONGEVITY_ENVELOPE_OVER_TIME];
+      expect(envGraph.graphs![constants.TOTALS].lines['bull'][12].nominalY!).toBeGreaterThan(
+        envGraph.graphs![constants.TOTALS].lines['bull'][12].y
+      );
+
+      const yvdGraph = state.graphs[constants.GRAPH_YIELD_VS_DRAWDOWN_OVER_TIME];
+      expect(yvdGraph.graphs![constants.TOTALS].lines['w1_drawdown'][12].nominalY!).toBeGreaterThan(
+        yvdGraph.graphs![constants.TOTALS].lines['w1_drawdown'][12].y
+      );
     });
   });
 });

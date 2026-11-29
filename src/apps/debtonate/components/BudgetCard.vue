@@ -25,6 +25,18 @@ const viewedPaymentSchedule: ComputedRef<paymentTypes.PaymentSchedule> = compute
 );
 
 const budgetAmount: ComputedRef<string> = computed(() => `${globalOptions.Money(props.budget.absolute)}/month`);
+const showPaymentWorthAtPayoff: ComputedRef<boolean> = computed(() =>
+  Boolean(
+    globalOptions.deflateAllMoney &&
+    (globalOptions.inflationRateBigInt ?? 0n) > 0n &&
+    typeof globalOptions.deflate === 'function' &&
+    viewedPaymentSchedule.value?.amortizationSchedule?.length > 0
+  )
+);
+const paymentWorthAtPayoff: ComputedRef<string> = computed(() => {
+  const periods = viewedPaymentSchedule.value?.amortizationSchedule?.length || 0;
+  return `${globalOptions.Money(globalOptions.deflate(props.budget.absolute, periods))}/month`;
+});
 const budgetPayments: ComputedRef<string | number | Date> = computed(() =>
   globalOptions.Period(viewedPaymentSchedule.value.amortizationSchedule.length, true)
 );
@@ -107,7 +119,7 @@ const cardBadge: ComputedRef<CardBadge | null> = computed(() => {
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
   const rows: CardMetricRow[] = [
     {
-      label: 'Total Paid',
+      label: `Total Paid${globalOptions.cymSuffix}`,
       value: budgetTotalPaid.value,
     },
     {
@@ -115,6 +127,13 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       value: budgetAmount.value,
     },
   ];
+
+  if (showPaymentWorthAtPayoff.value) {
+    rows.push({
+      label: 'Payment Worth at Payoff (CYM)',
+      value: paymentWorthAtPayoff.value,
+    });
+  }
 
   if (!isDefault.value) {
     rows.push({
@@ -126,7 +145,7 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
 
   if (payoffDelta.value && payoffDelta.value.interestSavedText) {
     rows.push({
-      label: 'Interest Saved',
+      label: `Interest Saved${globalOptions.cymSuffix}`,
       value: payoffDelta.value.interestSavedText,
       rowClass: 'bg-success/10',
       labelClass: 'text-success font-semibold',

@@ -130,5 +130,64 @@ describe('BaseGraph Component', () => {
 
     wrapper.unmount();
   });
+
+  it('shows parenthetical inflation amounts and note on hover only when inflation is toggled on', async () => {
+    const globalOptions = useGlobalOptionsStore();
+    globalOptions.setInflationFactor(3);
+
+    const inflationGraph = {
+      ...mockGraphConfig,
+      tooltipLineName: (id: string, period?: number) =>
+        globalOptions.deflateAllMoney && period
+          ? `$1,000.00/mo (${globalOptions.Money(globalOptions.deflate(1000, period))})`
+          : `$1,000.00/mo`,
+      graphs: {
+        'test-anchor': {
+          config: { minX: 1, maxX: 120, maxY: 1000 },
+          lines: {
+            line1: [
+              { x: 1, y: 997.5, nominalY: 1000 },
+              { x: 120, y: 741.09, nominalY: 1000 },
+            ],
+          },
+        },
+      },
+    };
+
+    const wrapper = mount(BaseGraph, {
+      props: {
+        graph: inflationGraph,
+        anchorId: 'test-anchor',
+      },
+      attachTo: document.body,
+    });
+
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 800, height: 500 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+
+    // Pin tooltip by clicking the overlay rect
+    const overlay = wrapper.find('.chart-overlay');
+    await overlay.trigger('click');
+    await wrapper.vm.$nextTick();
+
+    // Inflation OFF: no parenthetical or note
+    const tooltipOff = wrapper.find('#tooltip');
+    expect(tooltipOff.exists()).toBe(true);
+    expect(tooltipOff.text()).not.toContain('(');
+    expect(tooltipOff.text()).not.toContain("today's dollars");
+
+    // Inflation ON: parenthetical Nominal (CYM) and note appear
+    globalOptions.toggleDeflateAllMoney();
+    await wrapper.vm.$nextTick();
+
+    const tooltipOn = wrapper.find('#tooltip');
+    expect(tooltipOn.text()).toContain('$1,000.00');
+    expect(tooltipOn.text()).toMatch(/\(\$[\d,]+\.\d{2}\)/);
+    expect(tooltipOn.text()).toContain("today's dollars");
+
+    wrapper.unmount();
+  });
 });
 

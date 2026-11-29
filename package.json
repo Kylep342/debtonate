@@ -1,6 +1,6 @@
 {
   "name": "debtonate",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "build": "vite build",
@@ -22,7 +22,7 @@
   "dependencies": {
     "@vitejs/plugin-vue": "^6.0.6",
     "d3": "^7.9.0",
-    "moneyfunx": "^4.2.0",
+    "moneyfunx": "^4.3.0",
     "pinia": "^3.0.3",
     "vite": "^8.0.9",
     "vue": "^3.2.37",

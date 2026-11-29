@@ -55,4 +55,35 @@ describe('GlobalOptionsFormlet Component', () => {
     expect(() => wrapper.vm.collapseAll()).not.toThrow();
     expect(() => wrapper.vm.expandAll()).not.toThrow();
   });
+
+  it('controls unified inflation lens, rate, and compounding cadence', async () => {
+    const store = useGlobalOptionsStore();
+    const wrapper = mount(GlobalOptionsFormlet, { global: globalConfig });
+
+    expect(wrapper.text()).toContain("Adjust for Inflation (Today's Dollars / CYM)");
+    expect(wrapper.text()).toContain('Annual Inflation Rate');
+
+    const rateInput = wrapper.find<HTMLInputElement>(`#${htmlid.GLOBAL_OPTIONS_ID}-inflation-factor`);
+    expect(rateInput.exists()).toBe(true);
+    await rateInput.setValue('4.5');
+    expect(store.inflationFactor).toBe(4.5);
+
+    const lensToggle = wrapper.find(`#${htmlid.GLOBAL_OPTIONS_ID}-inflation-lens`);
+    expect(lensToggle.exists()).toBe(true);
+    expect(lensToggle.text()).toBe('Inflation: Off');
+    expect(store.deflateAllMoney).toBe(false);
+    await lensToggle.trigger('click');
+    expect(store.deflateAllMoney).toBe(true);
+    expect(lensToggle.text()).toBe('Inflation: On');
+
+    const annualBtn = wrapper.find(`#${htmlid.GLOBAL_OPTIONS_ID}-inflation-cadence-annual`);
+    const periodicBtn = wrapper.find(`#${htmlid.GLOBAL_OPTIONS_ID}-inflation-cadence-periodic`);
+    await annualBtn.trigger('click');
+    expect(store.inflationCadence).toBe('annual');
+    expect(wrapper.text()).toContain('annual steps');
+
+    await periodicBtn.trigger('click');
+    expect(store.inflationCadence).toBe('periodic');
+    expect(wrapper.text()).toContain('monthly compounding');
+  });
 });

@@ -62,13 +62,26 @@ const amortizationSubtitle: ComputedRef<string> = computed(() => {
   return state.buildAmortizationTableSubtitle(currentLoan.value, currentBudget.value);
 });
 
+const nominalPaymentSchedule: ComputedRef<paymentTypes.PaymentSchedule | undefined> = computed(() => {
+  if (!globalOptions.deflateAllMoney || !currentBudget.value || !viewedItemId.value) {
+    return undefined;
+  }
+  return state.getNominalPaymentSchedule?.(viewedItemId.value, currentBudget.value.id);
+});
+
 const tableRows: ComputedRef<{}[]> = computed(() => {
   if (!paymentSchedule.value) return [];
+  if (globalOptions.deflateAllMoney && nominalPaymentSchedule.value?.amortizationSchedule?.length) {
+    return state.amortizationTableRows(nominalPaymentSchedule.value, paymentSchedule.value);
+  }
   return state.amortizationTableRows(paymentSchedule.value);
 });
 
 const tableFooter: ComputedRef<{}> = computed(() => {
   if (!paymentSchedule.value) return {};
+  if (globalOptions.deflateAllMoney && nominalPaymentSchedule.value?.amortizationSchedule?.length) {
+    return state.amortizationTableTotals(nominalPaymentSchedule.value, paymentSchedule.value);
+  }
   return state.amortizationTableTotals(paymentSchedule.value);
 })
 
@@ -81,6 +94,20 @@ const panelTitle = computed(() => (
 const panelSubtitle = computed(() => {
   if (!currentBudget.value) return '';
   return `${globalOptions.Money(currentBudget.value.absolute)}/month (+${globalOptions.Money(currentBudget.value.relative)} over minimum)`;
+});
+
+const paymentWorthAtPayoff = computed<string | null>(() => {
+  if (
+    !currentBudget.value ||
+    !globalOptions.deflateAllMoney ||
+    (globalOptions.inflationRateBigInt ?? 0n) <= 0n ||
+    typeof globalOptions.deflate !== 'function'
+  ) {
+    return null;
+  }
+  const periods = paymentSchedule.value?.amortizationSchedule?.length || 0;
+  if (periods <= 0) return null;
+  return `${globalOptions.Money(globalOptions.deflate(currentBudget.value.absolute, periods))}/mo`;
 });
 
 const activeView = ref<'amortization' | 'comparative'>('amortization');
@@ -169,6 +196,12 @@ const onSelectBaseline = (id: string) => {
             <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ globalOptions.Money(currentBudget.absolute) }}/mo
             </span>
+            <span
+              v-if="paymentWorthAtPayoff"
+              class="font-mono text-[11px] leading-tight text-base-content/60 mt-0.5 block"
+            >
+              Worth {{ paymentWorthAtPayoff }} at payoff (CYM)
+            </span>
           </div>
           <div>
             <span class="text-base-content/60 text-[11px] leading-tight block">Over Minimum</span>
@@ -230,6 +263,7 @@ const onSelectBaseline = (id: string) => {
           <data-table
             :title="amortizationTitle"
             :subtitle="amortizationSubtitle"
+            :note="globalOptions.amortizationInflationNote"
             :headers="state.amortizationTableHeaders"
             :rows="tableRows"
             :totals="tableFooter"

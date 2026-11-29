@@ -4,7 +4,7 @@ import * as d3 from 'd3';
 // Arc for DonutGraphContent
 export type Arc = {label: string, value: number; color?: string};
 // Point for LineGraphContent
-export type Point = {x: number, y: number};
+export type Point = { x: number; y: number; nominalY?: number };
 
 // Drawable is the multitype for the drawable types
 export type Drawable = Point | Arc;
@@ -55,6 +55,7 @@ export type GraphConfig<TGraphContent extends GraphContent = GraphContent> = {
   graphs?: Graphs<TGraphContent>;
   header: (id: string) => string;
   lineName: (id: string) => string;
+  tooltipLineName?: (id: string, period?: number, anchorId?: string) => string;
   subheader: (id: string) => string;
   xLabel: () => string;
   yLabel: () => string;
@@ -64,6 +65,14 @@ export type GraphConfig<TGraphContent extends GraphContent = GraphContent> = {
   y: (value: any) => any;
   xFormat: (value: number | Date) => string | number | Date;
   yFormat: (value: number, id?: string, period?: number) => string;
+  tooltipYFormat?: (
+    value: number,
+    id?: string,
+    period?: number,
+    anchorId?: string,
+    point?: Point
+  ) => string;
+  tooltipNote?: () => string;
   xScale: () => d3.ScaleTime<number, number, any> | d3.ScaleLinear<number, number, any>;
   yScale: () => d3.ScaleLinear<number, number, any>;
 };
@@ -74,10 +83,11 @@ export type TooltipConfig = {
   minX?: number;
   lines: Record<string, Point[]>;
   color: (id: string) => string;
-  lineName: (id: string) => string;
-  yFormat: (value: number, id?: string, period?: number) => string;
+  lineName: (id: string, period?: number) => string;
+  yFormat: (value: number, id?: string, period?: number, point?: Point) => string;
   seriesLabel?: string;
   valueLabel?: string;
+  note?: string;
 };
 
 export type TooltipPosition = { left: number, top: number };

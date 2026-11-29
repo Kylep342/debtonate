@@ -69,6 +69,11 @@ const cardBadge: ComputedRef<CardBadge | null> = computed(() =>
 );
 
 const projectedBalance: ComputedRef<string> = computed(() => {
+  const schedule = state.getContributionSchedule?.(props.instrument.id, props.viewedBudgetId);
+  if (schedule && schedule.amortizationSchedule && schedule.amortizationSchedule.length > 0) {
+    const finalBalance = Number(schedule.amortizationSchedule[schedule.amortizationSchedule.length - 1].currentBalance);
+    return `${globalOptions.Money(finalBalance)}`;
+  }
   const sliceSum = graphContent.value.reduce((acc, item) => acc + (Number(item.value) || 0), 0);
   const total = (Number(props.instrument.currentBalance) || 0) + sliceSum;
   return `${globalOptions.Money(total)}`;
@@ -82,13 +87,13 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
           value: instrumentCurrentBalance.value,
         },
         {
-          label: 'Retirement Balance',
+          label: `Retirement Balance${globalOptions.cymSuffix}`,
           value: projectedBalance.value,
         },
       ]
     : [
         {
-          label: 'Starting Balance',
+          label: `Starting Balance${globalOptions.cymSuffix}`,
           value: startingBalance.value,
         },
       ];

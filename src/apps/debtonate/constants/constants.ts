@@ -17,6 +17,7 @@ const GRAPH_BALANCES_OVER_TIME = 'Balances | Time'
 const GRAPH_INTEREST_PAID_OVER_TIME = 'Interest Paid | Time'
 const GRAPH_INTEREST_SAVED_OVER_TIME = 'Interest Saved | Time'
 const GRAPH_PAYMENT_BREAKDOWN = 'Payment | Time'
+const GRAPH_PAYMENT_VALUE_OVER_TIME = 'Payment Value | Time'
 const GRAPH_PERCENT_OF_PAYMENT_AS_PRINCIPAL = 'Percent of Payment as Principal | Time'
 const LOAN = 'Loan';
 const LOAN_DETAILS_ID = 'loanDetails';
@@ -52,6 +53,7 @@ export default Object.freeze({
   GRAPH_INTEREST_PAID_OVER_TIME,
   GRAPH_INTEREST_SAVED_OVER_TIME,
   GRAPH_PAYMENT_BREAKDOWN,
+  GRAPH_PAYMENT_VALUE_OVER_TIME,
   GRAPH_PERCENT_OF_PAYMENT_AS_PRINCIPAL,
   LOAN_DETAILS_ID,
   LOAN_DETAILS,

@@ -12,12 +12,22 @@ const props = withDefaults(
     totals: Record<string, string>;
     exportable?: boolean;
     stateHash?: string;
+    note?: string;
   }>(),
   {
     exportable: true,
     stateHash: '',
+    note: '',
   }
 );
+
+const splitCellValue = (val?: string | number): { primary: string; secondary: string | null } => {
+  if (val === undefined || val === null) return { primary: '', secondary: null };
+  const str = String(val);
+  const match = str.match(/^(.*?)(\s*\([^)]+\))$/);
+  if (!match) return { primary: str, secondary: null };
+  return { primary: match[1], secondary: match[2].trim() };
+};
 
 const slugify = (text: string): string =>
   (text || 'schedule')
@@ -68,6 +78,12 @@ const handleExportJson = (): void => {
         >
           {{ subtitle }}
         </p>
+        <div
+          v-if="note"
+          class="text-[11px] text-base-content/60 mt-0.5 font-mono truncate"
+        >
+          {{ note }}
+        </div>
       </div>
       <div
         v-if="exportable && rows.length > 0"
@@ -95,11 +111,16 @@ const handleExportJson = (): void => {
       <base-table :class="['table-sm']">
         <template #header>
           <thead>
-            <tr>
+            <tr class="z-20">
               <th
-                v-for="header in headers"
+                v-for="(header, colIdx) in headers"
                 :key="header.key"
-                :class="header.class || 'text-right'"
+                :class="[
+                  header.class || (colIdx === 0 ? 'text-left' : 'text-right'),
+                  'whitespace-nowrap',
+                  'bg-base-100',
+                  colIdx === 0 ? 'sticky left-0 top-0 z-30 sticky-col' : '',
+                ]"
               >
                 {{ header.label }}
               </th>
@@ -113,24 +134,41 @@ const handleExportJson = (): void => {
               :key="index"
             >
               <td
-                v-for="header in headers"
+                v-for="(header, colIdx) in headers"
                 :key="header.key"
-                :class="header.class || 'text-right'"
+                :class="[
+                  header.class || (colIdx === 0 ? 'text-left' : 'text-right'),
+                  'whitespace-nowrap',
+                  colIdx === 0 ? 'sticky left-0 z-10 bg-base-100 sticky-col font-mono' : '',
+                ]"
               >
-                {{ row[header.key] }}
+                <span>{{ splitCellValue(row[header.key]).primary }}</span>
+                <span
+                  v-if="splitCellValue(row[header.key]).secondary"
+                  class="text-base-content/60 text-xs ml-1 font-mono"
+                >{{ splitCellValue(row[header.key]).secondary }}</span>
               </td>
             </tr>
           </tbody>
         </template>
         <template #footer>
           <tfoot>
-            <tr>
+            <tr class="z-20">
               <td
-                v-for="header in headers"
+                v-for="(header, colIdx) in headers"
                 :key="header.key"
-                :class="header.class || 'text-right'"
+                :class="[
+                  header.class || (colIdx === 0 ? 'text-left' : 'text-right'),
+                  'whitespace-nowrap',
+                  'bg-base-100',
+                  colIdx === 0 ? 'sticky left-0 bottom-0 z-30 sticky-col' : '',
+                ]"
               >
-                <b>{{ totals[header.key] }}</b>
+                <b>{{ splitCellValue(totals[header.key]).primary }}</b>
+                <span
+                  v-if="splitCellValue(totals[header.key]).secondary"
+                  class="text-base-content/60 text-xs ml-1 font-mono font-normal"
+                >{{ splitCellValue(totals[header.key]).secondary }}</span>
               </td>
             </tr>
           </tfoot>
@@ -139,3 +177,9 @@ const handleExportJson = (): void => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.sticky-col {
+  box-shadow: inset -1px 0 0 color-mix(in srgb, currentColor 12%, transparent);
+}
+</style>

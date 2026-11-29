@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUpdated, ref } from 'vue';
-import { TooltipConfig, TooltipSize } from '@/apps/shared/types/graph';
+import { Point, TooltipConfig, TooltipSize } from '@/apps/shared/types/graph';
 
 const props = defineProps<{
   tooltipConfig: TooltipConfig;
@@ -17,14 +17,35 @@ const reportSize = () => {
   }
 };
 
-const getPointVal = (line: any[]) => {
-  if (!line || line.length === 0) return 0;
-  const match = line.find((p: any) => p.x === props.index);
-  if (match !== undefined) return match.y;
-  if (line.length === 2 && line[0].y === line[1].y) return line[0].y;
+const getPoint = (line: Point[]): Point | undefined => {
+  if (!line || line.length === 0) return undefined;
+  const match = line.find((p: Point) => p.x === props.index);
+  if (match !== undefined) return match;
+  if (line.length === 2 && line[0].y === line[1].y) return line[0];
   const minX = props.tooltipConfig.minX || 0;
   const idx = Math.max(0, Math.min(props.index - minX, line.length - 1));
-  return line[idx]?.y ?? 0;
+  return line[idx];
+};
+
+const formatPoint = (line: Point[], id: string): string => {
+  const pt = getPoint(line);
+  return props.tooltipConfig.yFormat(pt?.y ?? 0, id, props.index, pt);
+};
+
+interface TextSegment {
+  primary: string;
+  secondary: string | null;
+}
+
+const splitSegments = (raw: string): TextSegment[] => {
+  if (!raw) return [{ primary: '', secondary: null }];
+  return raw.split(' | ').map((part) => {
+    const match = part.match(/^(.+?)\s(\([^()]+\))$/);
+    if (match) {
+      return { primary: match[1], secondary: match[2] };
+    }
+    return { primary: part, secondary: null };
+  });
 };
 
 onMounted(reportSize);
@@ -34,7 +55,7 @@ onUpdated(reportSize);
 <template>
   <div
     ref="templateRef"
-    class="bg-base-200/95 backdrop-blur-md border border-base-content/15 shadow-2xl rounded-xl p-3 text-xs text-base-content min-w-48 max-w-sm pointer-events-none"
+    class="bg-base-200/95 backdrop-blur-md border border-base-content/15 shadow-2xl rounded-xl p-3 text-xs text-base-content min-w-48 max-w-lg pointer-events-none"
   >
     <div class="flex items-center justify-between border-b border-base-content/10 pb-1.5 mb-2">
       <span class="font-semibold text-[11px] text-base-content/70">{{ tooltipConfig.xLabel }}</span>
@@ -61,17 +82,49 @@ onUpdated(reportSize);
           <td class="p-1 w-4">
             <span
               class="inline-block w-2.5 h-2.5 rounded-full"
-              :style="{ backgroundColor: tooltipConfig.color(id) }"
+              :style="{ backgroundColor: tooltipConfig.color(id as string) }"
             />
           </td>
-          <td class="p-1 font-medium truncate max-w-[120px]">
-            {{ tooltipConfig.lineName(id) }}
+          <td class="p-1 font-medium whitespace-nowrap">
+            <template
+              v-for="(seg, segIdx) in splitSegments(tooltipConfig.lineName(id as string, index))"
+              :key="segIdx"
+            >
+              <span
+                v-if="segIdx > 0"
+                class="text-base-content/40"
+              > | </span>
+              <span>{{ seg.primary }}</span>
+              <span
+                v-if="seg.secondary"
+                class="ml-1 text-[11px] font-mono font-normal text-base-content/55"
+              >{{ seg.secondary }}</span>
+            </template>
           </td>
           <td class="p-1 text-right font-mono font-bold whitespace-nowrap">
-            {{ tooltipConfig.yFormat(getPointVal(line), id as string, index) }}
+            <template
+              v-for="(seg, segIdx) in splitSegments(formatPoint(line, id as string))"
+              :key="segIdx"
+            >
+              <span
+                v-if="segIdx > 0"
+                class="text-base-content/40 font-normal"
+              > | </span>
+              <span>{{ seg.primary }}</span>
+              <span
+                v-if="seg.secondary"
+                class="ml-1 text-[11px] font-normal text-base-content/55"
+              >{{ seg.secondary }}</span>
+            </template>
           </td>
         </tr>
       </tbody>
     </table>
+    <p
+      v-if="tooltipConfig.note"
+      class="mt-1.5 pt-1 border-t border-base-content/10 text-[10px] text-base-content/55 leading-tight"
+    >
+      {{ tooltipConfig.note }}
+    </p>
   </div>
 </template>

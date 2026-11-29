@@ -5,6 +5,7 @@ import { setActivePinia } from 'pinia';
 
 import BudgetCard from '@/apps/debtonate/components/BudgetCard.vue';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -170,6 +171,41 @@ describe('BudgetCard Component (Debtonate)', () => {
       global: globalConfig
     });
     expect(yearWrapper.text()).toContain('1y sooner');
+  });
+
+  it('shows Payment Worth at Payoff (CYM) only when inflation is toggled on', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    store.loans = [{ id: 'loan1' }] as any;
+    vi.spyOn(store, 'getBudgetName').mockReturnValue('Debt Budget 1');
+    vi.spyOn(store, 'getPaymentSchedule').mockReturnValue({
+      lifetimePrincipal: 5000,
+      lifetimeInterest: 2000,
+      amortizationSchedule: new Array(120).fill({}),
+    } as any);
+    (store as any).budgetCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockLoanId]: { [mockBudget.id]: [] } };
+
+    const wrapper = mount(BudgetCard, {
+      props: {
+        budget: mockBudget as any,
+        viewedLoanId: mockLoanId,
+      },
+      global: globalConfig,
+    });
+
+    expect(wrapper.text()).not.toContain('Payment Worth at Payoff (CYM)');
+
+    globalOptions.setInflationFactor(3);
+    globalOptions.toggleDeflateAllMoney();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Payment Worth at Payoff (CYM)');
+    const expectedReal = globalOptions.Money(globalOptions.deflate(mockBudget.absolute, 120));
+    expect(wrapper.text()).toContain(`${expectedReal}/month`);
   });
 });
 

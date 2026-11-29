@@ -51,23 +51,65 @@ watch([tooltipSize, tooltipPosition], ([newSize, newPos]) => {
 const activeTooltipConfig = computed<TooltipConfig | null>(() => {
   const g = chart.graphs?.[props.anchorId];
   if (!g) return null;
-  // React to currency and language changes
+  // React to currency, language, and inflation lens changes
   const _curr = globalOptions.currency;
   const _lang = globalOptions.language;
+  const _deflate = globalOptions.deflateAllMoney;
+  const _infRate = globalOptions.inflationRateBigInt ?? 0n;
+  const _cadence = globalOptions.inflationCadence;
+  void _curr;
+  void _lang;
+  void _cadence;
+
+  const showInflationLens = Boolean(_deflate && _infRate > 0n);
+  const linesObj: Record<string, Point[]> = g.lines || {};
+  const hasNominalPoints = showInflationLens && Object.values(linesObj).some(
+    (line) => Array.isArray(line) && line.some((pt) => pt.nominalY !== undefined)
+  );
+
+  const baseYFormat = (chart.yFormat as any) || ((y: any) => `${y}`);
+  const tooltipYFormat = (y: number, id?: string, period?: number, point?: Point): string => {
+    if (typeof chart.tooltipYFormat === 'function') {
+      return chart.tooltipYFormat(y, id, period, props.anchorId, point);
+    }
+    if (showInflationLens && point?.nominalY !== undefined) {
+      if (point.nominalY === 0 && y === 0) {
+        return globalOptions.Money(0);
+      }
+      if (typeof globalOptions.MoneyWithParenthetical === 'function') {
+        return globalOptions.MoneyWithParenthetical(point.nominalY, y);
+      }
+      return `${globalOptions.Money(point.nominalY)} (${globalOptions.Money(y)})`;
+    }
+    return baseYFormat(y, id, period);
+  };
+
+  const tooltipLineName = (id: string, period?: number): string => {
+    if (typeof chart.tooltipLineName === 'function') {
+      return chart.tooltipLineName(id, period, props.anchorId);
+    }
+    return typeof chart.lineName === 'function' ? chart.lineName(id) : id;
+  };
+
+  const note = typeof chart.tooltipNote === 'function'
+    ? chart.tooltipNote()
+    : (hasNominalPoints ? globalOptions.amortizationInflationNote : '');
+
   return {
     xLabel: typeof chart.xLabel === 'function' ? chart.xLabel() : 'Period',
     xFormat: (chart.xFormat as any) || ((x: any) => `${x}`),
     minX: g.config?.minX ?? 1,
-    lines: g.lines || {},
+    lines: linesObj,
     color: (chart.color as any) || (() => '#ffffff'),
-    lineName: (chart.lineName as any) || ((id: string) => id),
-    yFormat: (chart.yFormat as any) || ((y: any) => `${y}`),
+    lineName: tooltipLineName,
+    yFormat: tooltipYFormat,
     seriesLabel: typeof chart.seriesLabel === 'function'
       ? chart.seriesLabel()
       : (chart.seriesLabel || 'Budget'),
     valueLabel: typeof chart.valueLabel === 'function'
       ? chart.valueLabel()
       : (typeof chart.yLabel === 'function' ? chart.yLabel() : 'Amount'),
+    note: note || undefined,
   };
 });
 

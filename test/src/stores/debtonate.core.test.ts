@@ -365,6 +365,9 @@ describe('Debtonate Core Store', () => {
     const initialState: Record<string, any> = state.exportState();
     expect(Object.keys(initialState)).toStrictEqual([
       sharedKeys.LS_CURRENCY,
+      sharedKeys.LS_DEFLATE_ALL_MONEY,
+      sharedKeys.LS_INFLATION_CADENCE,
+      sharedKeys.LS_INFLATION_FACTOR,
       sharedKeys.LS_LANGUAGE,
       sharedKeys.LS_PERIODS_AS_DATES,
       keys.LS_BUDGETS,
@@ -988,6 +991,269 @@ describe('Debtonate Core Store', () => {
       state.setPhase(constants.PHASE_REPATRIATE);
       const repatriateBudgetComp = state.getBudgetComparativeAnalysis(budget.id);
       expect(repatriateBudgetComp['Total Cost'][scenId]).toBeDefined();
+    });
+
+    it('applies consistent moneyfunx CYM inflation lensing across debt paydown and refinancing', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.loans = Loans();
+      state.budgets = Budgets();
+      state.sortLoans();
+
+      const houseLoan = state.loans.find((l) => l.name === 'house')!;
+      const budgetId = state.budgets[0].id;
+      const scenId = state.createRefinanceScenario(
+        houseLoan.id,
+        houseLoan.currentBalance,
+        0.045,
+        15,
+        'Refi 4.5%',
+        500
+      );
+
+      // Nominal baseline
+      expect(globalOptions.deflateAllMoney).toBe(false);
+      const nominalTotalSched = state.getPaymentSchedule(constants.TOTALS, constants.DEFAULT);
+      const nominalRefiSched = state.getPaymentSchedule(scenId, constants.DEFAULT);
+      const nominalRefiExtraSched = state.getPaymentSchedule(scenId, budgetId);
+      const nominalTitle = state.buildAmortizationTableTitle(houseLoan, state.getBudget(budgetId)!);
+      expect(nominalTitle).not.toContain('(CYM)');
+
+      // Enable CYM Inflation Lens at 3%
+      globalOptions.setInflationFactor(3);
+      globalOptions.toggleDeflateAllMoney();
+      expect(globalOptions.deflateAllMoney).toBe(true);
+
+      const cymTotalSched = state.getPaymentSchedule(constants.TOTALS, constants.DEFAULT);
+      const cymRefiSched = state.getPaymentSchedule(scenId, constants.DEFAULT);
+      const cymRefiExtraSched = state.getPaymentSchedule(scenId, budgetId);
+
+      // Payoff duration in periods is unchanged, while real principal & real interest paid are lower
+      expect(cymTotalSched.amortizationSchedule.length).toBe(nominalTotalSched.amortizationSchedule.length);
+      expect(Number(cymTotalSched.lifetimeInterest)).toBeLessThan(Number(nominalTotalSched.lifetimeInterest));
+      expect(Number(cymTotalSched.lifetimePrincipal)).toBeLessThan(Number(nominalTotalSched.lifetimePrincipal));
+
+      // Refinancing schedules (both default and extra budget) are deflated identically
+      expect(Number(cymRefiSched.lifetimeInterest)).toBeLessThan(Number(nominalRefiSched.lifetimeInterest));
+      expect(Number(cymRefiExtraSched.lifetimeInterest)).toBeLessThan(Number(nominalRefiExtraSched.lifetimeInterest));
+
+      // Comparative analysis Total Cost reflects real principal + real interest + upfront fees
+      const expectedRefiTotalCost = Number(cymRefiSched.lifetimePrincipal)
+        + Number(cymRefiSched.lifetimeInterest)
+        + 500;
+      const refiComp = state.getRefinancingComparativeAnalysis(houseLoan.id, constants.DEFAULT);
+      expect(refiComp['Total Cost'][scenId]).toBe(globalOptions.Money(expectedRefiTotalCost));
+
+      // Titles and graph headers reflect CYM mode
+      expect(state.buildAmortizationTableTitle(houseLoan, state.getBudget(budgetId)!)).toContain('(CYM)');
+      expect(state.balancesGraphs.header(constants.TOTALS)).toContain('(CYM)');
+      expect(state.interestPaidGraphs.header(constants.TOTALS)).toContain('(CYM)');
+      expect(state.interestSavedGraphs.header(constants.TOTALS)).toContain('(CYM)');
+
+      // Annual cadence yields slightly different real totals than periodic compounding
+      const periodicRealInterest = Number(cymTotalSched.lifetimeInterest);
+      globalOptions.setInflationCadence('annual');
+      const annualRealInterest = Number(state.getPaymentSchedule(constants.TOTALS, constants.DEFAULT).lifetimeInterest);
+      expect(annualRealInterest).not.toBe(periodicRealInterest);
+      expect(annualRealInterest).toBeLessThan(Number(nominalTotalSched.lifetimeInterest));
+    });
+
+    it('shows parenthetical inflation-devalued amounts in amortization tables only when inflation is toggled on', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.loans = Loans();
+      state.budgets = Budgets();
+      globalOptions.setInflationFactor(3);
+
+      // Inflation OFF: clean nominal values only, no parentheses or note
+      const nominalSched = state.getPaymentSchedule(constants.TOTALS, constants.DEFAULT);
+      const offRows = state.amortizationTableRows(nominalSched);
+      const offTotals = state.amortizationTableTotals(nominalSched);
+      expect(offRows[0][constants.TK_AMOUNT_PAID]).not.toContain('(');
+      expect(offTotals[constants.TK_INTEREST_PAID]).not.toContain('(');
+      expect(globalOptions.amortizationInflationNote).toBe('');
+
+      // Inflation ON: nominal primary + parenthetical inflation-devalued worth in today's dollars
+      globalOptions.toggleDeflateAllMoney();
+      const cymSched = state.getPaymentSchedule(constants.TOTALS, constants.DEFAULT);
+      const nominalBase = state.getNominalPaymentSchedule(constants.TOTALS, constants.DEFAULT);
+      const onRows = state.amortizationTableRows(nominalBase, cymSched);
+      const onTotals = state.amortizationTableTotals(nominalBase, cymSched);
+
+      expect(onRows[0][constants.TK_AMOUNT_PAID]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(onRows[0][constants.TK_PRINCIPAL_PAID]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(onRows[0][constants.TK_INTEREST_PAID]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(onRows[0][constants.TK_PRINCIPAL_REMAINING]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(onTotals[constants.TK_AMOUNT_PAID]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(onTotals[constants.TK_INTEREST_PAID]).toMatch(/\$.+\s\(\$.+\)/);
+      expect(onTotals[constants.TK_PRINCIPAL_REMAINING]).toBe(globalOptions.Money(0));
+      expect(globalOptions.amortizationInflationNote).toContain("today's dollars");
+
+      // Zero inflation omits redundant parentheses even when toggled on
+      globalOptions.setInflationFactor(0);
+      expect(globalOptions.amortizationInflationNote).toBe('');
+      const zeroRows = state.amortizationTableRows(
+        state.getNominalPaymentSchedule(constants.TOTALS, constants.DEFAULT),
+        state.getPaymentSchedule(constants.TOTALS, constants.DEFAULT)
+      );
+      expect(zeroRows[0][constants.TK_AMOUNT_PAID]).not.toContain('(');
+    });
+
+    it('surfaces real payment value graphs and Payment Worth at Payoff (CYM) only when inflation is toggled on', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.loans = Loans();
+      state.budgets = Budgets();
+      state.sortLoans();
+
+      const houseLoan = state.loans.find((l) => l.name === 'house')!;
+      const budgetId = state.budgets[0].id;
+      const scenId = state.createRefinanceScenario(
+        houseLoan.id,
+        houseLoan.currentBalance,
+        0.045,
+        15,
+        'Refi 4.5%',
+        500
+      );
+
+      // Inflation OFF: no Payment Value graph and no Payment Worth at Payoff row
+      expect(state.graphs[constants.GRAPH_PAYMENT_VALUE_OVER_TIME]).toBeUndefined();
+      expect(state.getLoanComparativeAnalysis(houseLoan.id)['Payment Worth at Payoff (CYM)']).toBeUndefined();
+      expect(state.getBudgetComparativeAnalysis(budgetId)['Payment Worth at Payoff (CYM)']).toBeUndefined();
+      expect(state.getRefinancingComparativeAnalysis(houseLoan.id, constants.DEFAULT)['Payment Worth at Payoff (CYM)']).toBeUndefined();
+
+      state.setPhase(constants.PHASE_REPATRIATE);
+      expect(state.graphs[constants.GRAPH_PAYMENT_VALUE_OVER_TIME]).toBeUndefined();
+      state.setPhase(constants.PHASE_DEBTONATE);
+
+      // Inflation ON at 3%
+      globalOptions.setInflationFactor(3);
+      globalOptions.toggleDeflateAllMoney();
+
+      // Debtonate phase: Payment Value | Time graph is exposed and declines over time
+      const payGraph = state.graphs[constants.GRAPH_PAYMENT_VALUE_OVER_TIME];
+      expect(payGraph).toBeDefined();
+      expect(payGraph.header(constants.TOTALS)).toContain('(CYM)');
+      expect(payGraph.subheader(constants.TOTALS)).toContain('3%/yr');
+      const defaultLine = payGraph.graphs![constants.TOTALS].lines[constants.DEFAULT];
+      expect(defaultLine.length).toBeGreaterThan(24);
+      // Compare period 1 against an interior period before final partial payment
+      expect(defaultLine[12].y).toBeLessThan(defaultLine[0].y);
+      expect(defaultLine[24].y).toBeLessThan(defaultLine[12].y);
+
+      // Comparative analysis tables include Payment Worth at Payoff (CYM)
+      const loanComp = state.getLoanComparativeAnalysis(houseLoan.id);
+      const budgetComp = state.getBudgetComparativeAnalysis(budgetId);
+      const refiComp = state.getRefinancingComparativeAnalysis(houseLoan.id, constants.DEFAULT);
+      expect(loanComp['Payment Worth at Payoff (CYM)']).toBeDefined();
+      expect(loanComp['Payment Worth at Payoff (CYM)'][constants.DEFAULT]).not.toBe(
+        globalOptions.Money(houseLoan.minPayment)
+      );
+      expect(budgetComp['Payment Worth at Payoff (CYM)']).toBeDefined();
+      expect(budgetComp['Payment Worth at Payoff (CYM)'][houseLoan.id]).toBeDefined();
+      expect(refiComp['Payment Worth at Payoff (CYM)']).toBeDefined();
+      expect(refiComp['Payment Worth at Payoff (CYM)'][scenId]).not.toBe(
+        refiComp['Monthly Payment'][scenId]
+      );
+
+      // Repatriate phase: Refinancing Payment Value | Time graph is exposed
+      state.setSelectedLoanId(houseLoan.id);
+      state.setPhase(constants.PHASE_REPATRIATE);
+      const refiPayGraph = state.graphs[constants.GRAPH_PAYMENT_VALUE_OVER_TIME];
+      expect(refiPayGraph).toBeDefined();
+      expect(refiPayGraph.header(houseLoan.id)).toContain('(CYM)');
+      expect(refiPayGraph.lineName(houseLoan.id)).toContain('/');
+      expect(refiPayGraph.lineName(scenId)).toContain('/');
+      const refiLine = refiPayGraph.graphs![houseLoan.id].lines[scenId];
+      expect(refiLine.length).toBeGreaterThan(12);
+      expect(refiLine[12].y).toBeLessThan(refiLine[0].y);
+    });
+
+    it('attaches nominalY and post-inflation hover labels to money graphs only when inflation is toggled on', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.loans = Loans();
+      state.budgets = Budgets();
+      state.sortLoans();
+
+      const houseLoan = state.loans.find((l) => l.name === 'house')!;
+      const budgetId = state.budgets[0].id;
+      const scenId = state.createRefinanceScenario(
+        houseLoan.id,
+        houseLoan.currentBalance,
+        0.045,
+        15,
+        'Refi 4.5%',
+        500
+      );
+
+      // Inflation OFF: no nominalY on points, no parenthetical in tooltipLineName
+      const offBalGraph = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      expect(offBalGraph.graphs![constants.TOTALS].lines[constants.DEFAULT][12].nominalY).toBeUndefined();
+      expect(offBalGraph.tooltipLineName?.(constants.DEFAULT, 12)).not.toContain('(');
+
+      // Inflation ON at 3%
+      globalOptions.setInflationFactor(3);
+      globalOptions.toggleDeflateAllMoney();
+
+      // Balances graph: nominalY > y and tooltipLineName shows post-inflation constant payment worth
+      const onBalGraph = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      const balPt = onBalGraph.graphs![constants.TOTALS].lines[constants.DEFAULT][24];
+      expect(balPt.nominalY).toBeDefined();
+      expect(balPt.nominalY!).toBeGreaterThan(balPt.y);
+      expect(onBalGraph.tooltipLineName?.(constants.DEFAULT, 24)).toMatch(/\$.+\s\(\$.+\)/);
+
+      // Interest Paid graph: nominalY on budget lines, none on principal_ref
+      const intPaidGraph = state.graphs[constants.GRAPH_INTEREST_PAID_OVER_TIME];
+      const intPaidPt = intPaidGraph.graphs![constants.TOTALS].lines[constants.DEFAULT][24];
+      expect(intPaidPt.nominalY!).toBeGreaterThan(intPaidPt.y);
+      expect(intPaidGraph.graphs![constants.TOTALS].lines['principal_ref'][24].nominalY).toBeUndefined();
+      expect(intPaidGraph.tooltipLineName?.(constants.DEFAULT, 24)).toMatch(/\$.+\s\(\$.+\)/);
+
+      // Interest Saved graph: tooltipYFormat shows parenthetical Saved | Paid
+      const intSavedGraph = state.graphs[constants.GRAPH_INTEREST_SAVED_OVER_TIME];
+      const savedPt = intSavedGraph.graphs![constants.TOTALS].lines[budgetId][24];
+      expect(savedPt.nominalY!).toBeGreaterThan(savedPt.y);
+      const savedFormatted = intSavedGraph.tooltipYFormat?.(
+        savedPt.y,
+        budgetId,
+        savedPt.x,
+        constants.TOTALS,
+        savedPt
+      );
+      expect(savedFormatted).toMatch(/\$.+\s\(\$.+\)\s\|\s\$.+\s\(\$.+\)/);
+      const refPt = intSavedGraph.graphs![constants.TOTALS].lines['default_interest_ref'][24];
+      expect(
+        intSavedGraph.tooltipYFormat?.(refPt.y, 'default_interest_ref', refPt.x, constants.TOTALS, refPt)
+      ).toMatch(/\$0\.00\s\|\s\$.+\s\(\$.+\)/);
+
+      // Percent of Payment as Principal: percentage points have NO nominalY, but budget label shows post-inflation worth
+      const pctGraph = state.graphs[constants.GRAPH_PERCENT_OF_PAYMENT_AS_PRINCIPAL];
+      expect(pctGraph.graphs![constants.TOTALS].lines[constants.DEFAULT][24].nominalY).toBeUndefined();
+      expect(pctGraph.tooltipLineName?.(constants.DEFAULT, 24)).toMatch(/\$.+\s\(\$.+\)/);
+      expect(pctGraph.tooltipNote?.()).toContain("today's dollars");
+
+      // Payment Value graph: nominalY > y
+      const payValGraph = state.graphs[constants.GRAPH_PAYMENT_VALUE_OVER_TIME];
+      const payPt = payValGraph.graphs![constants.TOTALS].lines[constants.DEFAULT][24];
+      expect(payPt.nominalY!).toBeGreaterThan(payPt.y);
+
+      // Repatriate phase graphs: nominalY and scenario hover labels
+      state.setSelectedLoanId(houseLoan.id);
+      state.setPhase(constants.PHASE_REPATRIATE);
+      const refiBalGraph = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      const refiBalPt = refiBalGraph.graphs![houseLoan.id].lines[scenId][24];
+      expect(refiBalPt.nominalY!).toBeGreaterThan(refiBalPt.y);
+      expect(refiBalGraph.tooltipLineName?.(scenId, 24, houseLoan.id)).toMatch(/\$.+\s\(\$.+\)/);
+
+      const refiIntGraph = state.graphs[constants.GRAPH_INTEREST_PAID_OVER_TIME];
+      const refiIntPt = refiIntGraph.graphs![houseLoan.id].lines[scenId][24];
+      expect(refiIntPt.nominalY!).toBeGreaterThan(refiIntPt.y);
+
+      const refiPayGraph = state.graphs[constants.GRAPH_PAYMENT_VALUE_OVER_TIME];
+      const refiPayPt = refiPayGraph.graphs![houseLoan.id].lines[scenId][24];
+      expect(refiPayPt.nominalY!).toBeGreaterThan(refiPayPt.y);
     });
   });
 });

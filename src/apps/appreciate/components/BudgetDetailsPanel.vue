@@ -50,13 +50,28 @@ const amortizationSubtitle: ComputedRef<string> = computed(() => {
   return state.buildAmortizationTableSubtitle(currentInstrument.value, currentBudget.value);
 });
 
+const nominalSchedule: ComputedRef<contributionTypes.ContributionSchedule | withdrawalTypes.WithdrawalSchedule | undefined> = computed(() => {
+  if (!globalOptions.deflateAllMoney || !currentBudget.value || !viewedItemId.value) {
+    return undefined;
+  }
+  return isCareerPhase.value
+    ? state.getNominalContributionSchedule?.(viewedItemId.value, currentBudget.value.id)
+    : state.getNominalWithdrawalSchedule?.(viewedItemId.value, currentBudget.value.id);
+});
+
 const tableRows: ComputedRef<{}[]> = computed(() => {
   if (!schedule.value) return [];
+  if (globalOptions.deflateAllMoney && nominalSchedule.value?.amortizationSchedule?.length) {
+    return state.amortizationTableRows(nominalSchedule.value, schedule.value);
+  }
   return state.amortizationTableRows(schedule.value);
 });
 
 const tableFooter: ComputedRef<{}> = computed(() => {
   if (!schedule.value) return {};
+  if (globalOptions.deflateAllMoney && nominalSchedule.value?.amortizationSchedule?.length) {
+    return state.amortizationTableTotals(nominalSchedule.value, schedule.value);
+  }
   return state.amortizationTableTotals(schedule.value);
 });
 
@@ -244,6 +259,7 @@ const onSelectBaseline = (id: string) => {
           <data-table
             :title="amortizationTitle"
             :subtitle="amortizationSubtitle"
+            :note="globalOptions.amortizationInflationNote"
             :headers="state.amortizationTableHeaders"
             :rows="tableRows"
             :totals="tableFooter"
