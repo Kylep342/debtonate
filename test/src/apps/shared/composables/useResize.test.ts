@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 
 // mock fillHeight w/out real browser
@@ -54,6 +54,25 @@ describe('useResize composable (with real useEvent)', () => {
 
     expect(fillHeight).toHaveBeenCalledTimes(2);
     expect(wrapper.vm.scrollContainer.style.maxHeight).toBe(`${RESIZE_HEIGHT}px`);
+
+    wrapper.unmount();
+  });
+
+  it('recomputes height on nextTick when reactive dependency changes', async () => {
+    const dep = ref(0);
+    vi.mocked(fillHeight).mockReturnValue(400);
+
+    const wrapper = mountComposable(() => useResize(true, dep));
+    expect(fillHeight).toHaveBeenCalledTimes(1);
+    expect(wrapper.vm.scrollContainer.style.maxHeight).toBe('400px');
+
+    vi.mocked(fillHeight).mockReturnValue(650);
+    dep.value = 1;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(fillHeight).toHaveBeenCalledTimes(2);
+    expect(wrapper.vm.scrollContainer.style.maxHeight).toBe('650px');
 
     wrapper.unmount();
   });

@@ -55,4 +55,52 @@ describe('BaseMenu Component', () => {
     expect(wrapper.classes()).not.toContain('dropdown-end');
     expect(wrapper.find('ul').classes()).toContain('left-0');
   });
+
+  it('toggles open/close on button click, closes on outside click and Escape, and blurs focused descendant', async () => {
+    const wrapper = mount(BaseMenu, {
+      attachTo: document.body,
+      props: {
+        text: 'Toggle Menu',
+        buttons: [{ text: 'Action 1', onClick: vi.fn() }],
+        classes: ['btn']
+      },
+      global: {
+        components: {
+          BaseButton
+        }
+      }
+    });
+
+    const btn = wrapper.find('button');
+
+    // Open menu
+    await btn.trigger('click');
+    expect(wrapper.classes()).toContain('dropdown-open');
+
+    // Focus element inside menu and close via toggle button
+    (btn.element as HTMLElement).focus();
+    expect(document.activeElement).toBe(btn.element);
+    await btn.trigger('click');
+    expect(wrapper.classes()).not.toContain('dropdown-open');
+
+    // Re-open and close via Escape key (non-Escape ignored)
+    await btn.trigger('click');
+    expect(wrapper.classes()).toContain('dropdown-open');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.classes()).toContain('dropdown-open');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.classes()).not.toContain('dropdown-open');
+
+    // Re-open and close via outside document click
+    await btn.trigger('click');
+    expect(wrapper.classes()).toContain('dropdown-open');
+    document.body.click();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.classes()).not.toContain('dropdown-open');
+
+    wrapper.unmount();
+  });
 });

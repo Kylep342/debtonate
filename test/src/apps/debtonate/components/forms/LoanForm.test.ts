@@ -65,4 +65,38 @@ describe('LoanForm Component (Debtonate)', () => {
       100
     );
   });
+
+  it('populates initialValues from existing loan when editing', () => {
+    const store = useDebtonateCoreStore();
+    (store as any).loanFormTitle = 'Editing Auto';
+    (store as any).loanFormActive = true;
+    (store as any).currentLoanId = 'loan-1';
+    vi.mocked(store.getLoan).mockReturnValue({
+      id: 'loan-1',
+      name: 'Auto',
+      principal: 20000,
+      currentBalance: 18000,
+      annualRate: 0.06,
+      termInYears: 5,
+      fees: 150,
+    } as any);
+
+    const wrapper = mount(LoanForm, {
+      global: {
+        stubs: {
+          BaseEntityForm: true,
+        },
+      },
+    });
+
+    const form = wrapper.findComponent(BaseEntityForm);
+    expect(form.props('initialValues')).toStrictEqual({
+      name: 'Auto',
+      principal: 20000,
+      currentBalance: 18000,
+      interestRate: 6,
+      termInYears: 5,
+      fees: 150,
+    });
+  });
 });

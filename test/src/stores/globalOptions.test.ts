@@ -369,14 +369,21 @@ describe('Global Options Store', () => {
       expect(globalOptions.deflate(1000, 13)).toBeLessThan(1000);
 
       // Toggle CYM lens and override factor
+      expect(globalOptions.graphHoverInflationNote).toBe('');
       globalOptions.toggleDeflateAllMoney(4.5);
       expect(globalOptions.deflateAllMoney).toBe(true);
       expect(globalOptions.inflationFactor).toBe(4.5);
       expect(globalOptions.inflationRateBigInt).toBe(45_000n);
       expect(globalOptions.cymSuffix).toBe(' (CYM)');
+      expect(globalOptions.graphHoverInflationNote).toContain('4.5%/yr');
+      expect(globalOptions.graphHoverInflationNote).toContain('unadjusted nominal in parentheses');
 
-      // Zero inflation leaves values unchanged
+      // Zero inflation disables isInflationActive, cymSuffix, and hover/table notes
       globalOptions.setInflationFactor(0);
+      expect(globalOptions.isInflationActive).toBe(false);
+      expect(globalOptions.cymSuffix).toBe('');
+      expect(globalOptions.graphHoverInflationNote).toBe('');
+      expect(globalOptions.amortizationInflationNote).toBe('');
       expect(globalOptions.inflationRateBigInt).toBe(0n);
       expect(globalOptions.deflate(1000, 120)).toBe(1000);
       expect(globalOptions.inflate(1000, 120)).toBe(1000);

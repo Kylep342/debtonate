@@ -85,5 +85,70 @@ describe('planSharing utilities', () => {
 
     const parsedUri = await decompressPlanState(encodeURIComponent(jsonStr));
     expect(parsedUri).toStrictEqual(samplePlan);
+
+    // Unprefixed base64url fallback
+    const parsedBareB64 = await decompressPlanState(rawB64);
+    expect(parsedBareB64).toStrictEqual(samplePlan);
+  });
+
+  it('throws on empty payload and supports cz: CompressionStream/DecompressionStream and fallback', async () => {
+    await expect(decompressPlanState('')).rejects.toThrow('Empty plan payload');
+
+    const origComp = (globalThis as any).CompressionStream;
+    const origDecomp = (globalThis as any).DecompressionStream;
+
+    try {
+      // 1. Test CompressionStream throwing -> graceful fallback to raw:
+      (globalThis as any).CompressionStream = class {
+        constructor() {
+          throw new Error('stream failure');
+        }
+      };
+      const fallbackEncoded = await compressPlanState({ a: 1 });
+      expect(fallbackEncoded.startsWith('raw:')).toBe(true);
+
+      // 2. Test CompressionStream + DecompressionStream round-trip (cz: path)
+      const origBlobStream = Blob.prototype.stream;
+      const origResponse = globalThis.Response;
+      try {
+        (globalThis as any).CompressionStream = class {};
+        (globalThis as any).DecompressionStream = class {};
+        Blob.prototype.stream = function mockStream(this: Blob) {
+          const blob = this;
+          return {
+            pipeThrough: () => blob,
+          } as any;
+        };
+        (globalThis as any).Response = class {
+          private payload: any;
+          constructor(body: any) {
+            this.payload = body;
+          }
+          async arrayBuffer() {
+            const text = await this.text();
+            return new TextEncoder().encode(text).buffer;
+          }
+          async text() {
+            return new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = reject;
+              reader.readAsText(this.payload);
+            });
+          }
+        };
+
+        const czEncoded = await compressPlanState({ hello: 'world' });
+        expect(czEncoded.startsWith('cz:')).toBe(true);
+        const czDecoded = await decompressPlanState(czEncoded);
+        expect(czDecoded).toStrictEqual({ hello: 'world' });
+      } finally {
+        Blob.prototype.stream = origBlobStream;
+        (globalThis as any).Response = origResponse;
+      }
+    } finally {
+      (globalThis as any).CompressionStream = origComp;
+      (globalThis as any).DecompressionStream = origDecomp;
+    }
   });
 });

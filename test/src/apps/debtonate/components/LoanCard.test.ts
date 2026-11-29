@@ -169,6 +169,13 @@ describe('LoanCard Component (Debtonate)', () => {
     expect(wrapper.text()).toContain('Payment Worth at Payoff (CYM)');
     const expectedReal = globalOptions.Money(globalOptions.deflate(mockLoan.minPayment, 60));
     expect(wrapper.text()).toContain(`${expectedReal}/month`);
+
+    // Includes extra budget when viewing a non-default budget
+    store.budgets = [{ id: 'extra1', relative: 200 }] as any;
+    await wrapper.setProps({ viewedBudgetId: 'extra1' });
+    await wrapper.vm.$nextTick();
+    const expectedWithExtra = globalOptions.Money(globalOptions.deflate(mockLoan.minPayment + 200, 60));
+    expect(wrapper.text()).toContain(`${expectedWithExtra}/month`);
   });
 });
 

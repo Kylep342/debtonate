@@ -44,11 +44,15 @@ const netWorth: ComputedRef<number> = computed(() => {
   return 0;
 });
 
-const isCym: ComputedRef<boolean> = computed(() => Boolean(globalOptions.deflateAllMoney || state.deflateAllMoney));
+const cymSuffix: ComputedRef<string> = computed(() =>
+  globalOptions.cymSuffix !== undefined
+    ? globalOptions.cymSuffix
+    : (globalOptions.deflateAllMoney || state.deflateAllMoney ? ' (CYM)' : '')
+);
 
 const netWorthLabel: ComputedRef<string> = computed(() => isCareerPhase.value
-  ? (isCym.value ? 'Retirement Balance (CYM)' : 'Retirement Balance')
-  : (isCym.value ? 'Ending Balance (CYM)' : 'Ending Balance')
+  ? `Retirement Balance${cymSuffix.value}`
+  : `Ending Balance${cymSuffix.value}`
 );
 
 const budgetAmount: ComputedRef<string> = computed(() =>
@@ -57,7 +61,12 @@ const budgetAmount: ComputedRef<string> = computed(() =>
 
 const gainsMoreThanSpends: ComputedRef<boolean> = computed(() => {
   if (isCareerPhase.value || !viewedWithdrawalSummary.value) return false;
-  const summary = viewedWithdrawalSummary.value;
+  const nominalSummary = typeof state.getNominalWithdrawalSchedule === 'function'
+    ? state.getNominalWithdrawalSchedule(props.viewedInstrumentId, props.budget.id)
+    : undefined;
+  const summary = nominalSummary?.amortizationSchedule?.length
+    ? nominalSummary
+    : viewedWithdrawalSummary.value;
   return Number(summary.lifetimeGrowth) >= Number(summary.lifetimeWithdrawal);
 });
 
@@ -105,7 +114,7 @@ const steadyStateWithdrawalFormatted: ComputedRef<string> = computed(() =>
 );
 
 const steadyStateLabel: ComputedRef<string> = computed(() =>
-  isCym.value ? 'Steady-State Withdrawal (CYM)' : 'Steady-State Withdrawal'
+  `Steady-State Withdrawal${cymSuffix.value}`
 );
 
 const crossoverPoint = computed(() => {
@@ -225,7 +234,7 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
 
   if (isCareerPhase.value && !isDefault.value && appreciationDelta.value) {
     rows.push({
-      label: 'Extra Net Worth',
+      label: `Extra Net Worth${cymSuffix.value}`,
       value: appreciationDelta.value.extraTotalText,
       rowClass: 'bg-success/10',
       labelClass: 'text-success font-semibold',

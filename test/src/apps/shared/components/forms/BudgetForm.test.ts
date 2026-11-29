@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import SharedBudgetForm from '@/apps/shared/components/forms/BudgetForm.vue';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
@@ -121,5 +122,89 @@ describe('Shared BudgetForm Component', () => {
 
     expect(wrapper.text()).toContain('Annualized Investment:');
     expect(wrapper.text()).toContain('$6000.00/yr');
+  });
+
+  it('renders targetAmount comparisons (above, below, matching, and empty) with active Pinia formatting', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const onExit = vi.fn();
+
+    const wrapper = mount(SharedBudgetForm, {
+      props: {
+        ...defaultProps,
+        initialAmount: null,
+        targetAmount: 4000,
+        placeholder: 'Monthly Withdrawal',
+        onExit,
+      },
+      global: {
+        ...globalConfig,
+        plugins: [pinia],
+      },
+    });
+
+    expect(wrapper.text()).toContain('Target Monthly Net Income');
+    expect(wrapper.text()).toContain('$4,000.00/mo');
+    expect(wrapper.text()).toContain('Enter a monthly amount to compare');
+
+    // Above target
+    await wrapper.find('input[type="number"]').setValue(4500);
+    expect(wrapper.text()).toContain('+$500.00/mo (Above Target)');
+
+    // Below target
+    await wrapper.find('input[type="number"]').setValue(3200);
+    expect(wrapper.text()).toContain('-$800.00/mo (Below Target)');
+
+    // Matching target
+    await wrapper.find('input[type="number"]').setValue(4000);
+    expect(wrapper.text()).toContain('Matches Target Goal');
+
+    // Cancel / Exit
+    const cancelBtns = wrapper.findAll('button.btn-ghost');
+    await cancelBtns[cancelBtns.length - 1].trigger('click');
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses globalOptions formatting for minimumAmount and annualized investment when Pinia is active', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    const minWrapper = mount(SharedBudgetForm, {
+      props: {
+        ...defaultProps,
+        initialAmount: 250,
+        minimumAmount: 1250,
+      },
+      global: {
+        ...globalConfig,
+        plugins: [pinia],
+      },
+    });
+    expect(minWrapper.text()).toContain('$1,250.00');
+    expect(minWrapper.text()).toContain('$1,500.00/mo');
+
+    const investWrapper = mount(SharedBudgetForm, {
+      props: {
+        ...defaultProps,
+        initialAmount: 1000,
+        minimumAmount: undefined,
+      },
+      global: {
+        ...globalConfig,
+        plugins: [pinia],
+      },
+    });
+    expect(investWrapper.text()).toContain('$12,000.00/yr');
+
+    // Without Pinia, targetAmount still formats cleanly via fallback
+    const noPiniaTarget = mount(SharedBudgetForm, {
+      props: {
+        ...defaultProps,
+        initialAmount: 4500,
+        targetAmount: 4000,
+      },
+      global: globalConfig,
+    });
+    expect(noPiniaTarget.text()).toContain('+$500.00/mo (Above Target)');
   });
 });

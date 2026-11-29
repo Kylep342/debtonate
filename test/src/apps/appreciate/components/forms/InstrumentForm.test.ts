@@ -66,4 +66,34 @@ describe('InstrumentForm Component (Appreciate)', () => {
       7000
     );
   });
+
+  it('populates initialValues from existing instrument when editing', () => {
+    const store = useAppreciateCoreStore();
+    (store as any).instrumentFormTitle = 'Editing IRA';
+    (store as any).instrumentFormActive = true;
+    (store as any).currentInstrumentId = 'inst-1';
+    vi.mocked(store.getInstrument).mockReturnValue({
+      id: 'inst-1',
+      name: 'IRA',
+      currentBalance: 12000,
+      annualRate: 0.08,
+      annualLimit: 7000,
+    } as any);
+
+    const wrapper = mount(InstrumentForm, {
+      global: {
+        stubs: {
+          BaseEntityForm: true,
+        },
+      },
+    });
+
+    const form = wrapper.findComponent(BaseEntityForm);
+    expect(form.props('initialValues')).toStrictEqual({
+      name: 'IRA',
+      currentBalance: 12000,
+      interestRate: 8,
+      annualLimit: 7000,
+    });
+  });
 });

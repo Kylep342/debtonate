@@ -203,4 +203,68 @@ describe('Debtonate OptionsForm Component', () => {
     expect(history.value).toEqual([]);
     expect(wrapper.find('#optionsForm-history').exists()).toBe(false);
   });
+
+  it('saves state with loan summary, copies JSON, toggles sort strategy, and updates rounding controls', async () => {
+    vi.useFakeTimers();
+    const { useDebtonateCoreStore } = await import('@/apps/debtonate/stores/core');
+    const store = useDebtonateCoreStore();
+    store.loans = [
+      { id: 'l1', name: 'Auto', principal: 15000, currentBalance: 15000, annualRate: 0.05, termInYears: 5, periodsPerYear: 12, minPayment: 283, fees: 0 } as any,
+    ];
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextSpy },
+      writable: true,
+      configurable: true,
+    });
+
+    const wrapper = mount(OptionsForm, {
+      global: globalConfig,
+    });
+
+    // Save button pushes a snapshot with formatted loan summary
+    const saveBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Save');
+    expect(saveBtn).toBeDefined();
+    await saveBtn!.trigger('click');
+    expect(store.saveState).toHaveBeenCalled();
+    const history = getAppHistoryRef('debtonate');
+    expect(history.value.length).toBeGreaterThan(0);
+    expect(history.value[0].summary).toContain('1 loan');
+
+    // Copy JSON button writes to clipboard and resets after 2s
+    const copyBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Copy');
+    expect(copyBtn).toBeDefined();
+    await copyBtn!.trigger('click');
+    await Promise.resolve();
+    expect(writeTextSpy).toHaveBeenCalledTimes(1);
+    await copyBtn!.trigger('click');
+    await Promise.resolve();
+    vi.advanceTimersByTime(2100);
+    await wrapper.vm.$nextTick();
+
+    // Strategy sort buttons (Avalanche & Snowball)
+    const buttons = wrapper.findAll('button');
+    const avalancheBtn = buttons.find((b) => b.text().includes('Avalanche'));
+    const snowballBtn = buttons.find((b) => b.text().includes('Snowball'));
+    expect(avalancheBtn).toBeDefined();
+    expect(snowballBtn).toBeDefined();
+    await avalancheBtn!.trigger('click');
+    expect(store.toggleAvalancheSort).toHaveBeenCalled();
+    await snowballBtn!.trigger('click');
+    expect(store.toggleSnowballSort).toHaveBeenCalled();
+
+    // Rounding scale input & toggle
+    const scaleInput = wrapper.find('input[type="number"]');
+    expect(scaleInput.exists()).toBe(true);
+    await scaleInput.setValue(50);
+    expect(store.roundingScale).toBe(50);
+
+    const roundingCheckbox = wrapper.findAll('input[type="checkbox"]').find((cb) => !cb.attributes('id')?.startsWith('optionsForm-auto'));
+    if (roundingCheckbox) {
+      await roundingCheckbox.trigger('click');
+      expect(store.toggleRounding).toHaveBeenCalled();
+    }
+
+    vi.useRealTimers();
+  });
 });

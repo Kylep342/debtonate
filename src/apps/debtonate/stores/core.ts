@@ -425,14 +425,16 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     if (!parentLoan) return analysis;
 
     const showPaymentWorth = globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n;
+    const totalInterestKey = `Total Interest${globalOptions.cymSuffix}`;
+    const totalCostKey = `Total Cost${globalOptions.cymSuffix}`;
     const metrics = [
       'Current Balance',
       'Interest Rate',
       'Monthly Payment',
       ...(showPaymentWorth ? ['Payment Worth at Payoff (CYM)'] : []),
-      'Total Interest',
+      totalInterestKey,
       'Total Fees',
-      'Total Cost',
+      totalCostKey,
       'Interest/Principal Ratio',
       'Periods to Payoff',
     ];
@@ -468,9 +470,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           globalOptions.deflate(monthlyPayment, payoffPeriods)
         );
       }
-      analysis['Total Interest'][scenario.id] = globalOptions.Money(interest);
+      analysis[totalInterestKey][scenario.id] = globalOptions.Money(interest);
       analysis['Total Fees'][scenario.id] = globalOptions.Money(fees);
-      analysis['Total Cost'][scenario.id] = globalOptions.Money(total);
+      analysis[totalCostKey][scenario.id] = globalOptions.Money(total);
       analysis['Interest/Principal Ratio'][scenario.id] = paidPrincipal > 0 ? (interest / paidPrincipal).toFixed(4) : '0.0000';
       analysis['Periods to Payoff'][scenario.id] = payoffPeriods;
     });
@@ -491,13 +493,15 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     if (!isTotals && !loan) return analysis;
 
     const showPaymentWorth = globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n;
+    const totalInterestKey = `Total Interest${globalOptions.cymSuffix}`;
+    const totalCostKey = `Total Cost${globalOptions.cymSuffix}`;
     const metrics = [
       isTotals ? 'Total Principal' : 'Current Balance',
       'Interest Rate',
       ...(showPaymentWorth ? ['Payment Worth at Payoff (CYM)'] : []),
-      'Total Interest',
+      totalInterestKey,
       'Total Fees',
-      'Total Cost',
+      totalCostKey,
       'Interest/Principal Ratio',
       'Periods to Payoff',
     ];
@@ -527,9 +531,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           globalOptions.deflate(constantPayment, payoffPeriods)
         );
       }
-      analysis['Total Interest'][budget.id] = globalOptions.Money(interest);
+      analysis[totalInterestKey][budget.id] = globalOptions.Money(interest);
       analysis['Total Fees'][budget.id] = globalOptions.Money(fees);
-      analysis['Total Cost'][budget.id] = globalOptions.Money(total);
+      analysis[totalCostKey][budget.id] = globalOptions.Money(total);
       analysis['Interest/Principal Ratio'][budget.id] = paidPrincipal > 0 ? (interest / paidPrincipal).toFixed(4) : '0.0000';
       analysis['Periods to Payoff'][budget.id] = payoffPeriods;
     });
@@ -543,13 +547,15 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     if (!budget) return analysis;
 
     const showPaymentWorth = globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n;
+    const totalInterestKey = `Total Interest${globalOptions.cymSuffix}`;
+    const totalCostKey = `Total Cost${globalOptions.cymSuffix}`;
     const metrics = [
       'Current Balance',
       'Interest Rate',
       ...(showPaymentWorth ? ['Payment Worth at Payoff (CYM)'] : []),
-      'Total Interest',
+      totalInterestKey,
       'Total Fees',
-      'Total Cost',
+      totalCostKey,
       'Interest/Principal Ratio',
       'Periods to Payoff',
     ];
@@ -583,9 +589,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           globalOptions.deflate(constantPayment, payoffPeriods)
         );
       }
-      analysis['Total Interest'][loanItem.id] = globalOptions.Money(interest);
+      analysis[totalInterestKey][loanItem.id] = globalOptions.Money(interest);
       analysis['Total Fees'][loanItem.id] = globalOptions.Money(fees);
-      analysis['Total Cost'][loanItem.id] = globalOptions.Money(total);
+      analysis[totalCostKey][loanItem.id] = globalOptions.Money(total);
       analysis['Interest/Principal Ratio'][loanItem.id] = paidPrincipal > 0 ? (interest / paidPrincipal).toFixed(4) : '0.0000';
       analysis['Periods to Payoff'][loanItem.id] = payoffPeriods;
     });
@@ -689,7 +695,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     }
     const budget = getBudget(id);
     if (!budget) return base;
-    return `${base} (${globalOptions.Money(globalOptions.deflate(budget.absolute, period))})`;
+    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
+    const deflated = globalOptions.deflate(budget.absolute, period);
+    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
   };
 
   const getNominalInterestUpToPeriod = (
@@ -744,7 +752,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         lineName: getBudgetAbsoluteRate,
         tooltipLineName: getBudgetHoverLineName,
         seriesLabel: () => 'Budget',
-        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
+        valueLabel: () => 'Balance',
         subheader: () =>
           globalOptions.deflateAllMoney
             ? 'Compare accelerated debt elimination timelines in today\'s real purchasing power (CYM)'
@@ -927,7 +935,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           return getBudgetHoverLineName(id, period);
         },
         seriesLabel: () => 'Budget / Metric',
-        valueLabel: () => `Saved | Paid${globalOptions.cymSuffix}`,
+        valueLabel: () => 'Saved | Paid',
         subheader: () =>
           globalOptions.deflateAllMoney
             ? 'Calculate cumulative real purchasing power saved and interest eliminated in today\'s dollars (CYM)'
@@ -955,7 +963,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           }
           if (id === 'default_interest_ref') {
             const paidStr = isInflationHoverActive.value && point?.nominalY !== undefined
-              ? formatMoneyWithAlt(point.nominalY, y)
+              ? formatMoneyWithAlt(y, point.nominalY)
               : globalOptions.Money(y);
             return `${globalOptions.Money(0)} | ${paidStr}`;
           }
@@ -966,10 +974,10 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
             const nomPaid = getNominalInterestUpToPeriod(parentId, id, p);
             const savedStr = point.nominalY === 0 && y === 0
               ? globalOptions.Money(0)
-              : formatMoneyWithAlt(point.nominalY, y);
+              : formatMoneyWithAlt(y, point.nominalY);
             const paidStr = nomPaid === 0 && paid === 0
               ? globalOptions.Money(0)
-              : formatMoneyWithAlt(nomPaid, paid);
+              : formatMoneyWithAlt(paid, nomPaid);
             return `${savedStr} | ${paidStr}`;
           }
           return `${globalOptions.Money(y)} | ${globalOptions.Money(paid)}`;
@@ -1019,7 +1027,11 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       // Benchmark reference line for loan principal
       const principalLine: Point[] = [];
       for (let p = 1; p <= overallMaxX; p++) {
-        principalLine.push({ x: p, y: loan.currentBalance });
+        const pt: Point = { x: p, y: loan.currentBalance };
+        if (trackNominal) {
+          pt.nominalY = globalOptions.inflate(loan.currentBalance, p);
+        }
+        principalLine.push(pt);
       }
       lines['principal_ref'] = principalLine;
 
@@ -1062,7 +1074,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         return getBudgetHoverLineName(id, period);
       },
       seriesLabel: () => 'Budget / Metric',
-      valueLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Interest Paid',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Quantify real inflation-adjusted lifetime borrowing costs in today\'s dollars (CYM)'
@@ -1118,7 +1130,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         )}`,
       lineName: getBudgetAbsoluteRate,
       tooltipLineName: getBudgetHoverLineName,
-      tooltipNote: () => globalOptions.amortizationInflationNote,
+      tooltipNote: () => globalOptions.graphHoverInflationNote,
       seriesLabel: () => 'Budget',
       valueLabel: () => 'Principal %',
       subheader: () =>
@@ -1160,7 +1172,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     }
     const payment = getScenarioPaymentRate(id, anchorId);
     if (payment <= 0) return base;
-    return `${base} (${globalOptions.Money(globalOptions.deflate(payment, period))})`;
+    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
+    const deflated = globalOptions.deflate(payment, period);
+    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(payment)})`;
   };
 
   const refinancingBalancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
@@ -1239,7 +1253,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         lineName: (id: string) => getScenarioLineName(id),
         tooltipLineName: getScenarioHoverLineName,
         seriesLabel: () => 'Scenario',
-        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
+        valueLabel: () => 'Balance',
         subheader: () =>
           globalOptions.deflateAllMoney
             ? 'Compare real debt elimination trajectories in today\'s dollars (CYM) between current terms and refinancing offers'
@@ -1338,7 +1352,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       lineName: (id: string) => getScenarioLineName(id),
       tooltipLineName: getScenarioHoverLineName,
       seriesLabel: () => 'Scenario',
-      valueLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Interest Paid',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Compare real inflation-adjusted lifetime interest expense (CYM) between your current loan and refinancing proposals'
@@ -1403,8 +1417,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       header: (loanId: string) =>
         `Real Payment Value over Time${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
       lineName: getBudgetAbsoluteRate,
+      tooltipLineName: getBudgetHoverLineName,
       seriesLabel: () => 'Budget',
-      valueLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Payment Worth',
       subheader: () =>
         `See how ${globalOptions.Percent(globalOptions.inflationFactor)}/yr inflation erodes the real purchasing power of your constant monthly payment over time`,
       x: globalOptions.Period,
@@ -1484,8 +1499,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       header: (loanId: string) =>
         `Real Payment Value Comparison${globalOptions.cymSuffix} - ${getLoanName(loanId)}`,
       lineName: (id: string) => getScenarioLineName(id),
+      tooltipLineName: getScenarioHoverLineName,
       seriesLabel: () => 'Scenario',
-      valueLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Payment Worth',
       subheader: () =>
         `Compare how ${globalOptions.Percent(globalOptions.inflationFactor)}/yr inflation reduces the real monthly payment burden of your current loan vs refinancing offers`,
       x: globalOptions.Period,
@@ -1507,7 +1523,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         [constants.GRAPH_BALANCES_OVER_TIME]: refinancingBalancesGraphs.value,
         [constants.GRAPH_INTEREST_PAID_OVER_TIME]:
           refinancingInterestPaidGraphs.value,
-        ...(globalOptions.deflateAllMoney
+        ...(isInflationHoverActive.value
           ? { [constants.GRAPH_PAYMENT_VALUE_OVER_TIME]: refinancingPaymentValueGraphs.value }
           : {}),
       };
@@ -1518,7 +1534,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       [constants.GRAPH_INTEREST_SAVED_OVER_TIME]: interestSavedGraphs.value,
       [constants.GRAPH_PERCENT_OF_PAYMENT_AS_PRINCIPAL]:
         percentOfPaymentAsPrincipalGraphs.value,
-      ...(globalOptions.deflateAllMoney
+      ...(isInflationHoverActive.value
         ? { [constants.GRAPH_PAYMENT_VALUE_OVER_TIME]: paymentValueGraphs.value }
         : {}),
     };

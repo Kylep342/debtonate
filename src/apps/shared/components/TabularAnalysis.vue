@@ -277,7 +277,13 @@ const metricTooltips: Record<string, string> = {
   'Safe Withdrawal Rate': 'Sustainable annual distribution rate from your nest egg.',
   'Crossover Point': 'Point at which compounding investment growth exceeds annual personal contributions.',
   'Principal': 'Initial balance combined with cumulative contributions.',
+  'Payment Worth at Payoff': 'Real purchasing power of your constant monthly payment at the final payoff period.',
 };
+
+const stripCymSuffix = (metric: string): string => metric.replace(/\s*\(CYM\)$/i, '');
+
+const getMetricTooltip = (metric: string): string | undefined =>
+  metricTooltips[metric] || metricTooltips[stripCymSuffix(metric)];
 
 // Summary highlights cards (for 2+ items)
 const summaryHighlights = computed(() => {
@@ -286,8 +292,14 @@ const summaryHighlights = computed(() => {
   const cards: { label: string; winner: string; highlight: string; type: 'cost' | 'speed' | 'growth' }[] = [];
 
   // 1. Cost or Growth
-  const costMetric = metrics.value.find((m) => m === 'Total Cost' || m === 'Total Interest');
-  const growthMetric = metrics.value.find((m) => m === 'Final Balance' || m === 'Interest Growth' || m === 'Growth');
+  const costMetric = metrics.value.find((m) => {
+    const base = stripCymSuffix(m);
+    return base === 'Total Cost' || base === 'Total Interest';
+  });
+  const growthMetric = metrics.value.find((m) => {
+    const base = stripCymSuffix(m);
+    return base === 'Final Balance' || base === 'Interest Growth' || base === 'Growth';
+  });
 
   if (costMetric && rowStats.value[costMetric]?.bestId) {
     const bestItem = props.items.find((i) => i.id === rowStats.value[costMetric].bestId);
@@ -543,10 +555,10 @@ const handleExportJson = (): void => {
               <div class="flex flex-col">
                 <span class="font-medium">{{ metric }}</span>
                 <span
-                  v-if="metricTooltips[metric]"
+                  v-if="getMetricTooltip(metric)"
                   class="text-[11px] font-normal text-base-content/50 leading-tight mt-0.5"
                 >
-                  {{ metricTooltips[metric] }}
+                  {{ getMetricTooltip(metric) }}
                 </span>
               </div>
             </td>

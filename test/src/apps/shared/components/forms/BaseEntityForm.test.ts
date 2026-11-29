@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import BaseEntityForm from '@/apps/shared/components/forms/BaseEntityForm.vue';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
@@ -130,5 +131,78 @@ describe('BaseEntityForm Component', () => {
     expect(inputs[0].attributes('placeholder')).toBe('e.g., Pension, Stock, Property');
     expect(inputs[1].attributes('placeholder')).toBe('e.g., Auto Loan, Student Loan, Mortgage');
     expect(inputs[2].attributes('placeholder')).toBe('Custom Placeholder');
+  });
+
+  it('computes live estimatedPayment, formats currency/adornments with Pinia, and validates required text fields', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    const loanFields: FormField[] = [
+      { key: 'name', label: 'Loan Name', type: 'text', required: true },
+      { key: 'principal', label: 'Principal', type: 'number', required: true },
+      { key: 'currentBalance', label: 'Current Balance (Optional)', type: 'number', required: false },
+      { key: 'interestRate', label: 'Interest Rate', type: 'number', required: true },
+      { key: 'termInYears', label: 'Term', type: 'number', required: true },
+      { key: 'fees', label: 'Fees (Optional)', type: 'number', required: false },
+      { key: 'annualLimit', label: 'Annual Limit (Optional)', type: 'number', required: false },
+    ];
+
+    const wrapper = mount(BaseEntityForm, {
+      props: {
+        ...defaultProps,
+        fields: loanFields,
+        initialValues: {
+          name: '',
+          principal: null,
+          currentBalance: null,
+          interestRate: null,
+          termInYears: null,
+          fees: null,
+          annualLimit: null,
+        },
+      },
+      global: {
+        ...globalConfig,
+        plugins: [pinia],
+      },
+    });
+
+    // Required text field missing -> submit disabled, no monthly payment estimate yet
+    expect(wrapper.find('button.btn-success').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).not.toContain('Monthly Payment');
+    expect(wrapper.text()).toContain('%');
+    expect(wrapper.text()).toContain('yrs');
+
+    // Fill fields to trigger live estimatedPayment calculation
+    await wrapper.find('#test-modal-name').setValue('Mortgage');
+    await wrapper.find('#test-modal-principal').setValue(300000);
+    await wrapper.find('#test-modal-interestRate').setValue(6);
+    await wrapper.find('#test-modal-termInYears').setValue(30);
+
+    expect(wrapper.find('button.btn-success').attributes('disabled')).toBeUndefined();
+    expect(wrapper.text()).toContain('Monthly Payment');
+    expect(wrapper.text()).toContain('$1798.65/mo');
+
+    // Placeholders for specialized fields
+    expect(wrapper.find('#test-modal-principal').attributes('placeholder')).toBe('0.00');
+    expect(wrapper.find('#test-modal-currentBalance').attributes('placeholder')).toBe('0.00');
+    expect(wrapper.find('#test-modal-interestRate').attributes('placeholder')).toBe('0.00');
+    expect(wrapper.find('#test-modal-termInYears').attributes('placeholder')).toBe('30');
+    expect(wrapper.find('#test-modal-fees').attributes('placeholder')).toBe('0.00');
+    expect(wrapper.find('#test-modal-annualLimit').attributes('placeholder')).toBe('0.00');
+
+    // Reactive initialValues update
+    await wrapper.setProps({
+      initialValues: {
+        name: 'Updated Loan',
+        principal: 10000,
+        currentBalance: 9000,
+        interestRate: 5,
+        termInYears: 5,
+        fees: 0,
+        annualLimit: 0,
+      },
+    });
+    expect((wrapper.find('#test-modal-name').element as HTMLInputElement).value).toBe('Updated Loan');
   });
 });

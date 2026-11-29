@@ -150,4 +150,92 @@ describe('ShareExportModal Component', () => {
     expect(appreciateWrapper.text()).toContain('Total Balance');
     expect(appreciateWrapper.text()).toContain('Total Monthly Limit');
   });
+
+  it('restores valid JSON backup, reports parse errors, triggers hidden file input, and handles timers', async () => {
+    vi.useFakeTimers();
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextSpy },
+      writable: true,
+      configurable: true,
+    });
+
+    const wrapper = mount(ShareExportModal, {
+      props: { appType: 'debtonate' },
+      global: globalConfig,
+    });
+
+    // Focus share URL input to trigger select()
+    const shareInput = wrapper.find<HTMLInputElement>(`#${elementIds.INPUT_SHARE_URL}`);
+    const selectSpy = vi.spyOn(shareInput.element, 'select');
+    await shareInput.trigger('focus');
+    expect(selectSpy).toHaveBeenCalled();
+
+    // Copy twice to hit clearTimeout branch and expiry timeout
+    const copyBtn = wrapper.find(`#${elementIds.BTN_COPY_SHARE_LINK}`);
+    await copyBtn.trigger('click');
+    await flushPromises();
+    expect(copyBtn.text()).toContain('Copied!');
+    await copyBtn.trigger('click');
+    await flushPromises();
+    vi.advanceTimersByTime(2600);
+    await flushPromises();
+    expect(copyBtn.text()).toContain('Copy Link');
+
+    // Switch to backup tab
+    await wrapper.find(`#${elementIds.TAB_BACKUP_RESTORE}`).trigger('click');
+    const fileInput = wrapper.find<HTMLInputElement>('input[type="file"]');
+    const clickSpy = vi.spyOn(fileInput.element, 'click');
+    await wrapper.find(`#${elementIds.BTN_UPLOAD_PLAN_JSON}`).trigger('click');
+    expect(clickSpy).toHaveBeenCalled();
+
+    // Empty files guard
+    Object.defineProperty(fileInput.element, 'files', {
+      value: [],
+      configurable: true,
+    });
+    await fileInput.trigger('change');
+
+    // Mock FileReader for synchronous deterministic testing
+    const readerState: { onload: ((e: any) => void) | null } = { onload: null };
+    const readAsTextMock = vi.fn();
+    vi.stubGlobal('FileReader', class {
+      set onload(fn: any) {
+        readerState.onload = fn;
+      }
+      readAsText(file: File) {
+        readAsTextMock(file);
+      }
+    });
+
+    // Valid JSON upload
+    const validFile = new File([JSON.stringify({ budgets: [] })], 'backup.json', { type: 'application/json' });
+    Object.defineProperty(fileInput.element, 'files', {
+      value: [validFile],
+      configurable: true,
+    });
+    await fileInput.trigger('change');
+    expect(readAsTextMock).toHaveBeenCalledWith(validFile);
+    readerState.onload?.({ target: { result: JSON.stringify({ budgets: [] }) } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Successfully restored backup.json!');
+
+    vi.advanceTimersByTime(4100);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Successfully restored backup.json!');
+
+    // Invalid JSON upload
+    const badFile = new File(['not-json'], 'broken.json', { type: 'application/json' });
+    Object.defineProperty(fileInput.element, 'files', {
+      value: [badFile],
+      configurable: true,
+    });
+    await fileInput.trigger('change');
+    readerState.onload?.({ target: { result: '{bad json' } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Failed to parse JSON file');
+
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 });

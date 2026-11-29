@@ -6,6 +6,7 @@ import { setActivePinia } from 'pinia';
 
 import InstrumentDetailsPanel from '@/apps/appreciate/components/InstrumentDetailsPanel.vue';
 import { useAppreciateCoreStore } from '@/apps/appreciate/stores/core';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -118,5 +119,65 @@ describe('InstrumentDetailsPanel Component', () => {
     expect(wrapper.text()).toContain('Pension Plan - Budget Comparison');
     expect(wrapper.text()).toContain('Career Budget 1');
     expect(wrapper.text()).toContain('$250,000');
+
+    // Switch back to Amortization Schedule and select budget from dropdown
+    await tabs[0].trigger('click');
+    await nextTick();
+    expect(wrapper.findComponent(DataTable).exists()).toBe(true);
+    const budgetButtons = wrapper.findComponent(BaseMenu).props('buttons');
+    budgetButtons[0].onClick();
+    await nextTick();
+  });
+
+  it('renders Retirement phase with No Limit, CYM dual schedule, and handles inactive state', async () => {
+    const store = useAppreciateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    const unlimitedInst = { ...mockInstrument, annualLimit: 0 };
+    store.viewPhase = constants.PHASE_RETIREMENT;
+    store.withdrawalBudgets = [{ id: 'w1', relative: 4000 }] as any;
+
+    vi.mocked(store.getInstrument).mockReturnValue(unlimitedInst as any);
+    vi.mocked(store.getInstrumentName).mockReturnValue('Pension Plan');
+    vi.mocked(store.buildInstrumentSubtitle).mockReturnValue('7.00% | $50,000 balance');
+    vi.mocked(store.getWithdrawalBudget).mockReturnValue({ id: 'w1', relative: 4000, absolute: 4000 } as any);
+    vi.mocked(store.getWithdrawalBudgetName).mockReturnValue('Target Income');
+    const sampleSchedule = {
+      lifetimeGrowth: 5000n,
+      lifetimeWithdrawal: 48000n,
+      amortizationSchedule: [{ period: 1, growth: 100, withdrawal: 500, netAmount: 425, currentBalance: 45000 }],
+    } as any;
+    vi.mocked(store.getWithdrawalSchedule).mockReturnValue(sampleSchedule);
+    vi.mocked(store.getNominalWithdrawalSchedule).mockReturnValue(sampleSchedule);
+    vi.mocked(store.getInstrumentComparativeAnalysis).mockReturnValue({
+      'Final Balance': { w1: '$45,000' },
+    });
+
+    globalOptions.setInflationFactor(3);
+    globalOptions.deflateAllMoney = true;
+
+    const wrapper = mount(InstrumentDetailsPanel, {
+      props: { id: 'instrumentDetailsPanel' },
+      global: globalConfig,
+    });
+    await nextTick();
+
+    expect(wrapper.text()).toContain('No Limit');
+    expect(wrapper.text()).toContain('Retirement');
+    expect(wrapper.findComponent(BaseMenu).props('text')).toBe('Target Income');
+
+    // Switch to comparative tab in Retirement phase
+    await wrapper.findAll('.tabs-boxed button')[1].trigger('click');
+    await nextTick();
+    expect(wrapper.text()).toContain('Comparing retirement drawdowns');
+
+    // Inactive / no instrument state
+    store.instrumentDetailsPanelActive = false;
+    store.currentInstrumentId = null;
+    const emptyWrapper = mount(InstrumentDetailsPanel, {
+      props: { id: 'instrumentDetailsPanel' },
+      global: globalConfig,
+    });
+    await nextTick();
+    expect(emptyWrapper.text()).toContain(constants.INSTRUMENT_DETAILS);
   });
 });

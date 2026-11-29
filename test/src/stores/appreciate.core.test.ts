@@ -1160,32 +1160,37 @@ describe('Appreciate Core Store', () => {
       expect(state.withdrawalBalancesGraphs.header(constants.TOTALS)).toContain('(CYM)');
       expect(state.buildAmortizationTableTitle(state.instruments[0], state.monthlyWithdrawalBudgets[0])).toContain('(CYM)');
 
-      // 3. Test inflation-indexed contribution limits & escalating contributions
-      globalOptions.toggleDeflateAllMoney(); // back to nominal to observe escalating nominal dollars
-      const fixedCapContrib = Number(state.getContributionSchedule(instId, 'b1').lifetimeContribution);
-
+      // 3. Escalation toggles are inactive when Inflation: Off, and escalate when Inflation: On
+      globalOptions.toggleDeflateAllMoney(); // Inflation: Off
+      const offFixedCapContrib = Number(state.getContributionSchedule(instId, 'b1').lifetimeContribution);
       state.toggleIndexLimitsToInflation();
-      const indexedCapContrib = Number(state.getContributionSchedule(instId, 'b1').lifetimeContribution);
+      expect(Number(state.getContributionSchedule(instId, 'b1').lifetimeContribution)).toBe(offFixedCapContrib);
+
+      // Re-enable Inflation: On to verify indexed cap & escalated contributions
+      globalOptions.toggleDeflateAllMoney();
+      state.toggleIndexLimitsToInflation(); // back off to get baseline
+      const fixedCapNominalContrib = Number(state.getNominalContributionSchedule(instId, 'b1').lifetimeContribution);
+      state.toggleIndexLimitsToInflation();
+      const indexedCapNominalContrib = Number(state.getNominalContributionSchedule(instId, 'b1').lifetimeContribution);
       // Since $2,000/mo > $20k/yr initial cap, indexing the limit lets more dollars in each year
-      expect(indexedCapContrib).toBeGreaterThan(fixedCapContrib);
+      expect(indexedCapNominalContrib).toBeGreaterThan(fixedCapNominalContrib);
 
       state.instruments = [mockInstrument(50000, 0.08, 'Taxable', 100000)];
-      const flatContribTotal = Number(state.getContributionSchedule(constants.TOTALS, 'b1').lifetimeContribution);
+      const flatContribTotal = Number(state.getNominalContributionSchedule(constants.TOTALS, 'b1').lifetimeContribution);
       state.toggleInflateContributions();
-      const escalatedContribTotal = Number(state.getContributionSchedule(constants.TOTALS, 'b1').lifetimeContribution);
+      const escalatedContribTotal = Number(state.getNominalContributionSchedule(constants.TOTALS, 'b1').lifetimeContribution);
       expect(escalatedContribTotal).toBeGreaterThan(flatContribTotal);
 
-      // 4. Test inflation-escalated retirement withdrawals & BigInt calculateMaxWithdrawal
-      const flatSteadyNominal = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
-      const flatWithdrawalSched = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      // 4. Test inflation-escalated retirement withdrawals & BigInt calculateMaxWithdrawal (Inflation: On)
+      const flatSteadyCym = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
+      const flatWithdrawalSched = state.getNominalWithdrawalSchedule(constants.TOTALS, 'w1');
       const flatFirstWithdrawal = Number(flatWithdrawalSched.amortizationSchedule[0].withdrawal);
 
       state.toggleInflateWithdrawals();
-      const escalatedWithdrawalSched = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
+      const escalatedWithdrawalSched = state.getNominalWithdrawalSchedule(constants.TOTALS, 'w1');
       const escalatedFirstWithdrawal = Number(escalatedWithdrawalSched.amortizationSchedule[0].withdrawal);
       // Year-1 nominal withdrawal is inflated across career years (period 121)
       expect(escalatedFirstWithdrawal).toBeGreaterThan(flatFirstWithdrawal);
-      // And period-240 nominal withdrawal is even higher than period-121 (while balance > 0)
       const flatEndingBal = Number(flatWithdrawalSched.amortizationSchedule.slice(-1)[0].currentBalance);
       const escalatedEndingBal = Number(escalatedWithdrawalSched.amortizationSchedule.slice(-1)[0].currentBalance);
       expect(escalatedEndingBal).toBeLessThanOrEqual(flatEndingBal);
@@ -1194,21 +1199,23 @@ describe('Appreciate Core Store', () => {
       expect(state.getSafeWithdrawalRateForCareerBudget('b1', constants.TOTALS).rate).toBeGreaterThan(nominalCareerSwr);
 
       // Steady-state withdrawal using moneyfunx calculateMaxWithdrawal
-      const indexedSteadyNominal = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
-      globalOptions.toggleDeflateAllMoney();
       const indexedSteadyCym = state.getSteadyStateMonthlyWithdrawal(constants.TOTALS, 'b1');
-      expect(indexedSteadyNominal).toBeGreaterThan(0);
       expect(indexedSteadyCym).toBeGreaterThan(0);
-      expect(indexedSteadyCym).toBeLessThan(indexedSteadyNominal);
-      expect(indexedSteadyCym).toBeLessThan(flatSteadyNominal);
+      expect(indexedSteadyCym).toBeLessThan(flatSteadyCym);
 
-      // Passive income target line escalates in nominal mode when inflateWithdrawals is ON
-      globalOptions.toggleDeflateAllMoney();
+      // Passive income target line keeps today's target on y and attaches inflated nominalY when Inflation: On
       const passiveTargetPts = state.passiveIncomeGraphs.graphs![constants.TOTALS].lines['target'];
-      expect(passiveTargetPts[passiveTargetPts.length - 1].y).toBeGreaterThan(state.desiredNetIncome);
+      expect(passiveTargetPts[passiveTargetPts.length - 1].y).toBe(state.desiredNetIncome);
+      expect(passiveTargetPts[passiveTargetPts.length - 1].nominalY!).toBeGreaterThan(state.desiredNetIncome);
+
+      // When Inflation: Off, withdrawal escalation is inactive
+      globalOptions.toggleDeflateAllMoney();
+      const offPassiveTargetPts = state.passiveIncomeGraphs.graphs![constants.TOTALS].lines['target'];
+      expect(offPassiveTargetPts[offPassiveTargetPts.length - 1].y).toBe(state.desiredNetIncome);
+      expect(offPassiveTargetPts[offPassiveTargetPts.length - 1].nominalY).toBeUndefined();
     });
 
-    it('shows parenthetical inflation-devalued amounts in career and retirement tables only when inflation is toggled on', () => {
+    it('shows parenthetical unadjusted nominal amounts in career and retirement tables only when inflation is toggled on', () => {
       const state: AppreciateCoreStore = useAppreciateCoreStore();
       const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
       state.instruments = Instruments();
@@ -1224,25 +1231,25 @@ describe('Appreciate Core Store', () => {
       expect(offCareerRows[0][constants.TK_CURRENT_BALANCE]).not.toContain('(');
       expect(globalOptions.amortizationInflationNote).toBe('');
 
-      // Inflation ON: primary = nominal, parenthetical = inflation-devalued today's dollars
+      // Inflation ON: primary = inflation-adjusted (CYM), parenthetical = unadjusted nominal
       globalOptions.toggleDeflateAllMoney();
       const cymCareerSched = state.getContributionSchedule(constants.TOTALS, budgetId);
       const nomCareerSched = state.getNominalContributionSchedule(constants.TOTALS, budgetId);
-      const careerRows = state.amortizationTableRows(nomCareerSched, cymCareerSched);
-      const careerTotals = state.amortizationTableTotals(nomCareerSched, cymCareerSched);
+      const careerRows = state.amortizationTableRows(cymCareerSched, nomCareerSched);
+      const careerTotals = state.amortizationTableTotals(cymCareerSched, nomCareerSched);
 
       expect(careerRows[0][constants.TK_TOTAL_GROWTH]).toMatch(/\$.+\s\(.*\$[\d,]+\.\d{2}\)/);
       expect(careerRows[0][constants.TK_CONTRIBUTION]).toMatch(/\$.+\s\(\$.+\)/);
       expect(careerRows[0][constants.TK_CURRENT_BALANCE]).toMatch(/\$.+\s\(\$.+\)/);
       expect(careerTotals[constants.TK_CURRENT_BALANCE]).toMatch(/\$.+\s\(\$.+\)/);
-      expect(globalOptions.amortizationInflationNote).toContain("today's dollars");
+      expect(globalOptions.amortizationInflationNote).toContain('unadjusted nominal in parentheses');
 
-      // Retirement phase with inflation ON: parenthetical values are deflated back to period 0
+      // Retirement phase with inflation ON: primary = CYM, parenthetical = nominal
       state.setPhase(constants.PHASE_RETIREMENT);
       const cymRetSched = state.getWithdrawalSchedule(constants.TOTALS, 'w1');
       const nomRetSched = state.getNominalWithdrawalSchedule(constants.TOTALS, 'w1');
-      const retRows = state.amortizationTableRows(nomRetSched, cymRetSched);
-      const retTotals = state.amortizationTableTotals(nomRetSched, cymRetSched);
+      const retRows = state.amortizationTableRows(cymRetSched, nomRetSched);
+      const retTotals = state.amortizationTableTotals(cymRetSched, nomRetSched);
 
       expect(retRows[0]['withdrawal']).toMatch(/\$.+\s\(\$.+\)/);
       expect(retRows[0]['netAmount']).toMatch(/\$.+\s\(\$.+\)/);
@@ -1273,22 +1280,27 @@ describe('Appreciate Core Store', () => {
       const careerBal = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
       const careerBalPt = careerBal.graphs![constants.TOTALS].lines[budgetId][24];
       expect(careerBalPt.nominalY!).toBeGreaterThan(careerBalPt.y);
-      expect(careerBal.tooltipLineName?.(budgetId, 24)).toMatch(/\$.+\s\(\$.+\)/);
+      expect(careerBal.valueLabel?.()).toBe('Balance');
+      expect(careerBal.tooltipLineName?.(budgetId, 24)).toContain(`(${globalOptions.Money(state.budgets[0].relative)})`);
 
+      // Dedicated Purchasing Power graphs always show a single unclouded value (no nominalY or tooltipLineName)
       const ppGraph = state.graphs[constants.GRAPH_PURCHASING_POWER_OVER_TIME];
-      expect(ppGraph.graphs![constants.TOTALS].lines[budgetId][24].nominalY!).toBeGreaterThan(
-        ppGraph.graphs![constants.TOTALS].lines[budgetId][24].y
-      );
+      expect(ppGraph.graphs![constants.TOTALS].lines[budgetId][24].nominalY).toBeUndefined();
+      expect(ppGraph.tooltipLineName).toBeUndefined();
 
       const cvgGraph = state.graphs[constants.GRAPH_CONTRIBUTIONS_VS_GROWTH_OVER_TIME];
       expect(cvgGraph.graphs![constants.TOTALS].lines[`${budgetId}_growth`][24].nominalY!).toBeGreaterThan(
         cvgGraph.graphs![constants.TOTALS].lines[`${budgetId}_growth`][24].y
       );
+      expect(cvgGraph.valueLabel?.()).toBe('Cumulative Amount');
+      expect(cvgGraph.tooltipLineName?.(`${budgetId}_growth`, 24)).toMatch(/^Growth - \$.+\s\(\$.+\)$/);
 
       const evGraph = state.graphs[constants.GRAPH_ESCAPE_VELOCITY_OVER_TIME];
       expect(evGraph.graphs![constants.TOTALS].lines[`${budgetId}_contrib`][24].nominalY!).toBeGreaterThan(
         evGraph.graphs![constants.TOTALS].lines[`${budgetId}_contrib`][24].y
       );
+      expect(evGraph.valueLabel?.()).toBe('Monthly Amount');
+      expect(evGraph.tooltipLineName?.(`${budgetId}_contrib`, 24)).toMatch(/^Monthly Deposit - \$.+\s\(\$.+\)$/);
 
       const piGraph = state.graphs[constants.GRAPH_PASSIVE_INCOME_OVER_TIME];
       expect(piGraph.graphs![constants.TOTALS].lines[budgetId][24].nominalY!).toBeGreaterThan(
@@ -1297,28 +1309,270 @@ describe('Appreciate Core Store', () => {
       expect(piGraph.graphs![constants.TOTALS].lines['target'][24].nominalY!).toBeGreaterThan(
         piGraph.graphs![constants.TOTALS].lines['target'][24].y
       );
+      expect(piGraph.valueLabel?.()).toBe('Monthly Income');
+      expect(piGraph.tooltipLineName?.('target', 24)).toMatch(/^Target Income - \$.+\/mo\s\(\$.+\)$/);
 
       // Retirement graphs
       state.setPhase(constants.PHASE_RETIREMENT);
       const retBal = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
       const retBalPt = retBal.graphs![constants.TOTALS].lines['w1'][12];
       expect(retBalPt.nominalY!).toBeGreaterThan(retBalPt.y);
-      expect(retBal.tooltipLineName?.('w1', retBalPt.x)).toMatch(/\$.+\s\(\$.+\)/);
+      expect(retBal.valueLabel?.()).toBe('Balance');
+      expect(retBal.tooltipLineName?.('w1', retBalPt.x)).toContain(`(${globalOptions.Money(4000)})`);
 
       const retPp = state.graphs[constants.GRAPH_PURCHASING_POWER_OVER_TIME];
-      expect(retPp.graphs![constants.TOTALS].lines['w1'][12].nominalY!).toBeGreaterThan(
-        retPp.graphs![constants.TOTALS].lines['w1'][12].y
-      );
+      expect(retPp.graphs![constants.TOTALS].lines['w1'][12].nominalY).toBeUndefined();
+      expect(retPp.tooltipLineName).toBeUndefined();
 
       const envGraph = state.graphs[constants.GRAPH_LONGEVITY_ENVELOPE_OVER_TIME];
       expect(envGraph.graphs![constants.TOTALS].lines['bull'][12].nominalY!).toBeGreaterThan(
         envGraph.graphs![constants.TOTALS].lines['bull'][12].y
       );
+      expect(envGraph.valueLabel?.()).toBe('Balance');
 
       const yvdGraph = state.graphs[constants.GRAPH_YIELD_VS_DRAWDOWN_OVER_TIME];
       expect(yvdGraph.graphs![constants.TOTALS].lines['w1_drawdown'][12].nominalY!).toBeGreaterThan(
         yvdGraph.graphs![constants.TOTALS].lines['w1_drawdown'][12].y
       );
+      expect(yvdGraph.valueLabel?.()).toBe('Cash Flow');
+      expect(yvdGraph.tooltipLineName?.('w1_drawdown', retBalPt.x)).toMatch(/^Withdrawal - \$.+\s\(\$.+\)$/);
+    });
+
+    it('exercises writable inflation proxies, withdrawal budget editing, careerRetirementComparison, and retirement tabular/comparative analyses', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.instruments = [
+        mockInstrument(200000, 0.08, 'IRA', 7000),
+        mockInstrument(50000, 0.06, 'Brokerage', 0),
+      ];
+      state.budgets = [
+        { id: 'b1', relative: 2500 },
+        { id: 'b2', relative: 500 },
+      ];
+      state.yearsToContribute = 20;
+      state.yearsToSpend = 25;
+
+      // Writable computed proxies
+      state.deflateAllMoney = true;
+      expect(globalOptions.deflateAllMoney).toBe(true);
+      state.deflateAllMoney = false;
+      expect(globalOptions.deflateAllMoney).toBe(false);
+
+      state.inflationFactor = 4;
+      expect(globalOptions.inflationFactor).toBe(4);
+      expect(state.inflationRate).toBeCloseTo(0.04, 6);
+
+      // Editing & sorting withdrawal budgets
+      const w1 = state.createWithdrawalBudget(3000);
+      const w2 = state.createWithdrawalBudget(5000);
+      expect(state.withdrawalBudgets[0].id).toBe(w2);
+      expect(state.withdrawalBudgets[1].id).toBe(w1);
+
+      state.editWithdrawalBudget(w1);
+      const w1Updated = state.createWithdrawalBudget(6000);
+      expect(state.getWithdrawalBudget(w1)).toBeUndefined();
+      expect(state.withdrawalBudgets[0].id).toBe(w1Updated);
+      expect(state.currentBudgetId).toBeNull();
+
+      // careerRetirementComparison
+      const comparison = state.careerRetirementComparison;
+      expect(comparison['b1']).toBeDefined();
+      expect(comparison['b1'][constants.TOTALS].amortizationSchedule.length).toBeGreaterThan(0);
+
+      // retirementTabularAnalysis
+      state.setSelectedCareerBudgetId('b1');
+      const retTable = state.retirementTabularAnalysis;
+      expect(retTable['Initial Balance'][w1Updated]).toContain('$');
+      expect(retTable['Safe Withdrawal Rate'][w1Updated]).toMatch(/%$/);
+      expect(retTable['Age of > $1M Saved'][w1Updated]).toBeDefined();
+
+      // Comparative analysis - missing IDs & retirement phase (isCareer = false)
+      expect(state.getInstrumentComparativeAnalysis('missing-id', true)).toStrictEqual({});
+      expect(state.getBudgetComparativeAnalysis('missing-id', true)).toStrictEqual({});
+      expect(state.getBudgetComparativeAnalysis('missing-id', false)).toStrictEqual({});
+
+      const instId = state.instruments[0].id;
+      const instRetComp = state.getInstrumentComparativeAnalysis(instId, false);
+      expect(instRetComp['Initial Balance'][w1Updated]).toContain('$');
+      expect(instRetComp['Expected Return'][w1Updated]).toContain('%');
+      expect(instRetComp['Safe Withdrawal Rate'][w1Updated]).toBeDefined();
+
+      const totalsRetComp = state.getInstrumentComparativeAnalysis(constants.TOTALS, false);
+      expect(totalsRetComp['Expected Return'][w1Updated]).toBe('-');
+
+      const budgetRetComp = state.getBudgetComparativeAnalysis(w1Updated, false);
+      expect(budgetRetComp['Initial Balance'][constants.TOTALS]).toContain('$');
+      expect(budgetRetComp['Expected Return'][constants.TOTALS]).toBe('-');
+      expect(budgetRetComp['Expected Return'][instId]).toContain('%');
+
+      // getMaxWithdrawalMoney
+      expect(state.getMaxWithdrawalMoney(constants.TOTALS)).toBeGreaterThan(0);
+      expect(state.getMaxWithdrawalMoney(instId)).toBeGreaterThan(0);
+    });
+
+    it('exercises all graph config callbacks in both nominal and CYM modes across Career and Retirement', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.instruments = [mockInstrument(50000, 0.08, 'IRA', 7000)];
+      state.budgets = [{ id: 'b1', relative: 1000 }];
+      state.withdrawalBudgets = [{ id: 'w1', relative: 3500 }];
+      globalOptions.setInflationFactor(3);
+
+      const instId = state.instruments[0].id;
+
+      const exerciseCommonConfig = (
+        cfg: any,
+        anchorId: string,
+        sampleSeriesIds: string[],
+        period = 24,
+        subheaderAnchorId: string = anchorId
+      ) => {
+        expect(typeof cfg.header(anchorId)).toBe('string');
+        expect(typeof cfg.subheader(subheaderAnchorId)).toBe('string');
+        if (cfg.seriesLabel) expect(typeof cfg.seriesLabel()).toBe('string');
+        if (cfg.valueLabel) expect(typeof cfg.valueLabel()).toBe('string');
+        expect(cfg.x(period)).toBeDefined();
+        expect(cfg.xFormat(period)).toBeDefined();
+        expect(typeof cfg.xLabel()).toBe('string');
+        expect(cfg.y(1234)).toBe(1234);
+        expect(cfg.yFormat(1234)).toContain('$');
+        expect(typeof cfg.yLabel()).toBe('string');
+
+        sampleSeriesIds.forEach((sid) => {
+          expect(typeof cfg.color(sid)).toBe('string');
+          expect(typeof cfg.lineName(sid)).toBe('string');
+          if (cfg.tooltipLineName) {
+            expect(typeof cfg.tooltipLineName(sid, period)).toBe('string');
+            expect(typeof cfg.tooltipLineName(sid, 0)).toBe('string');
+          }
+          if (cfg.strokeDasharray) cfg.strokeDasharray(sid);
+          if (cfg.strokeWidth) expect(typeof cfg.strokeWidth(sid)).toBe('number');
+        });
+      };
+
+      for (const deflate of [false, true]) {
+        state.deflateAllMoney = deflate;
+        for (const inflateFlows of [false, true]) {
+          state.inflateContributions = inflateFlows;
+          state.inflateWithdrawals = inflateFlows;
+
+          // Career phase graphs & card configs
+          state.setPhase(constants.PHASE_CAREER);
+          exerciseCommonConfig(state.balancesGraphs, instId, ['b1', constants.DEFAULT, 'missing']);
+          exerciseCommonConfig(state.budgetCardGraphConfig, instId, ['b1']);
+          exerciseCommonConfig(state.instrumentCardGraphConfig, 'b1', ['b1'], 24, instId);
+          expect(state.instrumentCardGraphConfig.subheader(instId)).toContain('$');
+          exerciseCommonConfig(state.purchasingPowerGraphs, instId, ['b1']);
+          exerciseCommonConfig(state.contributionsVsGrowthGraphs, instId, ['b1_growth', 'b1_contrib']);
+          exerciseCommonConfig(state.escapeVelocityGraphs, instId, ['b1_growth', 'b1_contrib']);
+          exerciseCommonConfig(state.passiveIncomeGraphs, instId, ['target', 'b1']);
+
+          // Retirement phase graphs & card configs
+          state.setPhase(constants.PHASE_RETIREMENT);
+          exerciseCommonConfig(state.instrumentCardGraphConfig, 'w1', ['w1'], 24, instId);
+          exerciseCommonConfig(state.withdrawalBalancesGraphs, instId, ['w1', constants.DEFAULT, 'missing']);
+          exerciseCommonConfig(state.withdrawalPurchasingPowerGraphs, instId, ['w1']);
+          exerciseCommonConfig(
+            state.withdrawalLongevityEnvelopeGraphs,
+            instId,
+            ['bull', 'base', 'bear', 'other']
+          );
+          exerciseCommonConfig(
+            state.withdrawalYieldVsDrawdownGraphs,
+            instId,
+            ['w1_yield', 'w1_drawdown', 'w1']
+          );
+        }
+      }
+
+      // Also test periodsAsDates = false and true hover suffix branches
+      globalOptions.periodsAsDates = false;
+      state.deflateAllMoney = true;
+      state.inflateContributions = true;
+      state.inflateWithdrawals = true;
+      expect(state.balancesGraphs.tooltipLineName?.('b1', 12)).toContain('/period');
+      expect(state.withdrawalBalancesGraphs.tooltipLineName?.('w1', 12)).toContain('/period');
+      globalOptions.periodsAsDates = true;
+      expect(state.balancesGraphs.tooltipLineName?.('b1', 12)).toContain('/month');
+      expect(state.withdrawalBalancesGraphs.tooltipLineName?.('w1', 12)).toContain('/month');
+    });
+
+    it('covers steady-state, crossover, SWR tier classifications, and table counterpart edge cases', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      globalOptions.setInflationFactor(3);
+
+      // Empty instruments edge cases
+      expect(state.getSteadyStateMonthlyWithdrawal('missing', constants.DEFAULT)).toBe(0);
+      expect(state.getCrossoverPeriod('missing', constants.DEFAULT)).toBeNull();
+      expect(state.getSafeWithdrawalRate(constants.TOTALS, constants.DEFAULT).tier).toBe('na');
+      expect(state.getSafeWithdrawalRateForCareerBudget(constants.DEFAULT, constants.TOTALS).tier).toBe('na');
+
+      // Zero balance instrument
+      state.instruments = [mockInstrument(0, 0.05, 'Empty', 0)];
+      const emptyId = state.instruments[0].id;
+      expect(state.getSteadyStateMonthlyWithdrawal(emptyId, constants.DEFAULT)).toBe(0);
+      expect(state.getCrossoverPeriod(emptyId, constants.DEFAULT)).toBeNull();
+
+      // yearsToSpend = 0 guard
+      state.instruments = [mockInstrument(100000, 0.08, 'Main', 0)];
+      const mainId = state.instruments[0].id;
+      state.yearsToSpend = 0;
+      expect(state.getSteadyStateMonthlyWithdrawal(mainId, constants.DEFAULT)).toBe(0);
+      state.yearsToSpend = 20;
+
+      // Steady-state with deflateAllMoney = true & inflateWithdrawals = false
+      state.deflateAllMoney = true;
+      state.inflateWithdrawals = false;
+      expect(state.getSteadyStateMonthlyWithdrawal(mainId, constants.DEFAULT)).toBeGreaterThan(0);
+
+      // Crossover not reached within short career window with tiny rate
+      state.deflateAllMoney = false;
+      state.instruments = [mockInstrument(100, 0.005, 'Slow', 100000)];
+      state.budgets = [{ id: 'b1', relative: 5000 }];
+      state.yearsToContribute = 1;
+      const slowId = state.instruments[0].id;
+      expect(state.getCrossoverPeriod(slowId, 'b1')).toBeNull();
+      const unreached = state.getCrossoverPoint(slowId, 'b1');
+      expect(unreached.reached).toBe(false);
+      expect(unreached.formatted).toBe('> 1 yrs');
+
+      // SWR tiers: safe (<=3.5%), benchmark (<=4.5%), warning (<=5.5%), danger (>5.5%), and 0 withdrawal
+      state.instruments = [mockInstrument(1000000, 0.0, 'Flat1M', 0)];
+      state.yearsToContribute = 1;
+      state.yearsToSpend = 10;
+      state.retirementTaxRate = 0;
+
+      // 0 desired income -> 0.00% safe
+      state.desiredNetIncome = 0;
+      expect(state.getSafeWithdrawalRateForCareerBudget(constants.DEFAULT, constants.TOTALS).formatted).toBe('0.00%');
+      state.withdrawalBudgets = [{ id: 'wZero', relative: 0 }];
+      expect(state.getSafeWithdrawalRate(constants.TOTALS, 'wZero').formatted).toBe('0.00%');
+
+      // Fallback branch when withdrawal budget ID is not in nominalWithdrawalBiScenarios
+      state.desiredNetIncome = 4200; // $50,400/yr on $1M = 5.04% -> warning ('Caution')
+      const swrWarning = state.getSafeWithdrawalRate(constants.TOTALS, 'untracked-id');
+      expect(swrWarning.tier).toBe('warning');
+      expect(swrWarning.label).toBe('Caution');
+
+      // Safe (<= 3.5%)
+      state.desiredNetIncome = 2500; // 3.0%
+      expect(state.getSafeWithdrawalRateForCareerBudget(constants.DEFAULT, constants.TOTALS).tier).toBe('safe');
+
+      // Benchmark (3.5% < rate <= 4.5%)
+      state.desiredNetIncome = 3333.33; // 4.0%
+      expect(state.getSafeWithdrawalRateForCareerBudget(constants.DEFAULT, constants.TOTALS).tier).toBe('benchmark');
+
+      // Danger (> 5.5%)
+      state.desiredNetIncome = 6000; // 7.2%
+      expect(state.getSafeWithdrawalRateForCareerBudget(constants.DEFAULT, constants.TOTALS).tier).toBe('danger');
+
+      // Counterpart resolution returning null when inflation ON but no counterpart passed
+      state.deflateAllMoney = true;
+      const sched = state.getContributionSchedule(constants.TOTALS, constants.DEFAULT);
+      const rowsNoCounterpart = state.amortizationTableRows(sched);
+      expect(rowsNoCounterpart.length).toBeGreaterThan(0);
+      expect(rowsNoCounterpart[0][constants.TK_CURRENT_BALANCE]).not.toContain('(');
     });
   });
 });

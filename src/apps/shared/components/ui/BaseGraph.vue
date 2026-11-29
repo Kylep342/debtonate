@@ -77,9 +77,9 @@ const activeTooltipConfig = computed<TooltipConfig | null>(() => {
         return globalOptions.Money(0);
       }
       if (typeof globalOptions.MoneyWithParenthetical === 'function') {
-        return globalOptions.MoneyWithParenthetical(point.nominalY, y);
+        return globalOptions.MoneyWithParenthetical(y, point.nominalY);
       }
-      return `${globalOptions.Money(point.nominalY)} (${globalOptions.Money(y)})`;
+      return `${globalOptions.Money(y)} (${globalOptions.Money(point.nominalY)})`;
     }
     return baseYFormat(y, id, period);
   };
@@ -93,7 +93,7 @@ const activeTooltipConfig = computed<TooltipConfig | null>(() => {
 
   const note = typeof chart.tooltipNote === 'function'
     ? chart.tooltipNote()
-    : (hasNominalPoints ? globalOptions.amortizationInflationNote : '');
+    : (hasNominalPoints ? globalOptions.graphHoverInflationNote : '');
 
   return {
     xLabel: typeof chart.xLabel === 'function' ? chart.xLabel() : 'Period',

@@ -18,12 +18,15 @@ describe('BudgetCard Component (Appreciate)', () => {
   const mockBudget = { id: 'b1', relative: 1000, absolute: 1000 };
   const mockInstrumentId = 'inst1';
 
+  let pinia: ReturnType<typeof createTestingPinia>;
+
   beforeEach(() => {
-    const pinia = createTestingPinia({ createSpy: vi.fn });
+    pinia = createTestingPinia({ createSpy: vi.fn });
     setActivePinia(pinia);
   });
 
-  const globalConfig = {
+  const getGlobalConfig = () => ({
+    plugins: [pinia],
     components: {
       BaseCard,
       BaseMenu,
@@ -32,7 +35,7 @@ describe('BudgetCard Component (Appreciate)', () => {
       DonutGraph,
       ColorDot
     }
-  };
+  });
 
   const mockGraphConfig = {
     header: vi.fn().mockReturnValue('Yield Header'),
@@ -79,7 +82,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.find('h2').text()).toBe('Career Budget 1');
@@ -120,7 +123,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     // 35000 - 15000 = 20000 extra net worth
@@ -147,7 +150,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.find('h2').text()).toBe('Withdrawal Budget 1');
@@ -176,7 +179,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.find('h2').text()).toBe('Perpetual Plan');
@@ -212,7 +215,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.text()).toContain('Steady-State Withdrawal');
@@ -248,7 +251,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.text()).toContain('Crossover Point');
@@ -281,7 +284,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.text()).toContain('Withdrawal Rate');
@@ -330,7 +333,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: defaultBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     const careerMenu = careerWrapper.findComponent(BaseMenu);
@@ -358,7 +361,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: defaultBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     const retirementMenu = retirementWrapper.findComponent(BaseMenu);
@@ -368,13 +371,17 @@ describe('BudgetCard Component (Appreciate)', () => {
 
   it('executes career and retirement menu actions and renders vs Target comparisons', async () => {
     const store = useAppreciateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
     (store as any).budgetCardGraphConfig = mockGraphConfig;
     store.instruments = [{ id: mockInstrumentId }] as any;
     store.desiredNetIncome = 1500;
-    store.deflateAllMoney = true;
+    globalOptions.deflateAllMoney = true;
+    globalOptions.inflationFactor = 3;
 
     // Career menu actions
     store.viewPhase = constants.PHASE_CAREER;
+    vi.mocked(store.getBudgetName).mockReturnValue('Career Budget 1');
+    vi.mocked(store.getWithdrawalBudgetName).mockReturnValue('Withdrawal Budget 1');
     vi.mocked(store.getContributionSchedule).mockReturnValue({
       lifetimeContribution: 1000,
       lifetimeGrowth: 500,
@@ -387,7 +394,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     const careerButtons = careerWrapper.findComponent(BaseMenu).props('buttons');
@@ -411,7 +418,7 @@ describe('BudgetCard Component (Appreciate)', () => {
         budget: mockBudget as any,
         viewedInstrumentId: mockInstrumentId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(retirementWrapper.text()).toContain('vs Target');

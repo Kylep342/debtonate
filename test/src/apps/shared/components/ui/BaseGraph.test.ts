@@ -34,6 +34,7 @@ describe('BaseGraph Component', () => {
   });
 
   afterEach(() => {
+    document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
 
@@ -137,9 +138,9 @@ describe('BaseGraph Component', () => {
 
     const inflationGraph = {
       ...mockGraphConfig,
-      tooltipLineName: (id: string, period?: number) =>
+      tooltipLineName: (_id: string, period?: number) =>
         globalOptions.deflateAllMoney && period
-          ? `$1,000.00/mo (${globalOptions.Money(globalOptions.deflate(1000, period))})`
+          ? `${globalOptions.Money(globalOptions.deflate(1000, period))}/mo ($1,000.00)`
           : `$1,000.00/mo`,
       graphs: {
         'test-anchor': {
@@ -176,16 +177,117 @@ describe('BaseGraph Component', () => {
     const tooltipOff = wrapper.find('#tooltip');
     expect(tooltipOff.exists()).toBe(true);
     expect(tooltipOff.text()).not.toContain('(');
-    expect(tooltipOff.text()).not.toContain("today's dollars");
+    expect(tooltipOff.text()).not.toContain('unadjusted nominal in parentheses');
 
-    // Inflation ON: parenthetical Nominal (CYM) and note appear
+    // Inflation ON: inflation-adjusted primary + (unadjusted nominal) parenthetical and note appear
     globalOptions.toggleDeflateAllMoney();
     await wrapper.vm.$nextTick();
 
     const tooltipOn = wrapper.find('#tooltip');
-    expect(tooltipOn.text()).toContain('$1,000.00');
-    expect(tooltipOn.text()).toMatch(/\(\$[\d,]+\.\d{2}\)/);
-    expect(tooltipOn.text()).toContain("today's dollars");
+    expect(tooltipOn.text()).toContain('$997.50');
+    expect(tooltipOn.text()).toContain('($1,000.00)');
+    expect(tooltipOn.text()).toContain('unadjusted nominal in parentheses');
+
+    wrapper.unmount();
+  });
+
+  it('handles pointerenter, pointermove, pointerleave, pinning, strokeDasharray, custom tooltipYFormat, and missing anchor', async () => {
+    const globalOptions = useGlobalOptionsStore();
+    globalOptions.setInflationFactor(3);
+    globalOptions.deflateAllMoney = true;
+
+    const customGraph = {
+      ...mockGraphConfig,
+      strokeWidth: (id: string) => (id === 'line1' ? 3 : 2),
+      strokeDasharray: (id: string) => (id === 'line2' ? '4,4' : undefined),
+      seriesLabel: () => 'Series',
+      valueLabel: () => 'Value',
+      tooltipNote: () => 'Custom Note',
+      tooltipYFormat: (y: number, id?: string) => `${id}:${y}`,
+      graphs: {
+        'test-anchor': {
+          config: { minX: 1, minY: 0, maxX: 100, maxY: 100 },
+          lines: {
+            line1: [
+              { x: 1, y: 0, nominalY: 0 },
+              { x: 50, y: 50, nominalY: 55 },
+              { x: 100, y: 100, nominalY: 115 },
+            ],
+            line2: [
+              { x: 1, y: 10 },
+            ],
+          },
+        },
+      },
+    };
+
+    const wrapper = mount(BaseGraph, {
+      props: {
+        graph: customGraph,
+        anchorId: 'test-anchor',
+      },
+      attachTo: document.body,
+    });
+
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 900, height: 500 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+
+    const overlay = wrapper.find('.chart-overlay');
+
+    // Hover flow: pointerenter -> pointermove -> pointerleave (unpinned)
+    await overlay.trigger('pointerenter');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+    expect(wrapper.find('#tooltip').text()).toContain('Custom Note');
+    expect(wrapper.find('#tooltip').text()).toContain('line1:');
+
+    await overlay.trigger('pointermove', { clientX: 400, clientY: 200 });
+    await wrapper.vm.$nextTick();
+
+    await overlay.trigger('pointerleave');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').exists()).toBe(false);
+
+    // Pin via click -> pointermove/pointerleave should keep tooltip pinned
+    await overlay.trigger('click', { clientX: 300, clientY: 150 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').text()).toContain('Pinned');
+
+    await overlay.trigger('pointermove', { clientX: 500, clientY: 250 });
+    await overlay.trigger('pointerleave');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+
+    // Trigger resize while pinned (hits if (isPinned.value) updateFocus branch)
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 850, height: 500 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+
+    // Unpin via second click (not hovering -> tooltip closes)
+    await overlay.trigger('click', { clientX: 300, clientY: 150 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').exists()).toBe(false);
+
+    // Test zero-value nominalY === 0 && y === 0 without custom tooltipYFormat
+    await wrapper.setProps({
+      graph: {
+        ...customGraph,
+        tooltipYFormat: undefined,
+        tooltipNote: undefined,
+      },
+    });
+    await wrapper.vm.$nextTick();
+    await overlay.trigger('click', { clientX: 0, clientY: 0 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+
+    // Missing anchorId guard
+    await wrapper.setProps({ anchorId: 'nonexistent-anchor' });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('#tooltip').exists()).toBe(false);
 
     wrapper.unmount();
   });

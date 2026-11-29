@@ -62,7 +62,7 @@ const nominalSchedule: ComputedRef<contributionTypes.ContributionSchedule | with
 const tableRows: ComputedRef<{}[]> = computed(() => {
   if (!schedule.value) return [];
   if (globalOptions.deflateAllMoney && nominalSchedule.value?.amortizationSchedule?.length) {
-    return state.amortizationTableRows(nominalSchedule.value, schedule.value);
+    return state.amortizationTableRows(schedule.value, nominalSchedule.value);
   }
   return state.amortizationTableRows(schedule.value);
 });
@@ -70,7 +70,7 @@ const tableRows: ComputedRef<{}[]> = computed(() => {
 const tableFooter: ComputedRef<{}> = computed(() => {
   if (!schedule.value) return {};
   if (globalOptions.deflateAllMoney && nominalSchedule.value?.amortizationSchedule?.length) {
-    return state.amortizationTableTotals(nominalSchedule.value, schedule.value);
+    return state.amortizationTableTotals(schedule.value, nominalSchedule.value);
   }
   return state.amortizationTableTotals(schedule.value);
 });

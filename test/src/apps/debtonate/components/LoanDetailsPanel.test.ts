@@ -253,5 +253,25 @@ describe('LoanDetailsPanel Component', () => {
 
     const expected = globalOptions.Money(globalOptions.deflate(mockLoan.minPayment, 60));
     expect(wrapper.text()).toContain(`Worth ${expected}/mo at payoff (CYM)`);
+
+    // Switch to comparative tab and back to amortization, plus select budget from dropdown
+    const tabs = wrapper.findAll('.tabs-boxed button');
+    await tabs[1].trigger('click');
+    await nextTick();
+    await tabs[0].trigger('click');
+    await nextTick();
+    const budgetButtons = wrapper.findComponent(BaseMenu).props('buttons');
+    budgetButtons[0].onClick();
+    await nextTick();
+
+    // Inactive / no loan state
+    store.loanDetailsPanelActive = false;
+    store.currentLoanId = null;
+    const emptyWrapper = mount(LoanDetailsPanel, {
+      props: { id: 'loanDetailsPanel' },
+      global: globalConfig,
+    });
+    await nextTick();
+    expect(emptyWrapper.find('.tabs-boxed').exists()).toBe(false);
   });
 });

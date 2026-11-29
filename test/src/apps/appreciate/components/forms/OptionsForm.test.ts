@@ -229,4 +229,57 @@ describe('Appreciate OptionsForm Component', () => {
     await withdrawalToggle.trigger('click');
     expect(store.inflateWithdrawals).toBe(true);
   });
+
+  it('saves state with snapshot summary, copies JSON to clipboard, and updates horizon inputs', async () => {
+    vi.useFakeTimers();
+    const { useAppreciateCoreStore } = await import('@/apps/appreciate/stores/core');
+    const store = useAppreciateCoreStore();
+    store.instruments = [
+      { id: 'i1', name: 'IRA', currentBalance: 25000, annualRate: 0.08, periodsPerYear: 12, annualLimit: 7000 } as any,
+    ];
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextSpy },
+      writable: true,
+      configurable: true,
+    });
+
+    const wrapper = mount(OptionsForm, {
+      global: globalConfig,
+    });
+
+    // Save button pushes a snapshot with formatted instrument summary
+    const saveBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Save');
+    expect(saveBtn).toBeDefined();
+    await saveBtn!.trigger('click');
+    expect(store.saveState).toHaveBeenCalled();
+    const history = getAppHistoryRef('appreciate');
+    expect(history.value.length).toBeGreaterThan(0);
+    expect(history.value[0].summary).toContain('1 instrument');
+
+    // Copy JSON button writes to clipboard and resets after 2s
+    const copyBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Copy');
+    expect(copyBtn).toBeDefined();
+    await copyBtn!.trigger('click');
+    await Promise.resolve();
+    expect(writeTextSpy).toHaveBeenCalledTimes(1);
+    await copyBtn!.trigger('click');
+    await Promise.resolve();
+    vi.advanceTimersByTime(2100);
+    await wrapper.vm.$nextTick();
+
+    // Update numeric horizon inputs
+    const numberInputs = wrapper.findAll('input[type="number"]');
+    expect(numberInputs.length).toBeGreaterThanOrEqual(4);
+    await numberInputs[0].setValue(25);
+    await numberInputs[1].setValue(30);
+    await numberInputs[2].setValue(5500);
+    await numberInputs[3].setValue(18);
+    expect(store.yearsToContribute).toBe(25);
+    expect(store.yearsToSpend).toBe(30);
+    expect(store.desiredNetIncome).toBe(5500);
+    expect(store.retirementTaxRate).toBe(18);
+
+    vi.useRealTimers();
+  });
 });

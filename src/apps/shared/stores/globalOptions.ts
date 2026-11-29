@@ -46,6 +46,10 @@ export interface GlobalOptionsGetters {
   amortizationInflationNote: ComputedRef<string>;
   /** State-aware label suffix when the Today's Dollars (CYM) lens is active */
   cymSuffix: ComputedRef<string>;
+  /** Legend explaining parenthetical unadjusted nominal values in graph hover tooltips */
+  graphHoverInflationNote: ComputedRef<string>;
+  /** True when inflation adjustment is enabled with a non-zero annual rate */
+  isInflationActive: ComputedRef<boolean>;
   /** Inflation options object passed to moneyfunx inflation primitives */
   inflationOptions: ComputedRef<inflation.InflationOptions>;
   /** Annual inflation rate as a decimal float (e.g. 0.03 for 3%) */
@@ -620,14 +624,26 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     basePeriod: 0,
   }));
 
-  /** Display suffix when viewing values through the Today's Dollars (CYM) lens */
-  const cymSuffix: ComputedRef<string> = computed(() => (deflateAllMoney.value ? ' (CYM)' : ''));
+  /** True when inflation adjustment is enabled with a non-zero annual rate */
+  const isInflationActive: ComputedRef<boolean> = computed(
+    () => deflateAllMoney.value && inflationRateBigInt.value > 0n
+  );
 
-  /** Legend explaining parenthetical inflation-adjusted values in amortization tables */
+  /** Display suffix when viewing values through the Today's Dollars (CYM) lens */
+  const cymSuffix: ComputedRef<string> = computed(() => (isInflationActive.value ? ' (CYM)' : ''));
+
+  /** Legend explaining parenthetical unadjusted nominal values in amortization tables */
   const amortizationInflationNote: ComputedRef<string> = computed(() => {
-    if (!deflateAllMoney.value || inflationRateBigInt.value <= 0n) return '';
+    if (!isInflationActive.value) return '';
     const rateLabel = Percent(inflationFactor.value);
-    return `Values in parentheses show worth in today's dollars after ${rateLabel}/yr inflation.`;
+    return `Values reflect ${rateLabel}/yr inflation (unadjusted nominal in parentheses).`;
+  });
+
+  /** Legend explaining parenthetical unadjusted nominal values in graph hover tooltips */
+  const graphHoverInflationNote: ComputedRef<string> = computed(() => {
+    if (!isInflationActive.value) return '';
+    const rateLabel = Percent(inflationFactor.value);
+    return `Values reflect ${rateLabel}/yr inflation (unadjusted nominal in parentheses).`;
   });
 
   /** state-aware label for periods in either period or date format */
@@ -652,6 +668,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     deflate,
     deflateAllMoney,
     exportState,
+    graphHoverInflationNote,
     hasSavedState,
     importState,
     inflate,
@@ -661,6 +678,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     inflationRate,
     inflationRateBigInt,
     isGlossaryActive,
+    isInflationActive,
     isShareExportActive,
     language,
     loadState,

@@ -37,8 +37,17 @@ const showPaymentWorthAtPayoff: ComputedRef<boolean> = computed(() =>
     payoffPeriods.value > 0
   )
 );
+const effectiveMonthlyPayment: ComputedRef<number> = computed(() => {
+  const budget = typeof state.getBudget === 'function'
+    ? state.getBudget(props.viewedBudgetId)
+    : undefined;
+  if (isTotals.value && budget) {
+    return budget.absolute;
+  }
+  return props.loan.minPayment + (budget?.relative || 0);
+});
 const paymentWorthAtPayoff: ComputedRef<string> = computed(() =>
-  `${globalOptions.Money(globalOptions.deflate(props.loan.minPayment, payoffPeriods.value))}/month`
+  `${globalOptions.Money(globalOptions.deflate(effectiveMonthlyPayment.value, payoffPeriods.value))}/month`
 );
 const loanPrincipal: ComputedRef<string> = computed(() => `${globalOptions.Money(props.loan.principal)}`);
 const loanTermInYears: ComputedRef<string> = computed(() => `${props.loan.termInYears}`);

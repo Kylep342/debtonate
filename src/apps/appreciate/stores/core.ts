@@ -463,9 +463,25 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       : biSchedule
   );
 
+  const isInflationActive: ComputedRef<boolean> = computed(
+    () => globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n
+  );
+
+  const effectiveInflateContributions: ComputedRef<boolean> = computed(
+    () => isInflationActive.value && inflateContributions.value
+  );
+
+  const effectiveIndexLimitsToInflation: ComputedRef<boolean> = computed(
+    () => isInflationActive.value && indexLimitsToInflation.value
+  );
+
+  const effectiveInflateWithdrawals: ComputedRef<boolean> = computed(
+    () => isInflationActive.value && inflateWithdrawals.value
+  );
+
   const buildWithdrawalInput = (monthlyNetDollars: number): primitives.PaymentScheduleInput => {
     const baseNetCents = BigInt(Math.round(monthlyNetDollars * 100));
-    if (inflateWithdrawals.value && baseNetCents > 0n) {
+    if (effectiveInflateWithdrawals.value && baseNetCents > 0n) {
       return inflation.inflationAdjustedPayment(
         baseNetCents,
         globalOptions.inflationRateBigInt,
@@ -487,13 +503,13 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
       const biInstruments = instruments.value.map((inst) => toBigIntInstrument(
         inst,
-        indexLimitsToInflation.value,
+        effectiveIndexLimitsToInflation.value,
         globalOptions.inflationRateBigInt,
         globalOptions.inflationOptions
       ));
       const baseContribCents = BigInt(Math.round(budget.relative * 100));
       const contribInput: primitives.PaymentScheduleInput =
-        inflateContributions.value && baseContribCents > 0n
+        effectiveInflateContributions.value && baseContribCents > 0n
           ? inflation.inflationAdjustedPayment(
               baseContribCents,
               globalOptions.inflationRateBigInt,
@@ -712,12 +728,16 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
   const investmentTabularAnalysis: ComputedRef<Record<string, Record<string, any>>> = computed(() => {
     const analysis: Record<string, Record<string, any>> = {};
+    const cym = globalOptions.cymSuffix;
+    const principalKey = `Principal${cym}`;
+    const interestKey = `Interest${cym}`;
+    const avgSavedKey = `Effective Avg Saved/Yr of Work${cym}`;
     const metrics = [
-      'Principal',
-      'Interest',
+      principalKey,
+      interestKey,
       'Interest/Principal Ratio',
       'Share of Balance at Retirement as Principal',
-      'Effective Avg Saved/Yr of Work',
+      avgSavedKey,
       'Growth Factor from Present',
       'Crossover Point',
       'Age of > $1M Saved',
@@ -735,11 +755,11 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       const interest = Number(schedule.lifetimeGrowth);
       const total = principal + interest;
 
-      analysis['Principal'][budget.id] = globalOptions.Money(principal);
-      analysis['Interest'][budget.id] = globalOptions.Money(interest);
+      analysis[principalKey][budget.id] = globalOptions.Money(principal);
+      analysis[interestKey][budget.id] = globalOptions.Money(interest);
       analysis['Interest/Principal Ratio'][budget.id] = principal > 0 ? (interest / principal).toFixed(4) : '-';
       analysis['Share of Balance at Retirement as Principal'][budget.id] = total > 0 ? globalOptions.Percent((principal / total) * 100) : '0.00%';
-      analysis['Effective Avg Saved/Yr of Work'][budget.id] = globalOptions.Money(contributedPrincipal / yearsToContribute.value);
+      analysis[avgSavedKey][budget.id] = globalOptions.Money(contributedPrincipal / yearsToContribute.value);
       analysis['Growth Factor from Present'][budget.id] = principal > 0 ? (total / principal).toFixed(4) : '-';
       analysis['Crossover Point'][budget.id] = getCrossoverPoint(constants.TOTALS, budget.id).formatted;
 
@@ -752,12 +772,16 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
   const retirementTabularAnalysis: ComputedRef<Record<string, Record<string, any>>> = computed(() => {
     const analysis: Record<string, Record<string, any>> = {};
+    const cym = globalOptions.cymSuffix;
+    const initialBalKey = `Initial Balance${cym}`;
+    const growthKey = `Growth${cym}`;
+    const avgSavedKey = `Effective Avg Saved/Yr${cym}`;
     const metrics = [
-      'Initial Balance',
-      'Growth',
+      initialBalKey,
+      growthKey,
       'Growth/Initial Ratio',
       'Share of Value Retirement End as Growth',
-      'Effective Avg Saved/Yr',
+      avgSavedKey,
       'Growth Factor from Retirement Start',
       'Safe Withdrawal Rate',
       'Age of > $1M Saved',
@@ -773,11 +797,11 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       const growth = Number(schedule.lifetimeGrowth);
       const finalBalance = Number(schedule.amortizationSchedule.slice(-1)[0]?.currentBalance || 0);
 
-      analysis['Initial Balance'][budget.id] = globalOptions.Money(initialBalance);
-      analysis['Growth'][budget.id] = globalOptions.Money(growth);
+      analysis[initialBalKey][budget.id] = globalOptions.Money(initialBalance);
+      analysis[growthKey][budget.id] = globalOptions.Money(growth);
       analysis['Growth/Initial Ratio'][budget.id] = initialBalance > 0 ? (growth / initialBalance).toFixed(4) : '0.0000';
       analysis['Share of Value Retirement End as Growth'][budget.id] = finalBalance > 0 ? globalOptions.Percent((growth / finalBalance) * 100) : '0.00%';
-      analysis['Effective Avg Saved/Yr'][budget.id] = globalOptions.Money(growth / yearsToSpend.value);
+      analysis[avgSavedKey][budget.id] = globalOptions.Money(growth / yearsToSpend.value);
       analysis['Growth Factor from Retirement Start'][budget.id] = initialBalance > 0 ? (finalBalance / initialBalance).toFixed(4) : '0.0000';
       analysis['Safe Withdrawal Rate'][budget.id] = getSafeWithdrawalRate(constants.TOTALS, budget.id).formatted;
 
@@ -797,13 +821,18 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     const inst = isTotals ? null : getInstrument(instrumentId);
     if (!isTotals && !inst) return analysis;
 
+    const cym = globalOptions.cymSuffix;
+
     if (isCareer) {
+      const principalContribKey = `Principal Contributed${cym}`;
+      const interestGrowthKey = `Interest Growth${cym}`;
+      const finalBalKey = `Final Balance${cym}`;
       const metrics = [
         'Starting Balance',
         'Expected Return',
-        'Principal Contributed',
-        'Interest Growth',
-        'Final Balance',
+        principalContribKey,
+        interestGrowthKey,
+        finalBalKey,
         'Interest/Principal Ratio',
         'Growth Factor from Present',
         'Crossover Point',
@@ -822,19 +851,22 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
         analysis['Starting Balance'][budget.id] = globalOptions.Money(startBal);
         analysis['Expected Return'][budget.id] = rateStr;
-        analysis['Principal Contributed'][budget.id] = globalOptions.Money(contributed);
-        analysis['Interest Growth'][budget.id] = globalOptions.Money(growth);
-        analysis['Final Balance'][budget.id] = globalOptions.Money(finalBal);
+        analysis[principalContribKey][budget.id] = globalOptions.Money(contributed);
+        analysis[interestGrowthKey][budget.id] = globalOptions.Money(growth);
+        analysis[finalBalKey][budget.id] = globalOptions.Money(finalBal);
         analysis['Interest/Principal Ratio'][budget.id] = totalPrincipal > 0 ? (growth / totalPrincipal).toFixed(4) : '-';
         analysis['Growth Factor from Present'][budget.id] = totalPrincipal > 0 ? (finalBal / totalPrincipal).toFixed(4) : '-';
         analysis['Crossover Point'][budget.id] = getCrossoverPoint(instrumentId, budget.id).formatted;
       });
     } else {
+      const initialBalKey = `Initial Balance${cym}`;
+      const growthRetKey = `Growth in Retirement${cym}`;
+      const finalBalKey = `Final Balance${cym}`;
       const metrics = [
-        'Initial Balance',
+        initialBalKey,
         'Expected Return',
-        'Growth in Retirement',
-        'Final Balance',
+        growthRetKey,
+        finalBalKey,
         'Growth/Initial Ratio',
         'Growth Factor from Retirement Start',
         'Safe Withdrawal Rate',
@@ -849,10 +881,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         const growth = Number(schedule.lifetimeGrowth);
         const finalBal = Number(schedule.amortizationSchedule.slice(-1)[0]?.currentBalance || 0);
 
-        analysis['Initial Balance'][budget.id] = globalOptions.Money(initialBal);
+        analysis[initialBalKey][budget.id] = globalOptions.Money(initialBal);
         analysis['Expected Return'][budget.id] = rateStr;
-        analysis['Growth in Retirement'][budget.id] = globalOptions.Money(growth);
-        analysis['Final Balance'][budget.id] = globalOptions.Money(finalBal);
+        analysis[growthRetKey][budget.id] = globalOptions.Money(growth);
+        analysis[finalBalKey][budget.id] = globalOptions.Money(finalBal);
         analysis['Growth/Initial Ratio'][budget.id] = initialBal > 0 ? (growth / initialBal).toFixed(4) : '0.0000';
         analysis['Growth Factor from Retirement Start'][budget.id] = initialBal > 0 ? (finalBal / initialBal).toFixed(4) : '0.0000';
         analysis['Safe Withdrawal Rate'][budget.id] = getSafeWithdrawalRate(instrumentId, budget.id).formatted;
@@ -867,17 +899,21 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     isCareer: boolean = true,
   ): Record<string, Record<string, any>> => {
     const analysis: Record<string, Record<string, any>> = {};
+    const cym = globalOptions.cymSuffix;
 
     if (isCareer) {
       const budget = getBudget(budgetId);
       if (!budget) return analysis;
 
+      const principalContribKey = `Principal Contributed${cym}`;
+      const interestGrowthKey = `Interest Growth${cym}`;
+      const finalBalKey = `Final Balance${cym}`;
       const metrics = [
         'Starting Balance',
         'Expected Return',
-        'Principal Contributed',
-        'Interest Growth',
-        'Final Balance',
+        principalContribKey,
+        interestGrowthKey,
+        finalBalKey,
         'Interest/Principal Ratio',
         'Growth Factor from Present',
         'Crossover Point',
@@ -896,9 +932,9 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
         analysis['Starting Balance'][instItem.id] = globalOptions.Money(startBal);
         analysis['Expected Return'][instItem.id] = rateStr;
-        analysis['Principal Contributed'][instItem.id] = globalOptions.Money(contributed);
-        analysis['Interest Growth'][instItem.id] = globalOptions.Money(growth);
-        analysis['Final Balance'][instItem.id] = globalOptions.Money(finalBal);
+        analysis[principalContribKey][instItem.id] = globalOptions.Money(contributed);
+        analysis[interestGrowthKey][instItem.id] = globalOptions.Money(growth);
+        analysis[finalBalKey][instItem.id] = globalOptions.Money(finalBal);
         analysis['Interest/Principal Ratio'][instItem.id] = totalPrincipal > 0 ? (growth / totalPrincipal).toFixed(4) : '-';
         analysis['Growth Factor from Present'][instItem.id] = totalPrincipal > 0 ? (finalBal / totalPrincipal).toFixed(4) : '-';
         analysis['Crossover Point'][instItem.id] = getCrossoverPoint(instItem.id, budgetId).formatted;
@@ -907,11 +943,14 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       const budget = getWithdrawalBudget(budgetId);
       if (!budget) return analysis;
 
+      const initialBalKey = `Initial Balance${cym}`;
+      const growthRetKey = `Growth in Retirement${cym}`;
+      const finalBalKey = `Final Balance${cym}`;
       const metrics = [
-        'Initial Balance',
+        initialBalKey,
         'Expected Return',
-        'Growth in Retirement',
-        'Final Balance',
+        growthRetKey,
+        finalBalKey,
         'Growth/Initial Ratio',
         'Growth Factor from Retirement Start',
         'Safe Withdrawal Rate',
@@ -926,10 +965,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         const growth = Number(schedule.lifetimeGrowth);
         const finalBal = Number(schedule.amortizationSchedule.slice(-1)[0]?.currentBalance || 0);
 
-        analysis['Initial Balance'][instItem.id] = globalOptions.Money(initialBal);
+        analysis[initialBalKey][instItem.id] = globalOptions.Money(initialBal);
         analysis['Expected Return'][instItem.id] = rateStr;
-        analysis['Growth in Retirement'][instItem.id] = globalOptions.Money(growth);
-        analysis['Final Balance'][instItem.id] = globalOptions.Money(finalBal);
+        analysis[growthRetKey][instItem.id] = globalOptions.Money(growth);
+        analysis[finalBalKey][instItem.id] = globalOptions.Money(finalBal);
         analysis['Growth/Initial Ratio'][instItem.id] = initialBal > 0 ? (growth / initialBal).toFixed(4) : '0.0000';
         analysis['Growth Factor from Retirement Start'][instItem.id] = initialBal > 0 ? (finalBal / initialBal).toFixed(4) : '0.0000';
         analysis['Safe Withdrawal Rate'][instItem.id] = getSafeWithdrawalRate(instItem.id, budgetId).formatted;
@@ -966,9 +1005,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
     if (inflateContributions.value) {
       const nom = globalOptions.inflate(budget.absolute, period);
-      return `${globalOptions.Money(nom)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
+      return `${base} (${globalOptions.Money(nom)})`;
     }
-    return `${base} (${globalOptions.Money(globalOptions.deflate(budget.absolute, period))})`;
+    const deflated = globalOptions.deflate(budget.absolute, period);
+    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
   };
 
   const getWithdrawalBudgetHoverLineName = (id: string, period?: number): string => {
@@ -981,9 +1021,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
     if (inflateWithdrawals.value) {
       const nom = globalOptions.inflate(budget.absolute, period);
-      return `${globalOptions.Money(nom)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
+      return `${base} (${globalOptions.Money(nom)})`;
     }
-    return `${base} (${globalOptions.Money(globalOptions.deflate(budget.absolute, period))})`;
+    const deflated = globalOptions.deflate(budget.absolute, period);
+    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
   };
 
   // graph data
@@ -1039,7 +1080,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         lineName: getBudgetAbsoluteRate,
         tooltipLineName: getCareerBudgetHoverLineName,
         seriesLabel: () => 'Budget',
-        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
+        valueLabel: () => 'Balance',
         subheader: () =>
           globalOptions.deflateAllMoney
             ? 'Project real inflation-adjusted portfolio wealth accumulation in today\'s dollars (CYM)'
@@ -1132,7 +1173,6 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const purchasingPowerGraphs: ComputedRef<GraphConfig<LineGraphContent>> =
     computed(() => {
       const graphs = <Graphs<LineGraphContent>>{};
-      const trackNominal = isInflationHoverActive.value;
       instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
         const lines = <ChartSeries<Point>>{};
         let overallMaxX = 0;
@@ -1141,19 +1181,12 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
           const line: Point[] = [];
           const realSchedule = realContributionScenarios.value[budget.id]?.[instrument.id];
-          const nomRows = trackNominal
-            ? getNominalContributionSchedule(instrument.id, budget.id).amortizationSchedule
-            : undefined;
           realSchedule?.amortizationSchedule?.forEach(
-            (record: contributionTypes.ContributionRecord, idx: number) => {
-              const pt: Point = {
+            (record: contributionTypes.ContributionRecord) => {
+              line.push({
                 x: record.period,
                 y: Number(record.currentBalance),
-              };
-              if (trackNominal && nomRows?.[idx]) {
-                pt.nominalY = Number(nomRows[idx].currentBalance);
-              }
-              line.push(pt);
+              });
             }
           );
           lines[budget.id] = line;
@@ -1185,7 +1218,6 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
             instrumentId
           )}`,
         lineName: getBudgetAbsoluteRate,
-        tooltipLineName: getCareerBudgetHoverLineName,
         seriesLabel: () => 'Budget',
         valueLabel: () => 'Purchasing Power',
         subheader: () =>
@@ -1269,7 +1301,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         lineName: getWithdrawalBudgetAbsoluteRate,
         tooltipLineName: getWithdrawalBudgetHoverLineName,
         seriesLabel: () => 'Budget',
-        valueLabel: () => `Balance${globalOptions.cymSuffix}`,
+        valueLabel: () => 'Balance',
         subheader: () =>
           globalOptions.deflateAllMoney
             ? 'Monitor retirement depletion horizons in today\'s real purchasing power (CYM)'
@@ -1289,7 +1321,6 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const withdrawalPurchasingPowerGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
     () => {
       const graphs = <Graphs<LineGraphContent>>{};
-      const trackNominal = isInflationHoverActive.value;
       instrumentsWithTotals.value.forEach((instrument: UIInstrument) => {
         const lines = <ChartSeries<Point>>{};
         let overallMaxX = 0;
@@ -1303,33 +1334,18 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
             ? Number(realCareerSchedule.amortizationSchedule[realCareerSchedule.amortizationSchedule.length - 1].currentBalance)
             : deflate(getInstrument(instrument.id)?.currentBalance || 0, careerOffsetPeriods.value);
 
-          const initPt: Point = {
+          line.push({
             x: careerOffsetPeriods.value,
             y: initialRealBalance,
-          };
-          if (trackNominal) {
-            const nomCareer = getNominalContributionSchedule(instrument.id, baseCareerId);
-            const nomInit = nomCareer.amortizationSchedule.length > 0
-              ? nomCareer.amortizationSchedule[nomCareer.amortizationSchedule.length - 1].currentBalance
-              : (getInstrument(instrument.id)?.currentBalance || 0);
-            initPt.nominalY = Number(nomInit);
-          }
-          line.push(initPt);
+          });
 
           const realWithdrawalSchedule = realWithdrawalScenarios.value[budget.id]?.[instrument.id];
-          const nomRows = trackNominal
-            ? getNominalWithdrawalSchedule(instrument.id, budget.id).amortizationSchedule
-            : undefined;
           realWithdrawalSchedule?.amortizationSchedule?.forEach(
-            (record: withdrawalTypes.WithdrawalRecord, idx: number) => {
-              const pt: Point = {
+            (record: withdrawalTypes.WithdrawalRecord) => {
+              line.push({
                 x: record.period,
                 y: Number(record.currentBalance),
-              };
-              if (trackNominal && nomRows?.[idx]) {
-                pt.nominalY = Number(nomRows[idx].currentBalance);
-              }
-              line.push(pt);
+              });
             }
           );
           lines[budget.id] = line;
@@ -1359,7 +1375,6 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         header: (instrumentId: string) =>
           `Purchasing Power Drawdown over Time by Withdrawal Budget - ${getInstrumentName(instrumentId)}`,
         lineName: getWithdrawalBudgetAbsoluteRate,
-        tooltipLineName: getWithdrawalBudgetHoverLineName,
         seriesLabel: () => 'Budget',
         valueLabel: () => 'Purchasing Power',
         subheader: () =>
@@ -1457,8 +1472,16 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         const name = getBudgetAbsoluteRate(baseId);
         return id.endsWith('_growth') ? `${name} (Growth)` : `${name} (Principal)`;
       },
+      tooltipLineName: (id: string, period?: number) => {
+        const baseId = id.replace(/_growth|_contrib/, '');
+        const role = id.endsWith('_growth') ? 'Growth' : 'Principal';
+        if (!isInflationHoverActive.value || !period || period <= 0) {
+          return `${getBudgetAbsoluteRate(baseId)} (${role})`;
+        }
+        return `${role} - ${getCareerBudgetHoverLineName(baseId, period)}`;
+      },
       seriesLabel: () => 'Budget / Component',
-      valueLabel: () => `Cumulative Amount${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Cumulative Amount',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Measure real wealth engine efficiency in today\'s dollars (CYM), accounting for inflation drag'
@@ -1545,8 +1568,16 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         const name = getBudgetAbsoluteRate(baseId);
         return id.endsWith('_growth') ? `${name} (Monthly Return)` : `${name} (Monthly Deposit)`;
       },
+      tooltipLineName: (id: string, period?: number) => {
+        const baseId = id.replace(/_growth|_contrib/, '');
+        const role = id.endsWith('_growth') ? 'Monthly Return' : 'Monthly Deposit';
+        if (!isInflationHoverActive.value || !period || period <= 0) {
+          return `${getBudgetAbsoluteRate(baseId)} (${role})`;
+        }
+        return `${role} - ${getCareerBudgetHoverLineName(baseId, period)}`;
+      },
       seriesLabel: () => 'Budget / Stream',
-      valueLabel: () => `Monthly Amount${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Monthly Amount',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Pinpoint the crossover milestone in today\'s dollars (CYM) where real monthly returns overtake deposits'
@@ -1602,15 +1633,12 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       // Target benchmark line across all periods
       const targetLine: Point[] = [];
       for (let p = 1; p <= overallMaxX; p++) {
-        const targetVal = (!globalOptions.deflateAllMoney && inflateWithdrawals.value)
-          ? globalOptions.inflate(desiredNetIncome.value, p)
-          : desiredNetIncome.value;
-        const pt: Point = { x: p, y: targetVal };
+        const pt: Point = { x: p, y: desiredNetIncome.value };
         if (trackNominal) {
           pt.nominalY = globalOptions.inflate(desiredNetIncome.value, p);
         }
         targetLine.push(pt);
-        overallMaxY = Math.max(overallMaxY, targetVal);
+        overallMaxY = Math.max(overallMaxY, desiredNetIncome.value);
       }
       lines['target'] = targetLine;
 
@@ -1636,14 +1664,20 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         `Passive Monthly Income over Time${globalOptions.cymSuffix} - ${getInstrumentName(instrumentId)}`,
       lineName: (id: string) =>
         id === 'target'
-          ? `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo${inflateWithdrawals.value && !globalOptions.deflateAllMoney ? ' indexed' : ''})`
+          ? `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo)`
           : getBudgetAbsoluteRate(id),
-      tooltipLineName: (id: string, period?: number) =>
-        id === 'target'
-          ? `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo${inflateWithdrawals.value && !globalOptions.deflateAllMoney ? ' indexed' : ''})`
-          : getCareerBudgetHoverLineName(id, period),
+      tooltipLineName: (id: string, period?: number) => {
+        if (id === 'target') {
+          if (isInflationHoverActive.value && period && period > 0) {
+            const inflatedTarget = globalOptions.inflate(desiredNetIncome.value, period);
+            return `Target Income - ${globalOptions.Money(desiredNetIncome.value)}/mo (${globalOptions.Money(inflatedTarget)})`;
+          }
+          return `Target Income (${globalOptions.Money(desiredNetIncome.value)}/mo)`;
+        }
+        return getCareerBudgetHoverLineName(id, period);
+      },
       seriesLabel: () => 'Budget / Goal',
-      valueLabel: () => `Monthly Income${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Monthly Income',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Track Financial Independence in today\'s purchasing power (CYM) against your target income goal'
@@ -1781,7 +1815,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         return id;
       },
       seriesLabel: () => 'Market Scenario',
-      valueLabel: () => `Balance${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Balance',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Stress-test real portfolio survival (CYM) across Bull (+2%), Base (Expected), and Bear (-2%) market returns'
@@ -1875,8 +1909,16 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         const name = getWithdrawalBudgetAbsoluteRate(baseId);
         return id.endsWith('_yield') ? `${name} (Yield)` : `${name} (Withdrawal)`;
       },
+      tooltipLineName: (id: string, period?: number) => {
+        const baseId = id.replace(/_yield|_drawdown/, '');
+        const role = id.endsWith('_yield') ? 'Yield' : 'Withdrawal';
+        if (!isInflationHoverActive.value || !period || period <= 0) {
+          return `${getWithdrawalBudgetAbsoluteRate(baseId)} (${role})`;
+        }
+        return `${role} - ${getWithdrawalBudgetHoverLineName(baseId, period)}`;
+      },
       seriesLabel: () => 'Cash Flow Stream',
-      valueLabel: () => `Cash Flow${globalOptions.cymSuffix}`,
+      valueLabel: () => 'Cash Flow',
       subheader: () =>
         globalOptions.deflateAllMoney
           ? 'Determine real retirement sustainability in today\'s dollars (CYM) comparing real yield against cash withdrawn'
@@ -2509,32 +2551,21 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       );
 
       let grossPeriodicCents: bigint;
-      if (inflateWithdrawals.value) {
-        const realBaseGrossCents = biInst.calculateMaxWithdrawal(
+      if (effectiveInflateWithdrawals.value) {
+        grossPeriodicCents = biInst.calculateMaxWithdrawal(
           N,
           finalNominalBalCents,
           careerOffsetPeriods.value,
           globalOptions.inflationRateBigInt,
           globalOptions.inflationOptions
         );
-        if (globalOptions.deflateAllMoney) {
-          grossPeriodicCents = realBaseGrossCents;
-        } else {
-          const startIdx = inflation.computePriceIndex(
-            careerOffsetPeriods.value + 1,
-            globalOptions.inflationRateBigInt,
-            constants.PERIODS_PER_YEAR,
-            globalOptions.inflationOptions
-          );
-          grossPeriodicCents = inflation.inflateAmount(realBaseGrossCents, startIdx);
-        }
       } else {
         const nominalGrossCents = biInst.calculateMaxWithdrawal(
           N,
           finalNominalBalCents,
           careerOffsetPeriods.value
         );
-        if (globalOptions.deflateAllMoney) {
+        if (isInflationActive.value) {
           const retirementIdx = inflation.computePriceIndex(
             careerOffsetPeriods.value,
             globalOptions.inflationRateBigInt,
@@ -2669,7 +2700,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       const monthlyNet = budget ? budget.relative : desiredNetIncome.value;
       const taxRate = retirementTaxRateEffective.value || 0;
       const baseMonthlyGross = taxRate < 1 ? monthlyNet / (1 - taxRate) : monthlyNet;
-      const effectiveMonthlyGross = inflateWithdrawals.value
+      const effectiveMonthlyGross = effectiveInflateWithdrawals.value
         ? globalOptions.inflate(baseMonthlyGross, careerOffsetPeriods.value + 1)
         : baseMonthlyGross;
       annualWithdrawal = effectiveMonthlyGross * constants.PERIODS_PER_YEAR;
@@ -2713,7 +2744,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
 
     const taxRate = retirementTaxRateEffective.value || 0;
     const baseMonthlyGross = taxRate < 1 ? desiredNetIncome.value / (1 - taxRate) : desiredNetIncome.value;
-    const effectiveMonthlyGross = inflateWithdrawals.value
+    const effectiveMonthlyGross = effectiveInflateWithdrawals.value
       ? globalOptions.inflate(baseMonthlyGross, careerOffsetPeriods.value + 1)
       : baseMonthlyGross;
     const annualWithdrawal = effectiveMonthlyGross * constants.PERIODS_PER_YEAR;

@@ -120,4 +120,28 @@ describe('BaseModal Component', () => {
     expect(wrapper.emitted('exit')).toBeTruthy();
     expect(wrapper.emitted('exit')?.length).toBe(1);
   });
+
+  it('maps every maxWidth prop value to its Tailwind class', () => {
+    const cases: Array<[any, string]> = [
+      ['sm', 'max-w-sm'],
+      ['md', 'max-w-md'],
+      ['lg', 'max-w-lg'],
+      ['xl', 'max-w-xl'],
+      ['2xl', 'max-w-2xl'],
+      ['3xl', 'max-w-3xl'],
+      ['4xl', 'max-w-4xl'],
+      ['5xl', 'max-w-5xl'],
+      ['6xl', 'max-w-6xl'],
+      ['fit', 'max-w-fit'],
+      ['unknown', 'max-w-xl'],
+    ];
+
+    cases.forEach(([maxWidth, expectedClass]) => {
+      const wrapper = mount(BaseModal, {
+        props: { id: `modal-${maxWidth}`, maxWidth },
+        global: { components: { BaseCard } },
+      });
+      expect(wrapper.find('.modal-box').classes()).toContain(expectedClass);
+    });
+  });
 });
