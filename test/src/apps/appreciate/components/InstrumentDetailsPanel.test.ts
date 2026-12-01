@@ -90,6 +90,10 @@ describe('InstrumentDetailsPanel Component', () => {
     // Verify title and stats
     expect(wrapper.text()).toContain('Pension Plan');
     expect(wrapper.text()).toContain('7.00%');
+    const expectedReturnStat = wrapper.findAll('span').find((el) => el.text() === '7.00%');
+    expect(expectedReturnStat).toBeDefined();
+    expect(expectedReturnStat!.classes()).toContain('text-base-content');
+    expect(expectedReturnStat!.classes()).not.toContain('text-primary');
 
     // Budget dropdown exists
     const menu = wrapper.findComponent(BaseMenu);

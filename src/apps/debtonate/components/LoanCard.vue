@@ -88,7 +88,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
     {
       label: 'Interest Rate',
       value: loanInterestRate.value,
-      valueClass: 'text-secondary',
     },
     {
       label: 'Term',

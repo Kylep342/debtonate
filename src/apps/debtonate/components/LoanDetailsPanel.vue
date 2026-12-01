@@ -246,7 +246,7 @@ watch(
           </div>
           <div>
             <span class="text-base-content/60 text-[11px] leading-tight block">Interest Rate</span>
-            <span class="font-mono font-bold text-sm leading-snug text-secondary mt-0.5 block">
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ (Number(activeScenario.annualRate) * 100).toFixed(2) }}% APR
             </span>
           </div>

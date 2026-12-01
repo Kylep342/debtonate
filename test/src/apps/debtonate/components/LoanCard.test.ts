@@ -75,6 +75,12 @@ describe('LoanCard Component (Debtonate)', () => {
     expect(wrapper.findComponent(DonutGraph).exists()).toBe(true);
     expect(wrapper.text()).toContain('Total Paid');
     expect(wrapper.text()).toContain('Original Principal');
+
+    const interestRateRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Interest Rate'));
+    expect(interestRateRow).toBeDefined();
+    const interestRateValue = interestRateRow!.find('b');
+    expect(interestRateValue.classes()).toContain('text-base-content');
+    expect(interestRateValue.classes()).not.toContain('text-secondary');
   });
 
   it('renders Totals card with Aggregate badge, fees, and executes menu actions', async () => {

@@ -72,6 +72,12 @@ describe('InstrumentCard Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('Expected Return');
     expect(wrapper.text()).toContain('Annual Limit');
 
+    const expectedReturnRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Expected Return'));
+    expect(expectedReturnRow).toBeDefined();
+    const expectedReturnValue = expectedReturnRow!.find('b');
+    expect(expectedReturnValue.classes()).toContain('text-base-content');
+    expect(expectedReturnValue.classes()).not.toContain('text-primary');
+
     const menu = wrapper.findComponent(BaseMenu);
     expect(menu.props('buttons').length).toBe(3);
     menu.props('buttons')[0].onClick();

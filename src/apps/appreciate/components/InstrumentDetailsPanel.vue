@@ -173,7 +173,7 @@ watch(
           </div>
           <div>
             <span class="text-base-content/60 text-[11px] leading-tight block">Expected Return</span>
-            <span class="font-mono font-bold text-sm leading-snug text-primary mt-0.5 block">
+            <span class="font-mono font-bold text-sm leading-snug text-base-content mt-0.5 block">
               {{ (currentInstrument.annualRate * 100).toFixed(2) }}%
             </span>
           </div>

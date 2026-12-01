@@ -101,7 +101,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
   rows.push({
     label: 'Expected Return',
     value: instrumentInterestRate.value,
-    valueClass: 'text-primary',
   });
 
   if (props.instrument.annualLimit && isCareerPhase.value) {

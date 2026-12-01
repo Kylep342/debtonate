@@ -93,6 +93,10 @@ describe('LoanDetailsPanel Component', () => {
     // Verify title and stats
     expect(wrapper.text()).toContain('Auto Loan');
     expect(wrapper.text()).toContain('6.00% APR');
+    const interestRateStat = wrapper.findAll('span').find((el) => el.text() === '6.00% APR');
+    expect(interestRateStat).toBeDefined();
+    expect(interestRateStat!.classes()).toContain('text-base-content');
+    expect(interestRateStat!.classes()).not.toContain('text-secondary');
     expect(wrapper.find('.modal-box').classes()).toContain('max-w-5xl');
     // Controls and stats live in pinned subHeader outside scrollable card-body
     expect(wrapper.find('.card-body .tabs-boxed').exists()).toBe(false);
