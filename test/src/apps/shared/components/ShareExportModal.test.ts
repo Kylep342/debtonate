@@ -7,6 +7,8 @@ import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import elementIds from '@/apps/shared/constants/elementIds';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
+import { parseShareUrlHash } from '@/apps/shared/functions/planSharing';
 import * as exportUtils from '@/apps/shared/functions/export';
 
 describe('ShareExportModal Component', () => {
@@ -237,5 +239,67 @@ describe('ShareExportModal Component', () => {
 
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('regenerates share URL when store state mutates after initial mount and round-trips full plan', async () => {
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
+    const mockClipboard = { writeText: writeTextSpy };
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: mockClipboard,
+      writable: true,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: mockClipboard,
+      writable: true,
+      configurable: true,
+    });
+
+    const debtonateStore = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+
+    // Mount while store is completely empty (matching real DebtonateView mount order)
+    const wrapper = mount(ShareExportModal, {
+      props: { appType: 'debtonate' },
+      global: globalConfig,
+    });
+
+    await vi.waitFor(() => {
+      const input = wrapper.find<HTMLInputElement>(`#${elementIds.INPUT_SHARE_URL}`);
+      expect(input.element.value).toContain('#plan=');
+    });
+    const initialEmptyUrl = wrapper.find<HTMLInputElement>(`#${elementIds.INPUT_SHARE_URL}`).element.value;
+
+    // Mutate store after mount: set EUR, add 1 loan (€35,000) and 2 budgets
+    globalOptions.setCurrency('EUR');
+    debtonateStore.createLoan(35000, 0.05, 5, 'Auto Loan', 35000, 0);
+    debtonateStore.createBudget(200);
+    debtonateStore.createBudget(500);
+    globalOptions.openShareExport();
+
+    await vi.waitFor(() => {
+      const updatedUrl = wrapper.find<HTMLInputElement>(`#${elementIds.INPUT_SHARE_URL}`).element.value;
+      expect(updatedUrl).not.toBe(initialEmptyUrl);
+    });
+
+    // Click Copy Link and verify the copied URL decodes to the live plan (not empty state)
+    await wrapper.find(`#${elementIds.BTN_COPY_SHARE_LINK}`).trigger('click');
+    await flushPromises();
+
+    expect(writeTextSpy).toHaveBeenCalledTimes(1);
+    const copiedUrl = writeTextSpy.mock.calls[0][0] as string;
+    const decoded = await parseShareUrlHash(new URL(copiedUrl).hash);
+    expect(decoded).not.toBeNull();
+
+    // Import into a brand-new Pinia store instance to verify full end-to-end hydration
+    setActivePinia(createPinia());
+    const freshGlobal = useGlobalOptionsStore();
+    const freshDebtonate = useDebtonateCoreStore();
+    freshDebtonate.importState(decoded!);
+
+    expect(freshGlobal.currency).toBe('EUR');
+    expect(freshDebtonate.loans).toHaveLength(1);
+    expect(freshDebtonate.loans[0].principal).toBe(35000);
+    expect(freshDebtonate.budgets).toHaveLength(2);
   });
 });

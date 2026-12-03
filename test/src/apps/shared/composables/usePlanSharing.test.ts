@@ -1,8 +1,11 @@
 import { defineComponent } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { usePlanSharing } from '@/apps/shared/composables/usePlanSharing';
 import * as planSharingUtils from '@/apps/shared/functions/planSharing';
+import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 describe('usePlanSharing composable', () => {
   beforeEach(() => {
@@ -114,5 +117,67 @@ describe('usePlanSharing composable', () => {
     wrapper.unmount();
 
     vi.useRealTimers();
+  });
+
+  it('does not show loaded toast when importState throws on malformed plan', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const importStateMock = vi.fn(() => {
+      throw new Error('corrupt payload');
+    });
+    vi.spyOn(planSharingUtils, 'parseShareUrlHash').mockResolvedValue({ bad: true });
+    window.location.hash = '#plan=corrupt';
+
+    const { isPlanLoadedFromUrl, checkAndLoadUrlPlan } = usePlanSharing({
+      appType: 'debtonate',
+      importState: importStateMock,
+    });
+
+    await checkAndLoadUrlPlan();
+
+    expect(importStateMock).toHaveBeenCalledTimes(1);
+    expect(isPlanLoadedFromUrl.value).toBe(false);
+    errorSpy.mockRestore();
+  });
+
+  it('hydrates real Debtonate store with loans, budgets, and fallback keys from URL hash', async () => {
+    setActivePinia(createPinia());
+    const debtonateStore = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+
+    const payload = {
+      currency: 'EUR',
+      language: 'de-DE',
+      loans: [
+        {
+          id: 'loan-1',
+          name: 'Euro Debt',
+          principal: 35000,
+          annualRate: 0.045,
+          termInYears: 5,
+          currentBalance: 35000,
+        },
+      ],
+      budgets: [
+        { id: 'b-1', relative: 100 },
+        { id: 'b-2', relative: 400 },
+      ],
+    };
+
+    const shareUrl = await planSharingUtils.buildShareUrl(payload, 'http://localhost:5173/');
+    window.location.hash = new URL(shareUrl).hash;
+
+    const { isPlanLoadedFromUrl, checkAndLoadUrlPlan } = usePlanSharing({
+      appType: 'debtonate',
+      importState: debtonateStore.importState,
+    });
+
+    await checkAndLoadUrlPlan();
+
+    expect(isPlanLoadedFromUrl.value).toBe(true);
+    expect(globalOptions.currency).toBe('EUR');
+    expect(globalOptions.language).toBe('de-DE');
+    expect(debtonateStore.loans).toHaveLength(1);
+    expect(debtonateStore.loans[0].principal).toBe(35000);
+    expect(debtonateStore.budgets).toHaveLength(2);
   });
 });

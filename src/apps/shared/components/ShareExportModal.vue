@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, Ref } from 'vue';
+import { computed, ref, onMounted, watch, Ref } from 'vue';
 
 import constants from '@/apps/shared/constants/constants';
 import elementIds from '@/apps/shared/constants/elementIds';
@@ -30,20 +30,41 @@ const activeTab: Ref<'share' | 'backup'> = ref('share');
 const shareUrl: Ref<string> = ref('');
 const isCopied: Ref<boolean> = ref(false);
 const copyTimeout: Ref<any> = ref(null);
+let shareGenerationSeq = 0;
 
 const generateShareUrl = async (): Promise<void> => {
   const store = debtonateStore || appreciateStore;
   if (!store) return;
+  const seq = ++shareGenerationSeq;
   const stateObj = store.exportState();
-  shareUrl.value = await buildShareUrl(stateObj);
+  const url = await buildShareUrl(stateObj);
+  if (seq === shareGenerationSeq) {
+    shareUrl.value = url;
+  }
 };
 
 onMounted(() => {
   generateShareUrl();
 });
 
+watch(
+  () => (debtonateStore || appreciateStore)?.stateHash,
+  () => {
+    generateShareUrl();
+  },
+);
+
+watch(
+  () => globalOptions.isShareExportActive,
+  (isActive) => {
+    if (isActive) {
+      generateShareUrl();
+    }
+  },
+);
+
 const copyShareLink = async (): Promise<void> => {
-  if (!shareUrl.value) await generateShareUrl();
+  await generateShareUrl();
   const clipboard = (typeof navigator !== 'undefined' && navigator.clipboard)
     || (typeof window !== 'undefined' && window.navigator && window.navigator.clipboard);
   if (clipboard && clipboard.writeText) {
@@ -133,7 +154,7 @@ const handleFileUpload = (event: Event): void => {
   <base-modal
     :id="constants.SHARE_EXPORT_MODAL_ID"
     :max-width="'2xl'"
-    :body-classes="['p-3', 'sm:p-4', 'overflow-y-auto']"
+    :body-classes="['p-3', 'sm:p-4']"
     composite-size="share"
     @exit="globalOptions.closeShareExport"
   >

@@ -11,7 +11,7 @@ import {
 } from 'vue';
 
 import HoverTemplate from '@/apps/shared/components/HoverTemplate.vue';
-import { smartTransform, useBreakpoint } from '@/apps/shared/functions/viewport';
+import { clampTooltipPosition, useBreakpoint } from '@/apps/shared/functions/viewport';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { GraphConfig, Point, TooltipConfig, TooltipPosition, TooltipSize } from '@/apps/shared/types/graph';
 
@@ -23,7 +23,6 @@ const props = defineProps<{
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 const chart = shallowReactive<Record<string, any>>({});
 const tooltipPosition: Ref<TooltipPosition> = ref({ left: 0, top: 0 });
-const tooltipTransform: Ref<string> = ref('translateX(0%) translateY(0%)');
 const tooltipSize: Ref<TooltipSize> = ref({ width: 0, height: 0 });
 const activePeriod: Ref<number> = ref(1);
 const isHovering: Ref<boolean> = ref(false);
@@ -33,20 +32,27 @@ const containerRef = ref<HTMLDivElement | null>(null);
 const containerWidth = ref(0);
 let resizeObserver: ResizeObserver | null = null;
 
-const { isMobile } = useBreakpoint();
+const { isMobile, width: viewportWidth } = useBreakpoint();
 
 const updateTooltipSize = (size: TooltipSize) => {
-  tooltipSize.value = size;
+  if (
+    tooltipSize.value.width !== size.width
+    || tooltipSize.value.height !== size.height
+  ) {
+    tooltipSize.value = size;
+  }
 };
 
-watch([tooltipSize, tooltipPosition], ([newSize, newPos]) => {
-  tooltipTransform.value = smartTransform(
-    newSize,
-    newPos.left,
-    newPos.top,
-    15
+const tooltipTransform = computed<string>(() => {
+  void viewportWidth.value;
+  const clamped = clampTooltipPosition(
+    tooltipSize.value,
+    tooltipPosition.value.left,
+    tooltipPosition.value.top,
+    15,
   );
-}, { deep: true });
+  return `translate3d(${clamped.left}px, ${clamped.top}px, 0)`;
+});
 
 const activeTooltipConfig = computed<TooltipConfig | null>(() => {
   const g = chart.graphs?.[props.anchorId];
@@ -280,7 +286,13 @@ const initializeChart = () => {
     .style('pointer-events', 'all');
 
   overlay
-    .on('pointerenter', () => {
+    .on('pointerenter', (event: PointerEvent) => {
+      if (!isPinned.value && typeof event?.clientX === 'number' && typeof event?.clientY === 'number') {
+        tooltipPosition.value = {
+          left: event.clientX,
+          top: event.clientY,
+        };
+      }
       isHovering.value = true;
     })
     .on('pointermove', (event: PointerEvent) => {
@@ -396,23 +408,23 @@ watch(
       v-if="activeTooltipConfig && (isHovering || isPinned)"
       id="tooltip"
       :style="{
-        left: (tooltipPosition.left + 15) + 'px',
-        top: (tooltipPosition.top + 15) + 'px',
+        left: '0px',
+        top: '0px',
         transform: tooltipTransform,
       }"
     >
       <div class="relative">
-        <span
-          v-if="isPinned"
-          class="badge badge-xs badge-secondary absolute -top-2 -right-2 uppercase font-bold tracking-wider shadow-md"
-        >
-          Pinned
-        </span>
         <HoverTemplate
           :tooltip-config="activeTooltipConfig"
           :index="activePeriod"
           :update-tooltip-size="updateTooltipSize"
         />
+        <span
+          v-if="isPinned"
+          class="badge badge-xs badge-secondary absolute -top-2 -right-2 z-10 uppercase font-bold tracking-wider shadow-md"
+        >
+          Pinned
+        </span>
       </div>
     </div>
   </div>

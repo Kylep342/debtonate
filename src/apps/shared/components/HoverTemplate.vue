@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUpdated, ref } from 'vue';
+import { onMounted, onUnmounted, onUpdated, ref } from 'vue';
 import { Point, TooltipConfig, TooltipSize } from '@/apps/shared/types/graph';
 
 const props = defineProps<{
@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 
 const templateRef = ref<HTMLElement | null>(null);
+let resizeObserver: ResizeObserver | null = null;
 
 const reportSize = () => {
   if (templateRef.value && props.updateTooltipSize) {
@@ -48,16 +49,30 @@ const splitSegments = (raw: string): TextSegment[] => {
   });
 };
 
-onMounted(reportSize);
+onMounted(() => {
+  reportSize();
+  if (templateRef.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(reportSize);
+    resizeObserver.observe(templateRef.value);
+  }
+});
+
 onUpdated(reportSize);
+
+onUnmounted(() => {
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+    resizeObserver = null;
+  }
+});
 </script>
 
 <template>
   <div
     ref="templateRef"
-    class="bg-base-200/95 backdrop-blur-md border border-base-content/15 shadow-2xl rounded-xl p-3 text-xs text-base-content min-w-48 max-w-lg pointer-events-none"
+    class="bg-base-200/95 backdrop-blur-md border border-base-content/15 shadow-2xl rounded-xl p-3 text-xs text-base-content min-w-48 w-max max-w-[min(56rem,calc(100vw-2rem))] overflow-hidden pointer-events-none"
   >
-    <div class="flex items-center justify-between border-b border-base-content/10 pb-1.5 mb-2">
+    <div class="flex items-center justify-between gap-4 border-b border-base-content/10 pb-1.5 mb-2">
       <span class="font-semibold text-[11px] text-base-content/70">{{ tooltipConfig.xLabel }}</span>
       <span class="badge badge-xs badge-primary font-mono font-bold">{{ tooltipConfig.xFormat(index) }}</span>
     </div>
@@ -68,7 +83,7 @@ onUpdated(reportSize);
           <th class="p-1 text-left font-bold text-base-content/70">
             {{ tooltipConfig.seriesLabel || 'Budget' }}
           </th>
-          <th class="p-1 text-right font-bold text-base-content/70">
+          <th class="p-1 pl-3 text-right font-bold text-base-content/70">
             {{ tooltipConfig.valueLabel || 'Balance' }}
           </th>
         </tr>
@@ -85,7 +100,7 @@ onUpdated(reportSize);
               :style="{ backgroundColor: tooltipConfig.color(id as string) }"
             />
           </td>
-          <td class="p-1 font-medium whitespace-nowrap">
+          <td class="p-1 font-medium">
             <template
               v-for="(seg, segIdx) in splitSegments(tooltipConfig.lineName(id as string, index))"
               :key="segIdx"
@@ -95,13 +110,15 @@ onUpdated(reportSize);
                 class="text-base-content/40"
               > | </span>
               <span>{{ seg.primary }}</span>
-              <span
-                v-if="seg.secondary"
-                class="ml-1 text-[11px] font-mono font-normal text-base-content/55"
-              >{{ seg.secondary }}</span>
+              <template v-if="seg.secondary">
+                <wbr>
+                <span
+                  class="ml-1 text-[11px] font-mono font-normal text-base-content/55 whitespace-nowrap"
+                >{{ seg.secondary }}</span>
+              </template>
             </template>
           </td>
-          <td class="p-1 text-right font-mono font-bold whitespace-nowrap">
+          <td class="p-1 pl-3 text-right font-mono font-bold">
             <template
               v-for="(seg, segIdx) in splitSegments(formatPoint(line, id as string))"
               :key="segIdx"
@@ -110,11 +127,13 @@ onUpdated(reportSize);
                 v-if="segIdx > 0"
                 class="text-base-content/40 font-normal"
               > | </span>
-              <span>{{ seg.primary }}</span>
-              <span
-                v-if="seg.secondary"
-                class="ml-1 text-[11px] font-normal text-base-content/55"
-              >{{ seg.secondary }}</span>
+              <span class="whitespace-nowrap">{{ seg.primary }}</span>
+              <template v-if="seg.secondary">
+                <wbr>
+                <span
+                  class="ml-1 text-[11px] font-normal text-base-content/55 whitespace-nowrap"
+                >{{ seg.secondary }}</span>
+              </template>
             </template>
           </td>
         </tr>
@@ -122,7 +141,7 @@ onUpdated(reportSize);
     </table>
     <p
       v-if="tooltipConfig.note"
-      class="mt-1.5 pt-1 border-t border-base-content/10 text-[10px] text-base-content/55 leading-tight"
+      class="w-0 min-w-full mt-1.5 pt-1 border-t border-base-content/10 text-[10px] text-base-content/55 leading-tight"
     >
       {{ tooltipConfig.note }}
     </p>

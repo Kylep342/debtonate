@@ -15,9 +15,14 @@ export function usePlanSharing(options: {
     if (!hash || !hash.includes('plan=')) return;
 
     const plan = await parseShareUrlHash(hash);
-    if (!plan) return;
+    if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return;
 
-    options.importState(plan);
+    try {
+      options.importState(plan);
+    } catch (err) {
+      console.error('Failed to import shared plan from URL hash:', err);
+      return;
+    }
     isPlanLoadedFromUrl.value = true;
     planLoadedMessage.value = 'Shared plan loaded from link!';
 

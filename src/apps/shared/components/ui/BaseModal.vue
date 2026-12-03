@@ -58,6 +58,17 @@ const compositeSizeClass = computed(() => {
       return '';
   }
 });
+
+const hasCustomBodyPadding = computed(() =>
+  (props.bodyClasses || []).some((cls) =>
+    /^(?:!?(?:p|px|py|pt|pb|pl|pr)-|(?:sm|md|lg|xl):!?(?:p|px|py|pt|pb|pl|pr)-)/.test(cls)
+  )
+);
+
+const isFlexFillBody = computed(() =>
+  props.compositeSize === 'details'
+  && (props.bodyClasses || []).includes('flex')
+);
 </script>
 
 <template>
@@ -90,7 +101,7 @@ const compositeSizeClass = computed(() => {
     >
       <base-card
         :class="['overflow-hidden', 'flex-1', 'flex', 'flex-col', 'min-h-0', 'h-full', 'w-full', 'max-w-full', 'bg-transparent', 'shadow-none']"
-        :body-classes="['overflow-y-auto', 'overflow-x-hidden', 'flex-1', 'min-h-0', 'w-full', 'max-w-full', ...(bodyClasses || [])]"
+        :body-classes="['p-0', 'overflow-y-auto', 'overflow-x-hidden', 'flex-1', 'min-h-0', 'w-full', 'max-w-full']"
         style="-webkit-overflow-scrolling: touch;"
       >
         <template #cardTitle>
@@ -112,7 +123,19 @@ const compositeSizeClass = computed(() => {
           </div>
         </template>
         <template #cardBody>
-          <slot name="body" />
+          <div
+            :class="[
+              'modal-body-content',
+              'w-full',
+              'max-w-full',
+              'min-w-0',
+              ...(hasCustomBodyPadding ? [] : ['p-4', 'md:px-6']),
+              ...(isFlexFillBody ? ['flex-1', 'min-h-0'] : ['shrink-0']),
+              ...(bodyClasses || []),
+            ]"
+          >
+            <slot name="body" />
+          </div>
         </template>
         <template #cardActions>
           <div

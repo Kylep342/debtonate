@@ -188,14 +188,16 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    * Imports state from an object (e.g. from local storage, URL hash, or file)
    */
   const importState = (data: Record<string, any>): void => {
-    if (data[keys.LS_CURRENCY] !== undefined) currency.value = data[keys.LS_CURRENCY];
+    const importedCurrency = data[keys.LS_CURRENCY] ?? data['globalOptions.currency'] ?? data.currency;
+    if (importedCurrency !== undefined) currency.value = importedCurrency;
     if (data[keys.LS_DEFLATE_ALL_MONEY] !== undefined) {
       deflateAllMoney.value = Boolean(data[keys.LS_DEFLATE_ALL_MONEY]);
     } else if (data['appreciate.deflateAllMoney'] !== undefined || data.deflateAllMoney !== undefined) {
       deflateAllMoney.value = Boolean(data['appreciate.deflateAllMoney'] ?? data.deflateAllMoney);
     }
-    if (data[keys.LS_INFLATION_CADENCE] === 'periodic' || data[keys.LS_INFLATION_CADENCE] === 'annual') {
-      inflationCadence.value = data[keys.LS_INFLATION_CADENCE];
+    const importedCadence = data[keys.LS_INFLATION_CADENCE] ?? data.inflationCadence;
+    if (importedCadence === 'periodic' || importedCadence === 'annual') {
+      inflationCadence.value = importedCadence;
     }
     const importedInflation = data[keys.LS_INFLATION_FACTOR]
       ?? data['appreciate.inflationFactor']
@@ -203,9 +205,13 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     if (importedInflation !== undefined && !Number.isNaN(Number(importedInflation))) {
       setInflationFactor(Number(importedInflation));
     }
-    if (data[keys.LS_LANGUAGE] !== undefined) language.value = data[keys.LS_LANGUAGE];
-    if (data[keys.LS_PERIODS_AS_DATES] !== undefined) {
-      periodsAsDates.value = Boolean(data[keys.LS_PERIODS_AS_DATES]);
+    const importedLanguage = data[keys.LS_LANGUAGE] ?? data['globalOptions.language'] ?? data.language;
+    if (importedLanguage !== undefined) language.value = importedLanguage;
+    const importedPeriodsAsDates = data[keys.LS_PERIODS_AS_DATES]
+      ?? data['globalOptions.periodsAsDates']
+      ?? data.periodsAsDates;
+    if (importedPeriodsAsDates !== undefined) {
+      periodsAsDates.value = Boolean(importedPeriodsAsDates);
     }
     if (data[keys.LS_AUTO_LOAD_STATE] !== undefined) {
       autoLoadState.value = Boolean(data[keys.LS_AUTO_LOAD_STATE]);

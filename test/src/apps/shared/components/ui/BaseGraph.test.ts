@@ -254,6 +254,8 @@ describe('BaseGraph Component', () => {
     await overlay.trigger('click', { clientX: 300, clientY: 150 });
     await wrapper.vm.$nextTick();
     expect(wrapper.find('#tooltip').text()).toContain('Pinned');
+    expect(wrapper.find('#tooltip').attributes('style')).toContain('translate3d(');
+    expect(wrapper.find('#tooltip .badge-secondary').classes()).toContain('z-10');
 
     await overlay.trigger('pointermove', { clientX: 500, clientY: 250 });
     await overlay.trigger('pointerleave');

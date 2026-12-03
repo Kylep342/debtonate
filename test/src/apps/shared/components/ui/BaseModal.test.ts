@@ -144,4 +144,47 @@ describe('BaseModal Component', () => {
       expect(wrapper.find('.modal-box').classes()).toContain(expectedClass);
     });
   });
+
+  it('separates scroll container from padded body content so bottom padding is preserved on scroll', () => {
+    const scrollingWrapper = mount(BaseModal, {
+      props: {
+        id: 'options-modal',
+        bodyClasses: ['p-3', 'sm:p-4'],
+      },
+      slots: {
+        body: '<div class="options-content">Options</div>',
+        actions: '<button>Done</button>',
+      },
+      global: { components: { BaseCard } },
+    });
+
+    const scrollContainer = scrollingWrapper.find('.card-body');
+    expect(scrollContainer.classes()).toContain('p-0');
+    expect(scrollContainer.classes()).toContain('overflow-y-auto');
+
+    const innerContent = scrollingWrapper.find('.modal-body-content');
+    expect(innerContent.exists()).toBe(true);
+    expect(innerContent.classes()).toContain('shrink-0');
+    expect(innerContent.classes()).toContain('p-3');
+    expect(innerContent.classes()).toContain('sm:p-4');
+    expect(innerContent.classes()).not.toContain('p-4');
+
+    // Details flex-fill modals use flex-1 min-h-0 on the padded inner container
+    const detailsWrapper = mount(BaseModal, {
+      props: {
+        id: 'details-flex-modal',
+        compositeSize: 'details',
+        bodyClasses: ['p-2.5', 'sm:p-4', 'flex', 'flex-col'],
+      },
+      slots: {
+        body: '<div class="table-wrap">Table</div>',
+      },
+      global: { components: { BaseCard } },
+    });
+
+    const detailsInner = detailsWrapper.find('.modal-body-content');
+    expect(detailsInner.classes()).toContain('flex-1');
+    expect(detailsInner.classes()).toContain('min-h-0');
+    expect(detailsInner.classes()).not.toContain('shrink-0');
+  });
 });

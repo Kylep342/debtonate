@@ -1577,14 +1577,19 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     const rawLoans = data[keys.LS_LOANS] || data.loans;
     if (rawLoans) {
       loans.value = rawLoans.map((storedLoan: any) => {
+        const principalVal = Number(storedLoan.principal) || 0;
+        const currentBalanceVal = Number(storedLoan.currentBalance ?? storedLoan.principal) || 0;
+        const annualRateVal = Number(storedLoan.annualRate) || 0;
+        const termInYearsVal = Number(storedLoan.termInYears) || 1;
+        const feesVal = Number(storedLoan.fees ?? 0) || 0;
         const biLoan = new loan.Loan(
-          BigInt(Math.round(storedLoan.principal * 100)),
-          BigInt(Math.round(storedLoan.annualRate * 1_000_000)),
+          BigInt(Math.round(principalVal * 100)),
+          BigInt(Math.round(annualRateVal * 1_000_000)),
           constants.PERIODS_PER_YEAR,
-          storedLoan.termInYears,
-          storedLoan.name,
-          BigInt(Math.round(storedLoan.currentBalance * 100)),
-          BigInt(Math.round(storedLoan.fees * 100))
+          termInYearsVal,
+          storedLoan.name ?? '',
+          BigInt(Math.round(currentBalanceVal * 100)),
+          BigInt(Math.round(feesVal * 100))
         );
         const uiLoan = toUILoan(biLoan);
         uiLoan.id = storedLoan.id;
@@ -1592,8 +1597,8 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       });
     }
 
-    if (data[keys.LS_REFINANCING_SCENARIOS]) {
-      const parsedScenarios = data[keys.LS_REFINANCING_SCENARIOS];
+    const parsedScenarios = data[keys.LS_REFINANCING_SCENARIOS] ?? data.refinancingScenarios;
+    if (parsedScenarios) {
       const reconstructedScenarios: Record<string, UIDebtLoan[]> = {};
 
       const loanIdsToLoad = [...loans.value.map((l) => l.id), constants.TOTALS];
@@ -1602,14 +1607,19 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         if (parsedScenarios[id]) {
           reconstructedScenarios[id] = (parsedScenarios[id] as any[]).map(
             (storedScenario: any) => {
+              const principalVal = Number(storedScenario.principal) || 0;
+              const currentBalanceVal = Number(storedScenario.currentBalance ?? storedScenario.principal) || 0;
+              const annualRateVal = Number(storedScenario.annualRate) || 0;
+              const termInYearsVal = Number(storedScenario.termInYears) || 1;
+              const feesVal = Number(storedScenario.fees ?? 0) || 0;
               const biLoan = new loan.Loan(
-                BigInt(Math.round(storedScenario.principal * 100)),
-                BigInt(Math.round(storedScenario.annualRate * 1_000_000)),
+                BigInt(Math.round(principalVal * 100)),
+                BigInt(Math.round(annualRateVal * 1_000_000)),
                 constants.PERIODS_PER_YEAR,
-                storedScenario.termInYears,
-                storedScenario.name,
-                BigInt(Math.round(storedScenario.currentBalance * 100)),
-                BigInt(Math.round(storedScenario.fees * 100))
+                termInYearsVal,
+                storedScenario.name ?? '',
+                BigInt(Math.round(currentBalanceVal * 100)),
+                BigInt(Math.round(feesVal * 100))
               );
               const uiLoan = toUILoan(biLoan);
               uiLoan.id = storedScenario.id;
@@ -1621,28 +1631,35 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       refinancingScenarios.value = reconstructedScenarios;
     }
 
-    if (data[keys.LS_REDUCE_PAYMENTS] !== undefined) {
-      reducePayments.value = data[keys.LS_REDUCE_PAYMENTS];
+    const importedReducePayments = data[keys.LS_REDUCE_PAYMENTS] ?? data.reducePayments;
+    if (importedReducePayments !== undefined) {
+      reducePayments.value = importedReducePayments;
     }
 
-    if (data[keys.LS_REFINANCING_USE_HIGHEST_PAYMENT] !== undefined) {
-      refinancingUseHighestPayment.value = data[keys.LS_REFINANCING_USE_HIGHEST_PAYMENT];
+    const importedUseHighest = data[keys.LS_REFINANCING_USE_HIGHEST_PAYMENT]
+      ?? data.refinancingUseHighestPayment;
+    if (importedUseHighest !== undefined) {
+      refinancingUseHighestPayment.value = importedUseHighest;
     }
 
-    if (data[keys.LS_ROUNDING_ENABLED] !== undefined) {
-      roundingEnabled.value = data[keys.LS_ROUNDING_ENABLED];
+    const importedRoundingEnabled = data[keys.LS_ROUNDING_ENABLED] ?? data.roundingEnabled;
+    if (importedRoundingEnabled !== undefined) {
+      roundingEnabled.value = importedRoundingEnabled;
     }
 
-    if (data[keys.LS_ROUNDING_SCALE] !== undefined) {
-      roundingScale.value = data[keys.LS_ROUNDING_SCALE];
+    const importedRoundingScale = data[keys.LS_ROUNDING_SCALE] ?? data.roundingScale;
+    if (importedRoundingScale !== undefined) {
+      roundingScale.value = importedRoundingScale;
     }
 
-    if (data[keys.LS_SNOWBALL_SORT] !== undefined) {
-      snowballSort.value = data[keys.LS_SNOWBALL_SORT];
+    const importedSnowballSort = data[keys.LS_SNOWBALL_SORT] ?? data.snowballSort;
+    if (importedSnowballSort !== undefined) {
+      snowballSort.value = importedSnowballSort;
     }
 
-    if (data[keys.LS_VIEW_PHASE] !== undefined) {
-      viewPhase.value = data[keys.LS_VIEW_PHASE];
+    const importedViewPhase = data[keys.LS_VIEW_PHASE] ?? data.viewPhase;
+    if (importedViewPhase !== undefined) {
+      viewPhase.value = importedViewPhase;
     }
   };
 

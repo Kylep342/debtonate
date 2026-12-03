@@ -2017,12 +2017,15 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     if (rawInstruments) {
       instruments.value = rawInstruments.map(
         (storedInstrument: any) => {
+          const currentBalanceVal = Number(storedInstrument.currentBalance) || 0;
+          const annualRateVal = Number(storedInstrument.annualRate) || 0;
+          const annualLimitVal = Number(storedInstrument.annualLimit ?? 0) || 0;
           const biInst = new instrument.Instrument(
-            BigInt(Math.round(storedInstrument.currentBalance * 100)),
-            BigInt(Math.round(storedInstrument.annualRate * 1_000_000)),
+            BigInt(Math.round(currentBalanceVal * 100)),
+            BigInt(Math.round(annualRateVal * 1_000_000)),
             constants.PERIODS_PER_YEAR,
-            storedInstrument.name,
-            BigInt(Math.round(storedInstrument.annualLimit * 100))
+            storedInstrument.name ?? '',
+            BigInt(Math.round(annualLimitVal * 100))
           );
           const uiInst = toUIInstrument(biInst);
           uiInst.id = storedInstrument.id;
