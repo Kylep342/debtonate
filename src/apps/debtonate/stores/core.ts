@@ -707,7 +707,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   ): number =>
     getNominalPaymentSchedule(loanId, budgetId)
       .amortizationSchedule.slice(0, period)
-      .reduce((acc, record) => acc + Number(record.interest), 0);
+      .reduce((acc, record) => acc + Math.round(Number(record.interest) * 100), 0) / 100;
 
   // graph data
   const balancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(
@@ -858,30 +858,34 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           .filter((budget: MonthlyBudget) => budget.id !== constants.DEFAULT)
           .forEach((budget: MonthlyBudget) => {
             const line: Point[] = [];
+            const defaultRows = getPaymentSchedule(loan.id, constants.DEFAULT).amortizationSchedule;
+            const budgetRows = getPaymentSchedule(loan.id, budget.id).amortizationSchedule;
             const nomBudgetRows = trackNominal
               ? getNominalPaymentSchedule(loan.id, budget.id).amortizationSchedule
               : undefined;
             const nomDefaultRows = nomDefaultSchedule?.amortizationSchedule;
-            let nomDefaultCum = 0;
-            let nomBudgetCum = 0;
-            getPaymentSchedule(loan.id, constants.DEFAULT).amortizationSchedule.forEach(
+            let defaultCumCents = 0;
+            let budgetCumCents = 0;
+            let nomDefaultCumCents = 0;
+            let nomBudgetCumCents = 0;
+            defaultRows.forEach(
               (record: paymentTypes.PaymentRecord, index: number) => {
+                defaultCumCents += Math.round(Number(record.interest) * 100);
+                if (budgetRows[index]) {
+                  budgetCumCents += Math.round(Number(budgetRows[index].interest) * 100);
+                }
                 const pt: Point = {
                   x: record.period,
-                  y:
-                    getInterestUpToPeriod(loan.id, constants.DEFAULT, index) -
-                    getInterestUpToPeriod(loan.id, budget.id, index),
+                  y: (defaultCumCents - budgetCumCents) / 100,
                 };
                 if (trackNominal) {
-                  if (index > 0) {
-                    if (nomDefaultRows?.[index - 1]) {
-                      nomDefaultCum += Number(nomDefaultRows[index - 1].interest);
-                    }
-                    if (nomBudgetRows?.[index - 1]) {
-                      nomBudgetCum += Number(nomBudgetRows[index - 1].interest);
-                    }
+                  if (nomDefaultRows?.[index]) {
+                    nomDefaultCumCents += Math.round(Number(nomDefaultRows[index].interest) * 100);
                   }
-                  pt.nominalY = nomDefaultCum - nomBudgetCum;
+                  if (nomBudgetRows?.[index]) {
+                    nomBudgetCumCents += Math.round(Number(nomBudgetRows[index].interest) * 100);
+                  }
+                  pt.nominalY = (nomDefaultCumCents - nomBudgetCumCents) / 100;
                 }
                 line.push(pt);
               }
@@ -2081,7 +2085,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   ): number =>
     getPaymentSchedule(loanId, budgetId)
       .amortizationSchedule.slice(0, period)
-      .reduce((acc, record) => acc + Number(record.interest), 0);
+      .reduce((acc, record) => acc + Math.round(Number(record.interest) * 100), 0) / 100;
 
   const amortizationTableHeaders: ComputedRef<
     Record<string, string | ComputedRef<string>>[]

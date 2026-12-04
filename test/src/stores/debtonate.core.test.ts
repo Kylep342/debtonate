@@ -720,6 +720,53 @@ describe('Debtonate Core Store', () => {
       expect(config.yFormat(500, testBudgetId, testPeriod)).toBe(
         `${globalOptions.Money(500)} | ${globalOptions.Money(expectedPaid)}`
       );
+
+      // Verify Saved + Paid === cumulative Default Interest at every period,
+      // and equals Default Lifetime Interest on the final month for every budget
+      const finalPeriod = state.getNumPayments(totalLoanId, constants.DEFAULT);
+      state.budgets.forEach((b) => {
+        const line = totalGraph?.lines[b.id] || [];
+        expect(line.length).toBe(finalPeriod);
+
+        // Mid-point period check
+        const midPt = line[testPeriod - 1];
+        expect(midPt.x).toBe(testPeriod);
+        const midPaid = state.getInterestUpToPeriod(totalLoanId, b.id, testPeriod);
+        const midDefault = state.getInterestUpToPeriod(totalLoanId, constants.DEFAULT, testPeriod);
+        expect(Math.round((midPt.y + midPaid) * 100)).toBe(Math.round(midDefault * 100));
+
+        // Final month: Saved + Paid must equal Default Payment lifetime interest
+        const finalPt = line[line.length - 1];
+        expect(finalPt.x).toBe(finalPeriod);
+        const finalPaid = state.getInterestUpToPeriod(totalLoanId, b.id, finalPeriod);
+        expect(Math.round((finalPt.y + finalPaid) * 100)).toBe(
+          Math.round(expectedDefaultInterest * 100)
+        );
+      });
+
+      // Also verify the same final-month sum invariant holds with inflation lens ON (both real and nominal)
+      const nominalPaidByBudget = new Map(
+        state.budgets.map((b) => [b.id, state.getLifetimeInterest(totalLoanId, b.id)])
+      );
+      globalOptions.setInflationFactor(4);
+      globalOptions.deflateAllMoney = true;
+      const cymGraph = state.interestSavedGraphs.graphs?.[totalLoanId];
+      const cymRefFinal = cymGraph?.lines['default_interest_ref'][finalPeriod - 1];
+      expect(cymRefFinal).toBeDefined();
+      state.budgets.forEach((b) => {
+        const line = cymGraph?.lines[b.id] || [];
+        const finalPt = line[line.length - 1];
+        const finalRealPaid = state.getInterestUpToPeriod(totalLoanId, b.id, finalPeriod);
+        expect(Math.round((finalPt.y + finalRealPaid) * 100)).toBe(
+          Math.round(cymRefFinal!.y * 100)
+        );
+        expect(finalPt.nominalY).toBeDefined();
+        expect(Math.round((finalPt.nominalY! + nominalPaidByBudget.get(b.id)!) * 100)).toBe(
+          Math.round(cymRefFinal!.nominalY! * 100)
+        );
+      });
+      // Reset inflation for subsequent tests
+      globalOptions.deflateAllMoney = false;
     });
 
     it('computes percent of payment as principal over time graph content', async () => {
