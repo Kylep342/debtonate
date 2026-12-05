@@ -5,6 +5,7 @@ import { computed, ref, watch, ComputedRef, Ref } from 'vue';
 import constants from '@/apps/debtonate/constants/constants';
 import elementIds from '@/apps/shared/constants/elementIds';
 import TabularAnalysis from '@/apps/shared/components/TabularAnalysis.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { usePivot } from '@/apps/shared/composables/usePivot';
@@ -212,15 +213,21 @@ watch(
   >
     <template #header>
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 pr-2">
-        <h2 class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate">
+        <OverflowTooltip
+          tag="h2"
+          :text="panelTitle"
+          class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate"
+        >
           {{ panelTitle }}
-        </h2>
-        <p
+        </OverflowTooltip>
+        <OverflowTooltip
           v-if="panelSubtitle"
+          tag="p"
+          :text="panelSubtitle"
           class="hidden sm:block text-xs text-base-content/70 font-mono truncate"
         >
           {{ panelSubtitle }}
-        </p>
+        </OverflowTooltip>
       </div>
     </template>
     <template #headerActions>
@@ -276,9 +283,13 @@ watch(
           :id="elementIds.BAR_REFINANCE_PROMPT"
           class="bg-secondary/10 border border-secondary/25 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
         >
-          <span class="text-base-content/80 font-medium truncate">
+          <OverflowTooltip
+            tag="span"
+            text="Refinance this loan to see a head-to-head scenario comparison."
+            class="text-base-content/80 font-medium truncate"
+          >
             Refinance this loan to see a head-to-head scenario comparison.
-          </span>
+          </OverflowTooltip>
           <base-button
             :id="elementIds.BTN_DETAILS_REFINANCE"
             class="btn-xs btn-secondary shrink-0"

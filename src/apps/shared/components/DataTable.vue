@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { TableHeader } from '@/apps/shared/types/app';
 import elementIds from '@/apps/shared/constants/elementIds';
 import { exportToCsv, exportToJson, computeStateHash } from '@/apps/shared/functions/export';
@@ -69,21 +70,29 @@ const handleExportJson = (): void => {
     <!-- Header with Title, Subtitle, and Controls -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
       <div class="min-w-0">
-        <h3 class="text-sm sm:text-base font-bold text-base-content tracking-tight truncate">
+        <OverflowTooltip
+          tag="h3"
+          :text="title"
+          class="text-sm sm:text-base font-bold text-base-content tracking-tight truncate"
+        >
           {{ title }}
-        </h3>
-        <p
+        </OverflowTooltip>
+        <OverflowTooltip
           v-if="subtitle"
+          tag="p"
+          :text="subtitle"
           class="text-xs text-base-content/60 mt-0.5 truncate"
         >
           {{ subtitle }}
-        </p>
-        <div
+        </OverflowTooltip>
+        <OverflowTooltip
           v-if="note"
+          tag="div"
+          :text="note"
           class="text-[11px] text-base-content/60 mt-0.5 font-mono truncate"
         >
           {{ note }}
-        </div>
+        </OverflowTooltip>
       </div>
       <div
         v-if="exportable && rows.length > 0"

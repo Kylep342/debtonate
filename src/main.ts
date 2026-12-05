@@ -14,6 +14,7 @@ import BaseTable from '@/apps/shared/components/ui/BaseTable.vue';
 import BaseTabs from '@/apps/shared/components/ui/BaseTabs.vue';
 import CollapsibleCard from '@/apps/shared/components/ui/CollapsibleCard.vue';
 import DonutGraph from '@/apps/shared/components/ui/DonutGraph.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 
 import '@/assets/main.css';
 
@@ -31,6 +32,7 @@ app.component('BaseTabs', BaseTabs);
 app.component('CollapsibleCard', CollapsibleCard);
 app.component('DataTable', DataTable);
 app.component('DonutGraph', DonutGraph);
+app.component('OverflowTooltip', OverflowTooltip);
 
 app.use(pinia);
 app.use(router);

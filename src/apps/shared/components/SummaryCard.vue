@@ -8,6 +8,7 @@ import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import BaseTable from '@/apps/shared/components/ui/BaseTable.vue';
 import DonutGraph from '@/apps/shared/components/ui/DonutGraph.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import elementIds from '@/apps/shared/constants/elementIds';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { Button, CardBadge, CardMetricRow } from '@/apps/shared/types/app';
@@ -160,22 +161,30 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
         <div class="flex justify-between items-center gap-1.5 w-full min-w-0">
           <div class="flex flex-col min-w-0 flex-1 overflow-hidden">
             <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
-              <h2 :class="['cardHeaderTitle', 'truncate', 'min-w-0', 'font-bold', 'text-sm', 'sm:text-base', 'tracking-tight', 'text-base-content']">
+              <OverflowTooltip
+                tag="h2"
+                :text="title"
+                :class="['cardHeaderTitle', 'truncate', 'min-w-0', 'font-bold', 'text-sm', 'sm:text-base', 'tracking-tight', 'text-base-content']"
+              >
                 {{ title }}
-              </h2>
-              <span
+              </OverflowTooltip>
+              <OverflowTooltip
                 v-if="badge && badge.text"
+                tag="span"
+                :text="badge.text"
                 :class="['badge badge-xs sm:badge-sm font-semibold text-[11px] shrink-0', badge.badgeClass || 'badge-success']"
               >
                 {{ badge.text }}
-              </span>
+              </OverflowTooltip>
             </div>
-            <p
+            <OverflowTooltip
               v-if="subtitle"
+              tag="p"
+              :text="subtitle"
               class="cardHeaderSubtitle text-[11px] font-mono text-base-content/60 truncate leading-tight mt-0.5"
             >
               {{ subtitle }}
-            </p>
+            </OverflowTooltip>
           </div>
           <div class="flex items-center gap-1 shrink-0">
             <base-button
@@ -205,12 +214,14 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
         v-if="showGraph"
         class="bg-base-200/30 rounded-lg p-2 border border-base-content/5 mb-1 w-full min-w-0 overflow-hidden"
       >
-        <h3
+        <OverflowTooltip
           v-if="graphHeader"
+          tag="h3"
+          :text="graphHeader"
           class="text-center font-semibold text-xs text-base-content/75 truncate mb-0.5"
         >
           {{ graphHeader }}
-        </h3>
+        </OverflowTooltip>
         <donut-graph
           :config="graphConfig"
           :graph="safeGraphContent"
@@ -241,15 +252,23 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
                 :key="datum.label"
                 class="flex items-center justify-between gap-2 w-full border-b border-base-content/5"
               >
-                <td class="min-w-0 flex-1 truncate !px-1 text-xs text-base-content/80">
+                <OverflowTooltip
+                  tag="td"
+                  :text="datum.label"
+                  class="min-w-0 flex-1 truncate !px-1 text-xs text-base-content/80"
+                >
                   <ColorDot :color="datum.color || ''" />{{ datum.label }}
-                </td>
-                <td :class="['shrink-0', 'text-right', 'whitespace-nowrap', '!px-1', 'text-xs']">
+                </OverflowTooltip>
+                <OverflowTooltip
+                  tag="td"
+                  :text="getSliceShareText(datum.value) ? `${getSliceShareText(datum.value)} · ${formatMoney(datum.value)}` : formatMoney(datum.value)"
+                  :class="['shrink-0', 'text-right', 'whitespace-nowrap', '!px-1', 'text-xs']"
+                >
                   <span
                     v-if="getSliceShareText(datum.value)"
                     class="badge badge-ghost badge-xs font-mono text-[10px] text-base-content/60 mr-1"
                   >{{ getSliceShareText(datum.value) }}</span>{{ ' ' }}<b class="font-mono text-base-content">{{ formatMoney(datum.value) }}</b>
-                </td>
+                </OverflowTooltip>
               </tr>
             </template>
 
@@ -261,13 +280,17 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
                 row.rowClass || '',
               ]"
             >
-              <td
+              <OverflowTooltip
+                tag="td"
+                :text="row.tooltip || row.label"
+                :always="Boolean(row.tooltip && row.tooltip !== row.label)"
                 :class="['min-w-0', 'flex-1', 'truncate', '!px-1', 'text-xs', row.labelClass || 'text-base-content/75']"
-                :title="row.tooltip || row.label"
               >
                 {{ row.label }}
-              </td>
-              <td
+              </OverflowTooltip>
+              <OverflowTooltip
+                tag="td"
+                :text="row.badge ? `${row.value} (${row.badge.text})` : String(row.value)"
                 :class="[
                   'shrink-0',
                   'text-right',
@@ -284,7 +307,7 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
                 >
                   {{ row.badge.text }}
                 </span>
-              </td>
+              </OverflowTooltip>
             </tr>
             <slot name="extraRows" />
           </tbody>

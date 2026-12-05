@@ -41,31 +41,44 @@ describe('HeaderBar Component (Appreciate)', () => {
     }
   };
 
-  it('renders correctly and shows phase buttons', () => {
+  it('renders app and phase menus with matching selector styling', () => {
     const wrapper = mount(HeaderBar, { global: globalConfig });
-    const appMenu = wrapper.findComponent(BaseMenu);
+    const menus = wrapper.findAllComponents(BaseMenu);
+    expect(menus.length).toBe(2);
+
+    const [appMenu, phaseMenu] = menus;
     expect(appMenu.props('text')).toBe(constants.NAME_APPRECIATE);
+    expect(phaseMenu.props('text')).toBe(constants.PT_CAREER);
+    expect(phaseMenu.props('classes')).toEqual(appMenu.props('classes'));
+    expect(phaseMenu.props('align')).toBe(appMenu.props('align'));
 
     const buttons = wrapper.findAll('button');
-    // 1 app menu button + 2 phase buttons + 1 options button = 4 buttons in the DOM
-    expect(buttons.length).toBe(4);
+    expect(buttons.length).toBe(3);
     expect(buttons[0].text()).toBe(constants.NAME_APPRECIATE);
-    expect(buttons[1].text()).toBe('Career');
-    expect(buttons[2].text()).toBe('Retirement');
-    expect(buttons[3].text()).toBe(constants.BTN_OPTIONS);
+    expect(buttons[1].text()).toBe(constants.PT_CAREER);
+    expect(buttons[2].text()).toBe(constants.BTN_OPTIONS);
   });
 
-  it('toggles phase when buttons are clicked', async () => {
+  it('toggles phase when phase menu items are clicked and reflects active phase label', async () => {
     const store = useAppreciateCoreStore();
     const wrapper = mount(HeaderBar, { global: globalConfig });
 
-    const buttons = wrapper.findAll('button');
+    const phaseMenu = wrapper.findAllComponents(BaseMenu)[1];
+    const phaseItems = phaseMenu.findAll('li a');
+    const retirementItem = phaseItems.find((item) => item.text() === constants.PT_RETIREMENT);
+    const careerItem = phaseItems.find((item) => item.text() === constants.PT_CAREER);
 
-    // buttons[0] is the app menu
-    await buttons[2].trigger('click'); // Click Retirement
+    expect(retirementItem?.exists()).toBe(true);
+    expect(careerItem?.exists()).toBe(true);
+
+    await retirementItem?.trigger('click');
     expect(store.setPhase).toHaveBeenCalledWith(constants.PHASE_RETIREMENT);
 
-    await buttons[1].trigger('click'); // Click Career
+    store.viewPhase = constants.PHASE_RETIREMENT;
+    await wrapper.vm.$nextTick();
+    expect(phaseMenu.props('text')).toBe(constants.PT_RETIREMENT);
+
+    await careerItem?.trigger('click');
     expect(store.setPhase).toHaveBeenCalledWith(constants.PHASE_CAREER);
   });
 

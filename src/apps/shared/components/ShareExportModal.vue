@@ -3,6 +3,7 @@ import { computed, ref, onMounted, watch, Ref } from 'vue';
 
 import constants from '@/apps/shared/constants/constants';
 import elementIds from '@/apps/shared/constants/elementIds';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useAppreciateCoreStore } from '@/apps/appreciate/stores/core';
@@ -273,17 +274,25 @@ const handleFileUpload = (event: Event): void => {
               <div class="text-xs opacity-75">
                 {{ planStats.totalMoneyLabel }}
               </div>
-              <div class="text-base font-bold truncate">
+              <OverflowTooltip
+                tag="div"
+                :text="planStats.totalMoney"
+                class="text-base font-bold truncate"
+              >
                 {{ planStats.totalMoney }}
-              </div>
+              </OverflowTooltip>
             </div>
             <div class="bg-base-100 p-2 rounded shadow-sm">
               <div class="text-xs opacity-75">
                 {{ planStats.monthlyPaymentLabel }}
               </div>
-              <div class="text-base font-bold truncate">
+              <OverflowTooltip
+                tag="div"
+                :text="planStats.monthlyPayment"
+                class="text-base font-bold truncate"
+              >
                 {{ planStats.monthlyPayment }}
-              </div>
+              </OverflowTooltip>
             </div>
           </div>
         </div>

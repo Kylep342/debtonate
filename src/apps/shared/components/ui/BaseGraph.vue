@@ -29,8 +29,52 @@ const isHovering: Ref<boolean> = ref(false);
 const isPinned: Ref<boolean> = ref(false);
 
 const containerRef = ref<HTMLDivElement | null>(null);
+const svgRef = ref<SVGSVGElement | null>(null);
 const containerWidth = ref(0);
 let resizeObserver: ResizeObserver | null = null;
+
+const syncChart = (nextGraph?: GraphConfig<any>): void => {
+  Object.keys(chart).forEach((key) => {
+    delete chart[key];
+  });
+  if (nextGraph) {
+    Object.assign(chart, nextGraph);
+  }
+};
+
+const getGraphPeriods = (graph: any): number[] => {
+  if (!graph?.lines) return [];
+  const allPeriodsSet = new Set<number>();
+  Object.values(graph.lines).forEach((line: any) => {
+    if (Array.isArray(line)) {
+      line.forEach((p: Point) => allPeriodsSet.add(p.x));
+    }
+  });
+  return Array.from(allPeriodsSet).sort((a, b) => a - b);
+};
+
+const findNearestPeriod = (target: number, periods: number[]): number => {
+  if (periods.length === 0) return target;
+  let nearest = periods[0];
+  let minDiff = Math.abs(periods[0] - target);
+  for (let i = 1; i < periods.length; i += 1) {
+    const diff = Math.abs(periods[i] - target);
+    if (diff < minDiff) {
+      minDiff = diff;
+      nearest = periods[i];
+    }
+  }
+  return nearest;
+};
+
+const reconcileActivePeriod = (periods: number[]): void => {
+  if (periods.length === 0) return;
+  if (!periods.includes(activePeriod.value)) {
+    activePeriod.value = isPinned.value
+      ? findNearestPeriod(activePeriod.value, periods)
+      : periods[0];
+  }
+};
 
 const { isMobile, width: viewportWidth } = useBreakpoint();
 
@@ -130,7 +174,12 @@ const initializeChart = () => {
 
   const margin = { top: 20, right: 50, bottom: 40, left: 70 };
 
-  const svg = d3.select(`#graph-${props.anchorId}`).attr('width', totalWidth).attr('height', totalHeight);
+  const svgNode: d3.BaseType = svgRef.value || document.getElementById(`graph-${props.anchorId}`);
+  if (!svgNode) return;
+
+  const svg = d3.select(svgNode)
+    .attr('width', totalWidth)
+    .attr('height', totalHeight);
   svg.selectAll('*').remove();
 
   // Create temporary Y scale to measure label width
@@ -201,14 +250,8 @@ const initializeChart = () => {
   });
 
   // Collect all unique period values
-  const allPeriodsSet = new Set<number>();
-  Object.values(graph.lines).forEach((line: any) => {
-    line.forEach((p: Point) => allPeriodsSet.add(p.x));
-  });
-  const allPeriods = Array.from(allPeriodsSet).sort((a, b) => a - b);
-  if (allPeriods.length > 0 && (!activePeriod.value || !allPeriods.includes(activePeriod.value))) {
-    activePeriod.value = allPeriods[0];
-  }
+  const allPeriods = getGraphPeriods(graph);
+  reconcileActivePeriod(allPeriods);
 
   // Crosshair vertical line
   const focusLine = g.append('line')
@@ -339,7 +382,7 @@ onMounted(() => {
   }
 
   if (props.graph) {
-    Object.assign(chart, props.graph);
+    syncChart(props.graph);
   }
 });
 
@@ -354,10 +397,14 @@ watch(containerWidth, () => {
 });
 
 watch(
-  () => props.graph,
-  (value) => {
+  [() => props.graph, () => props.anchorId],
+  ([value, anchor]) => {
     if (value) {
-      Object.assign(chart, value);
+      syncChart(value);
+      const nextGraph = chart.graphs?.[anchor];
+      if (nextGraph) {
+        reconcileActivePeriod(getGraphPeriods(nextGraph));
+      }
       initializeChart();
     }
   },
@@ -368,7 +415,7 @@ watch(
   [() => globalOptions.currency, () => globalOptions.language],
   () => {
     if (props.graph) {
-      Object.assign(chart, props.graph);
+      syncChart(props.graph);
       initializeChart();
     }
   },
@@ -399,6 +446,7 @@ watch(
     <div class="overflow-x-auto w-full">
       <svg
         :id="`graph-${anchorId}`"
+        ref="svgRef"
         class="block mx-auto"
       />
     </div>

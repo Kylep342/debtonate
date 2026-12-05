@@ -2,6 +2,7 @@
 import * as d3 from 'd3';
 import { onMounted, shallowReactive, watch } from 'vue';
 
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { Arc } from '@/apps/shared/types/graph';
 
 const props = defineProps({
@@ -109,18 +110,22 @@ watch(
       v-if="centerLabel || centerValue"
       class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4"
     >
-      <span
+      <OverflowTooltip
         v-if="centerLabel"
-        class="donut-center-label text-[9px] uppercase tracking-wider font-semibold text-base-content/55 leading-tight truncate max-w-[78px]"
+        tag="span"
+        :text="centerLabel"
+        class="donut-center-label pointer-events-auto text-[9px] uppercase tracking-wider font-semibold text-base-content/55 leading-tight truncate max-w-[78px]"
       >
         {{ centerLabel }}
-      </span>
-      <span
+      </OverflowTooltip>
+      <OverflowTooltip
         v-if="centerValue"
-        class="donut-center-value font-mono font-bold text-xs text-base-content leading-tight mt-0.5 truncate max-w-[84px]"
+        tag="span"
+        :text="centerValue"
+        class="donut-center-value pointer-events-auto font-mono font-bold text-xs text-base-content leading-tight mt-0.5 truncate max-w-[84px]"
       >
         {{ centerValue }}
-      </span>
+      </OverflowTooltip>
     </div>
   </div>
 </template>

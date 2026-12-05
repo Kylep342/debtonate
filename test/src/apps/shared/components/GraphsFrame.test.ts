@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import * as d3 from 'd3';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import GraphsFrame from '@/apps/shared/components/GraphsFrame.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
@@ -200,5 +201,111 @@ describe('GraphsFrame Component', () => {
       graphs: { 'Graph 1': mockGraphs['Graph 1'] },
     });
     expect(wrapper.find('h2').text()).toBe('Graph 1');
+  });
+
+  it('keeps HoverTemplate pinned and redrawn when switching graphs and pivots', async () => {
+    let resizeCb: ((entries: any[], observer: any) => void) | null = null;
+    if (!(SVGElement.prototype as any).getBBox) {
+      (SVGElement.prototype as any).getBBox = vi.fn().mockReturnValue({ x: 0, y: 0, width: 20, height: 20 });
+    }
+    (globalThis as any).ResizeObserver = class ResizeObserver {
+      constructor(cb: (entries: any[], observer: any) => void) {
+        resizeCb = cb;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    };
+
+    const makeGraph = (id: string, valueLabel: string, seriesLabel: string, yVal: number) => ({
+      id,
+      type: 'line' as const,
+      header: (anchor: string) => `${id} ${anchor}`,
+      subheader: () => '',
+      xScale: d3.scaleLinear,
+      yScale: d3.scaleLinear,
+      x: (v: any) => v,
+      y: (v: any) => v,
+      xLabel: () => 'Month',
+      yLabel: () => valueLabel,
+      xFormat: (x: any) => `M${x}`,
+      yFormat: (y: any) => `$${y}`,
+      color: () => '#3b82f6',
+      lineName: () => seriesLabel,
+      graphs: {
+        item1: {
+          config: { minX: 1, maxX: 12, maxY: Math.max(yVal, 100) },
+          lines: {
+            s1: [
+              { x: 1, y: yVal },
+              { x: 12, y: yVal * 2 },
+            ],
+          },
+        },
+        item2: {
+          config: { minX: 1, maxX: 12, maxY: Math.max(yVal * 3, 100) },
+          lines: {
+            s1: [
+              { x: 1, y: yVal * 3 },
+              { x: 12, y: yVal * 4 },
+            ],
+          },
+        },
+      },
+    });
+
+    const realGraphs = {
+      'Balance Graph': makeGraph('g1', 'Balance', 'Balance Series', 100),
+      'Interest Graph': makeGraph('g2', 'Interest', 'Interest Series', 25),
+    };
+
+    const wrapper = mount(GraphsFrame, {
+      props: {
+        graphs: realGraphs as any,
+        pivotItems: mockPivotItems,
+        watchedItems: mockWatchedItems,
+        getItemName: mockGetItemName,
+        initialItemId: 'item1',
+        initialGraphId: 'Balance Graph',
+      },
+      global: globalConfig,
+      attachTo: document.body,
+    });
+
+    if (resizeCb) {
+      (resizeCb as any)([{ contentRect: { width: 800, height: 500 } }], {});
+    }
+    await wrapper.vm.$nextTick();
+
+    // Pin the hover template on Balance Graph
+    await wrapper.find('.chart-overlay').trigger('click', { clientX: 250, clientY: 180 });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+    expect(wrapper.find('#tooltip').text()).toContain('Pinned');
+    expect(wrapper.find('#tooltip').text()).toContain('Balance Series');
+    expect(wrapper.find('#tooltip').text()).toContain('$100');
+
+    // Switch to Interest Graph via dropdown menu: remains pinned and redrawn for Interest Graph
+    const interestMenuItem = wrapper.findAll('li').find((li) => li.text() === 'Interest Graph');
+    await interestMenuItem?.trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+    expect(wrapper.find('#tooltip').text()).toContain('Pinned');
+    expect(wrapper.find('#tooltip').text()).toContain('Interest Series');
+    expect(wrapper.find('#tooltip').text()).toContain('$25');
+    expect(wrapper.find('#tooltip').text()).not.toContain('Balance Series');
+
+    // Switch pivot entity to item2: remains pinned and updates values to item2
+    const item2MenuItem = wrapper.findAll('li').find((li) => li.text() === 'Name item2');
+    await item2MenuItem?.trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+    expect(wrapper.find('#tooltip').text()).toContain('Pinned');
+    expect(wrapper.find('#tooltip').text()).toContain('$75');
+
+    wrapper.unmount();
   });
 });

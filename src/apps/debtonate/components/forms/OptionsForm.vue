@@ -5,6 +5,7 @@ import constants from '@/apps/debtonate/constants/constants';
 import debtonateKeys from '@/apps/debtonate/constants/keys';
 import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import GlobalOptionsFormlet from '@/apps/shared/components/forms/GlobalOptionsFormlet.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
 
@@ -410,7 +411,13 @@ const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constan
                 >
                   <div class="flex flex-col min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="font-medium text-base-content truncate">{{ snapshot.summary || 'Saved state' }}</span>
+                      <OverflowTooltip
+                        tag="span"
+                        :text="snapshot.summary || 'Saved state'"
+                        class="font-medium text-base-content truncate"
+                      >
+                        {{ snapshot.summary || 'Saved state' }}
+                      </OverflowTooltip>
                       <span
                         v-if="index === 0"
                         class="badge badge-xs badge-primary font-normal"

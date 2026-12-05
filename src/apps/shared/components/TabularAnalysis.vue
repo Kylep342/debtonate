@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import elementIds from '@/apps/shared/constants/elementIds';
 import { exportToCsv, exportToJson, computeStateHash, CsvHeader } from '@/apps/shared/functions/export';
 
@@ -429,15 +430,21 @@ const handleExportJson = (): void => {
     <!-- Header with Title, Subtitle, and Controls -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
       <div class="min-w-0">
-        <h3 class="text-sm sm:text-base font-bold text-base-content tracking-tight truncate">
+        <OverflowTooltip
+          tag="h3"
+          :text="title"
+          class="text-sm sm:text-base font-bold text-base-content tracking-tight truncate"
+        >
           {{ title }}
-        </h3>
-        <p
+        </OverflowTooltip>
+        <OverflowTooltip
           v-if="subtitle"
+          tag="p"
+          :text="subtitle"
           class="text-xs text-base-content/60 mt-0.5 truncate"
         >
           {{ subtitle }}
-        </p>
+        </OverflowTooltip>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 shrink-0">
         <button
@@ -492,11 +499,23 @@ const handleExportJson = (): void => {
         class="bg-base-200/50 rounded-xl px-3 py-2 border border-base-content/10 flex flex-col gap-1 shadow-xs min-w-0"
       >
         <div class="flex items-center justify-between gap-2 text-[11px] text-base-content/60 min-w-0">
-          <span class="truncate">{{ card.label }}</span>
+          <OverflowTooltip
+            tag="span"
+            :text="card.label"
+            class="truncate"
+          >
+            {{ card.label }}
+          </OverflowTooltip>
           <span class="badge badge-xs badge-success uppercase font-semibold text-[9px] py-0 px-1.5 shrink-0">Optimal</span>
         </div>
         <div class="flex items-baseline justify-between gap-2 min-w-0">
-          <span class="font-bold text-xs sm:text-sm text-base-content truncate">{{ card.winner }}</span>
+          <OverflowTooltip
+            tag="span"
+            :text="card.winner"
+            class="font-bold text-xs sm:text-sm text-base-content truncate"
+          >
+            {{ card.winner }}
+          </OverflowTooltip>
           <span class="font-mono text-xs sm:text-sm font-bold text-primary shrink-0">{{ card.highlight }}</span>
         </div>
       </div>
@@ -518,12 +537,19 @@ const handleExportJson = (): void => {
                 'bg-primary/10 border-b-2 border-primary': item.id === effectiveBaselineId && displayItems.length > 1,
                 'hover:bg-base-300/40': item.id !== effectiveBaselineId,
               }"
-              :title="item.id === effectiveBaselineId ? 'Current reference baseline' : 'Click to set as reference baseline'"
               @click="emit('selectBaseline', item.id)"
             >
               <div class="flex flex-col items-end gap-0.5">
                 <div class="flex items-center gap-1 justify-end">
-                  <span class="truncate max-w-[140px]">{{ getItemName(item.id) }}</span>
+                  <OverflowTooltip
+                    tag="span"
+                    :text="getItemName(item.id)"
+                    :detail="displayItems.length > 1 ? (item.id === effectiveBaselineId ? 'Current reference baseline' : 'Click to set as reference baseline') : ''"
+                    :always="displayItems.length > 1"
+                    class="truncate max-w-[140px]"
+                  >
+                    {{ getItemName(item.id) }}
+                  </OverflowTooltip>
                   <button
                     v-if="canDeleteItem && canDeleteItem(item.id)"
                     :id="`${elementIds.BTN_DELETE_SCENARIO_PREFIX}-${item.id}`"

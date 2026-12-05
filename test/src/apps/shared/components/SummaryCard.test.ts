@@ -1,7 +1,8 @@
 import { createTestingPinia } from '@pinia/testing';
 import { mount } from '@vue/test-utils';
 import { setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import SummaryCard from '@/apps/shared/components/SummaryCard.vue';
 import DonutGraph from '@/apps/shared/components/ui/DonutGraph.vue';
@@ -12,6 +13,10 @@ describe('SummaryCard Component', () => {
   beforeEach(() => {
     const pinia = createTestingPinia({ createSpy: vi.fn });
     setActivePinia(pinia);
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
   });
 
   const baseProps = {
@@ -123,5 +128,57 @@ describe('SummaryCard Component', () => {
     expect(wrapper.text()).toContain('Slice A');
     expect(wrapper.text()).toContain('0%');
     expect(wrapper.text()).toContain('100%');
+  });
+
+  it('renders hover tooltip for clipped card title, subtitle, and explanatory metric tooltips', async () => {
+    const globalOptions = useGlobalOptionsStore();
+    vi.mocked(globalOptions.Money).mockImplementation((val: any) => `$${val}`);
+
+    const wrapper = mount(SummaryCard, {
+      props: {
+        ...baseProps,
+        title: 'Very Long Retirement Target Date Fund 2060',
+        subtitle: '7.50% Return · $250,000.00 Current Balance',
+        metrics: [
+          {
+            label: 'Crossover Point',
+            value: 'Year 14',
+            tooltip: 'Crossover Point (Growth >= Contribution)',
+          },
+          {
+            label: 'Payment Worth at Payoff (CYM)',
+            value: '$842.10/month',
+          },
+        ],
+      },
+    });
+
+    const titleEl = wrapper.find('h2.cardHeaderTitle');
+    Object.defineProperty(titleEl.element, 'clientWidth', { value: 90, configurable: true });
+    Object.defineProperty(titleEl.element, 'scrollWidth', { value: 260, configurable: true });
+    await titleEl.trigger('mouseenter');
+    await nextTick();
+
+    let tip = document.body.querySelector('[data-overflow-tooltip]');
+    expect(tip).not.toBeNull();
+    expect(tip?.textContent).toContain('Very Long Retirement Target Date Fund 2060');
+
+    await titleEl.trigger('mouseleave');
+    await nextTick();
+    expect(document.body.querySelector('[data-overflow-tooltip]')).toBeNull();
+
+    // Explanatory metric tooltip renders on hover even when label is not clipped
+    const cells = wrapper.findAll('tbody tr td:first-child');
+    Object.defineProperty(cells[0].element, 'clientWidth', { value: 180, configurable: true });
+    Object.defineProperty(cells[0].element, 'scrollWidth', { value: 180, configurable: true });
+    await cells[0].trigger('mouseenter');
+    await nextTick();
+
+    tip = document.body.querySelector('[data-overflow-tooltip]');
+    expect(tip).not.toBeNull();
+    expect(tip?.textContent).toContain('Crossover Point (Growth >= Contribution)');
+
+    await cells[0].trigger('mouseleave');
+    wrapper.unmount();
   });
 });

@@ -4,6 +4,7 @@ import { computed, ref, watch, ComputedRef, Ref } from 'vue';
 
 import constants from '@/apps/appreciate/constants/constants';
 import TabularAnalysis from '@/apps/shared/components/TabularAnalysis.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import { usePivot } from '@/apps/shared/composables/usePivot';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
@@ -160,15 +161,21 @@ const onSelectBaseline = (id: string) => {
   >
     <template #header>
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 pr-2">
-        <h2 class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate">
+        <OverflowTooltip
+          tag="h2"
+          :text="panelTitle"
+          class="text-base sm:text-lg md:text-xl font-bold tracking-tight text-base-content truncate"
+        >
           {{ panelTitle }}
-        </h2>
-        <p
+        </OverflowTooltip>
+        <OverflowTooltip
           v-if="panelSubtitle"
+          tag="p"
+          :text="panelSubtitle"
           class="hidden sm:block text-xs text-base-content/70 font-mono truncate"
         >
           {{ panelSubtitle }}
-        </p>
+        </OverflowTooltip>
       </div>
     </template>
     <template #headerActions>

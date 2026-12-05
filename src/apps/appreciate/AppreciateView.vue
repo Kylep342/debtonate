@@ -16,6 +16,7 @@ import OptionsForm from '@/apps/appreciate/components/forms/OptionsForm.vue';
 import GlossaryModal from '@/apps/shared/components/GlossaryModal.vue';
 import ShareExportModal from '@/apps/shared/components/ShareExportModal.vue';
 import SiteIntro from '@/apps/shared/components/SiteIntro.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { useModal } from '@/apps/shared/composables/useModal';
@@ -236,7 +237,13 @@ const tabClass = (tab: string) => [
       >
         <div class="flex items-center gap-1.5 truncate">
           <span class="badge badge-primary badge-xs py-2 px-2 font-semibold">{{ portfolioSummary.badge }}</span>
-          <span class="font-medium truncate">{{ portfolioSummary.metric }}</span>
+          <OverflowTooltip
+            tag="span"
+            :text="String(portfolioSummary.metric)"
+            class="font-medium truncate"
+          >
+            {{ portfolioSummary.metric }}
+          </OverflowTooltip>
         </div>
         <div class="flex items-center gap-1.5 text-base-content/70 font-mono text-[11px] shrink-0">
           <span>{{ portfolioSummary.detail }}</span>

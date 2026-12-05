@@ -16,6 +16,7 @@ import RefinancingForm from '@/apps/debtonate/components/forms/RefinancingForm.v
 import GlossaryModal from '@/apps/shared/components/GlossaryModal.vue';
 import ShareExportModal from '@/apps/shared/components/ShareExportModal.vue';
 import SiteIntro from '@/apps/shared/components/SiteIntro.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import constants from '@/apps/debtonate/constants/constants';
 import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
@@ -222,7 +223,13 @@ const tabClass = (tab: string) => [
       >
         <div class="flex items-center gap-1.5 truncate">
           <span class="badge badge-primary badge-xs py-2 px-2 font-semibold">Payoff</span>
-          <span class="font-medium truncate">{{ payoffSummary.debtFree }}</span>
+          <OverflowTooltip
+            tag="span"
+            :text="String(payoffSummary.debtFree)"
+            class="font-medium truncate"
+          >
+            {{ payoffSummary.debtFree }}
+          </OverflowTooltip>
         </div>
         <div class="flex items-center gap-1.5 text-base-content/70 font-mono text-[11px] shrink-0">
           <span>{{ totalDebtFormatted }}</span>

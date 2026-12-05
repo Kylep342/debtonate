@@ -70,6 +70,84 @@ export function clampTooltipPosition(
 }
 
 /**
+ * Detects whether an element's content is visually clipped either by its own
+ * overflow box (e.g. `truncate` / `line-clamp`) or by a close `overflow: hidden`
+ * ancestor container.
+ */
+export function isElementClipped(
+  el: HTMLElement | null | undefined,
+  tolerance: number = 1
+): boolean {
+  if (!el) return false;
+
+  const selfClipped =
+    (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + tolerance) ||
+    (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + tolerance);
+
+  if (selfClipped) return true;
+
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return false;
+  }
+
+  const elRect = el.getBoundingClientRect();
+  if (elRect.width === 0 && elRect.height === 0) return false;
+
+  let parent = el.parentElement;
+  let depth = 0;
+  while (parent && parent !== document.body && parent !== document.documentElement && depth < 6) {
+    const style = window.getComputedStyle(parent);
+    const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+    const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+    if (clipsX || clipsY) {
+      const parentRect = parent.getBoundingClientRect();
+      if (parentRect.width > 0 || parentRect.height > 0) {
+        if (
+          clipsX &&
+          (elRect.right > parentRect.right + tolerance || elRect.left < parentRect.left - tolerance)
+        ) {
+          return true;
+        }
+        if (
+          clipsY &&
+          (elRect.bottom > parentRect.bottom + tolerance || elRect.top < parentRect.top - tolerance)
+        ) {
+          return true;
+        }
+      }
+    }
+    parent = parent.parentElement;
+    depth += 1;
+  }
+
+  return false;
+}
+
+/**
+ * Calculates viewport-clamped (left, top) coordinates for a fixed tooltip
+ * anchored above (or below when near the top edge) a trigger element's rect.
+ */
+export function clampAnchorTooltipPosition(
+  anchorRect: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'>,
+  tooltipSize: TooltipSize,
+  gap: number = 6,
+  margin: number = 12
+): TooltipPosition {
+  const maxLeft = Math.max(margin, window.innerWidth - tooltipSize.width - margin);
+  const maxTop = Math.max(margin, window.innerHeight - tooltipSize.height - margin);
+
+  const left = Math.max(margin, Math.min(anchorRect.left, maxLeft));
+
+  let top = anchorRect.top - tooltipSize.height - gap;
+  if (top < margin) {
+    top = anchorRect.bottom + gap;
+  }
+  top = Math.max(margin, Math.min(top, maxTop));
+
+  return { left, top };
+}
+
+/**
  * Reactive breakpoint utility
  */
 export function useBreakpoint() {

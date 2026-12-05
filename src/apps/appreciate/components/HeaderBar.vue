@@ -12,7 +12,6 @@ const router: Router = useRouter();
 const state: AppreciateCoreStore = useAppreciateCoreStore();
 const { isMobile } = useBreakpoint();
 
-const isCareer = computed(() => state.viewPhase === constants.PHASE_CAREER);
 const isRetirement = computed(() => state.viewPhase === constants.PHASE_RETIREMENT);
 
 const appButtons: Button[] = [
@@ -20,18 +19,16 @@ const appButtons: Button[] = [
   { text: constants.NAME_DEBTONATE, onClick: () => router.push(routes.ROUTE_DEBTONATE) },
 ];
 
-const phaseButtons: ComputedRef<Button[]> = computed(() => [
-  {
-    text: isMobile.value ? 'Career' : constants.PT_CAREER,
-    onClick: () => state.setPhase(constants.PHASE_CAREER),
-    classes: [{'btn-success': isCareer.value}]
-  },
-  {
-    text: isMobile.value ? 'Retire' : constants.PT_RETIREMENT,
-    onClick: () => state.setPhase(constants.PHASE_RETIREMENT),
-    classes: [{'btn-success': isRetirement.value}]
-  },
-]);
+const phaseButtons: Button[] = [
+  { text: constants.PT_CAREER, onClick: () => state.setPhase(constants.PHASE_CAREER) },
+  { text: constants.PT_RETIREMENT, onClick: () => state.setPhase(constants.PHASE_RETIREMENT) },
+];
+
+const activePhaseLabel: ComputedRef<string> = computed(() =>
+  isRetirement.value
+    ? (isMobile.value ? 'Retire' : constants.PT_RETIREMENT)
+    : (isMobile.value ? 'Career' : constants.PT_CAREER)
+);
 </script>
 
 <template>
@@ -45,7 +42,7 @@ const phaseButtons: ComputedRef<Button[]> = computed(() => [
         alt="Appreciate logo"
         class="shrink-0"
       >
-      <div :class="['flex', 'items-center', 'min-w-0']">
+      <div :class="['flex', 'items-center', 'min-w-0', { 'gap-1': isMobile }]">
         <base-menu
           :text="isMobile ? 'Appreciate' : constants.NAME_APPRECIATE"
           :buttons="appButtons"
@@ -56,16 +53,12 @@ const phaseButtons: ComputedRef<Button[]> = computed(() => [
           v-if="!isMobile"
           class="text-xl font-bold mx-2"
         >&nbsp;|&nbsp;</span>
-        <div :class="['flex', 'items-center', 'gap-1']">
-          <base-button
-            v-for="(button) in phaseButtons"
-            :key="button.text"
-            :class="['btn-xs', 'sm:btn-sm', ...button.classes]"
-            @click.prevent="button.onClick"
-          >
-            {{ button.text }}
-          </base-button>
-        </div>
+        <base-menu
+          :text="activePhaseLabel"
+          :buttons="phaseButtons"
+          :classes="['btn-secondary', 'btn-sm', 'px-1', 'brightness-90']"
+          align="start"
+        />
       </div>
     </div>
     <base-button

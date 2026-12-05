@@ -127,7 +127,6 @@ watch(() => props.graphs, (newGraphs) => {
       >
         <base-graph
           v-if="activeGraph && viewedItemId"
-          :key="`${viewedGraphId}-${viewedItemId}`"
           :graph="activeGraph"
           :anchor-id="viewedItemId"
         />

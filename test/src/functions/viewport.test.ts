@@ -1,7 +1,14 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { ref } from 'vue';
 
-import { clampTooltipPosition, fillHeight, fillWidth, smartTransform } from '@/apps/shared/functions/viewport';
+import {
+  clampAnchorTooltipPosition,
+  clampTooltipPosition,
+  fillHeight,
+  fillWidth,
+  isElementClipped,
+  smartTransform,
+} from '@/apps/shared/functions/viewport';
 
 describe('viewport module', () => {
   beforeEach(() => {
@@ -97,6 +104,107 @@ describe('viewport module', () => {
       vi.stubGlobal('innerHeight', 667);
       const pos = clampTooltipPosition({ width: 343, height: 220 }, 200, 500);
       expect(pos).toEqual({ left: 16, top: 265 });
+    });
+  });
+
+  describe('isElementClipped', () => {
+    it('returns false for null or undefined elements', () => {
+      expect(isElementClipped(null)).toBe(false);
+      expect(isElementClipped(undefined)).toBe(false);
+    });
+
+    it('detects horizontal and vertical self-overflow beyond tolerance', () => {
+      const el = document.createElement('div');
+      Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
+      Object.defineProperty(el, 'scrollWidth', { value: 140, configurable: true });
+      Object.defineProperty(el, 'clientHeight', { value: 20, configurable: true });
+      Object.defineProperty(el, 'scrollHeight', { value: 20, configurable: true });
+      expect(isElementClipped(el)).toBe(true);
+
+      Object.defineProperty(el, 'scrollWidth', { value: 101, configurable: true });
+      expect(isElementClipped(el)).toBe(false);
+
+      Object.defineProperty(el, 'scrollHeight', { value: 40, configurable: true });
+      expect(isElementClipped(el)).toBe(true);
+    });
+
+    it('detects clipping by an overflow-hidden ancestor container', () => {
+      const parent = document.createElement('div');
+      parent.style.overflowX = 'hidden';
+      const child = document.createElement('span');
+      parent.appendChild(child);
+      document.body.appendChild(parent);
+
+      try {
+        Object.defineProperty(child, 'clientWidth', { value: 120, configurable: true });
+        Object.defineProperty(child, 'scrollWidth', { value: 120, configurable: true });
+        vi.spyOn(child, 'getBoundingClientRect').mockReturnValue({
+          left: 10,
+          right: 150,
+          top: 10,
+          bottom: 30,
+          width: 140,
+          height: 20,
+          x: 10,
+          y: 10,
+          toJSON: () => ({}),
+        });
+        vi.spyOn(parent, 'getBoundingClientRect').mockReturnValue({
+          left: 10,
+          right: 110,
+          top: 0,
+          bottom: 40,
+          width: 100,
+          height: 40,
+          x: 10,
+          y: 0,
+          toJSON: () => ({}),
+        });
+
+        expect(isElementClipped(child)).toBe(true);
+
+        // When child fits inside parent bounds, not clipped
+        vi.spyOn(child, 'getBoundingClientRect').mockReturnValue({
+          left: 10,
+          right: 100,
+          top: 10,
+          bottom: 30,
+          width: 90,
+          height: 20,
+          x: 10,
+          y: 10,
+          toJSON: () => ({}),
+        });
+        expect(isElementClipped(child)).toBe(false);
+      } finally {
+        document.body.removeChild(parent);
+      }
+    });
+  });
+
+  describe('clampAnchorTooltipPosition', () => {
+    it('places tooltip cleanly above anchor element when space permits', () => {
+      const pos = clampAnchorTooltipPosition(
+        { left: 40, top: 120, bottom: 144, width: 140 },
+        { width: 240, height: 32 }
+      );
+      expect(pos).toEqual({ left: 40, top: 82 });
+    });
+
+    it('flips tooltip below anchor element when near top of viewport', () => {
+      const pos = clampAnchorTooltipPosition(
+        { left: 40, top: 20, bottom: 44, width: 140 },
+        { width: 240, height: 32 }
+      );
+      expect(pos).toEqual({ left: 40, top: 50 });
+    });
+
+    it('clamps tooltip inside right and bottom viewport margins', () => {
+      const pos = clampAnchorTooltipPosition(
+        { left: 900, top: 750, bottom: 770, width: 120 },
+        { width: 240, height: 40 }
+      );
+      expect(pos).toEqual({ left: 772, top: 704 });
     });
   });
 });

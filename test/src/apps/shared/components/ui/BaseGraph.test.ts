@@ -293,5 +293,118 @@ describe('BaseGraph Component', () => {
 
     wrapper.unmount();
   });
+
+  it('keeps hover tooltip pinned, clears stale config callbacks, and redraws for new graph and anchor', async () => {
+    const graphA = {
+      ...mockGraphConfig,
+      id: 'graph-a',
+      header: (id: string) => `Balance ${id}`,
+      seriesLabel: () => 'Budget A',
+      valueLabel: () => 'Balance',
+      lineName: () => 'Series A',
+      yFormat: (y: any) => `$${y}`,
+      tooltipNote: () => 'Graph A Only Note',
+      tooltipYFormat: (y: number) => `CustomA:${y}`,
+      graphs: {
+        'anchor-1': {
+          config: { minX: 1, maxX: 60, maxY: 500 },
+          lines: {
+            a1: [
+              { x: 1, y: 500 },
+              { x: 30, y: 250 },
+              { x: 60, y: 0 },
+            ],
+          },
+        },
+        'anchor-2': {
+          config: { minX: 1, maxX: 20, maxY: 200 },
+          lines: {
+            a1: [
+              { x: 1, y: 200 },
+              { x: 20, y: 0 },
+            ],
+          },
+        },
+      },
+    };
+
+    const graphB = {
+      ...mockGraphConfig,
+      id: 'graph-b',
+      header: (id: string) => `Interest ${id}`,
+      seriesLabel: () => 'Budget B',
+      valueLabel: () => 'Interest Paid',
+      lineName: () => 'Series B',
+      yFormat: (y: any) => `$${y}`,
+      graphs: {
+        'anchor-1': {
+          config: { minX: 1, maxX: 60, maxY: 120 },
+          lines: {
+            b1: [
+              { x: 1, y: 10 },
+              { x: 30, y: 75 },
+              { x: 60, y: 120 },
+            ],
+          },
+        },
+        'anchor-2': {
+          config: { minX: 1, maxX: 20, maxY: 40 },
+          lines: {
+            b1: [
+              { x: 1, y: 5 },
+              { x: 20, y: 40 },
+            ],
+          },
+        },
+      },
+    };
+
+    const wrapper = mount(BaseGraph, {
+      props: {
+        graph: graphA,
+        anchorId: 'anchor-1',
+      },
+      attachTo: document.body,
+    });
+
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 800, height: 500 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+
+    // Pin tooltip on Graph A
+    const overlay = wrapper.find('.chart-overlay');
+    await overlay.trigger('click', { clientX: 350, clientY: 200 });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#tooltip').exists()).toBe(true);
+    expect(wrapper.find('#tooltip').text()).toContain('Pinned');
+    expect(wrapper.find('#tooltip').text()).toContain('Series A');
+    expect(wrapper.find('#tooltip').text()).toContain('CustomA:');
+    expect(wrapper.find('#tooltip').text()).toContain('Graph A Only Note');
+
+    // Switch to Graph B: tooltip stays pinned, stale callbacks from Graph A are cleared, and new data renders
+    await wrapper.setProps({ graph: graphB });
+    await wrapper.vm.$nextTick();
+
+    const tipAfterGraphSwitch = wrapper.find('#tooltip');
+    expect(tipAfterGraphSwitch.exists()).toBe(true);
+    expect(tipAfterGraphSwitch.text()).toContain('Pinned');
+    expect(tipAfterGraphSwitch.text()).toContain('Interest Paid');
+    expect(tipAfterGraphSwitch.text()).toContain('Series B');
+    expect(tipAfterGraphSwitch.text()).not.toContain('CustomA:');
+    expect(tipAfterGraphSwitch.text()).not.toContain('Graph A Only Note');
+
+    // Switch anchorId to a shorter x-domain (1..20): stays pinned and clamps to nearest period
+    await wrapper.setProps({ anchorId: 'anchor-2' });
+    await wrapper.vm.$nextTick();
+
+    const tipAfterAnchorSwitch = wrapper.find('#tooltip');
+    expect(tipAfterAnchorSwitch.exists()).toBe(true);
+    expect(tipAfterAnchorSwitch.text()).toContain('Pinned');
+    expect(wrapper.find('h2').text()).toBe('Interest anchor-2');
+
+    wrapper.unmount();
+  });
 });
 
