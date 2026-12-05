@@ -1449,5 +1449,48 @@ describe('Debtonate Core Store', () => {
       expect(rows.length).toBeGreaterThan(0);
       expect(rows[0][constants.TK_AMOUNT_PAID]).not.toContain('(');
     });
+
+    it('computes Baseline-Term Equivalent APR across single loans, multi-loan budgets, refinancing, and CYM mode', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      state.loans = Loans();
+      state.budgets = Budgets();
+      state.sortLoans();
+
+      const houseLoan = state.loans.find((l) => l.name === 'house')!;
+      const highestBudget = state.budgets.reduce((max, b) => (b.relative > max.relative ? b : max), state.budgets[0]);
+
+      // Single loan at baseline recovers nominal APR; extra budget visibly lowers equivalent APR
+      const singleNominalRate = state.getEffectiveInterestRate(houseLoan.id, constants.DEFAULT)!;
+      expect(singleNominalRate * 100).toBeCloseTo(Number(houseLoan.annualRate) * 100, 1);
+      const singleExtraRate = state.getEffectiveInterestRate(houseLoan.id, highestBudget.id)!;
+      expect(singleExtraRate).toBeLessThan(singleNominalRate);
+
+      // Multi-loan portfolio: higher budget lowers equivalent APR significantly
+      const defaultPortfolioRate = state.getEffectiveInterestRate(constants.TOTALS, constants.DEFAULT)!;
+      const acceleratedPortfolioRate = state.getEffectiveInterestRate(constants.TOTALS, highestBudget.id)!;
+      expect(acceleratedPortfolioRate).toBeLessThan(defaultPortfolioRate);
+
+      // Refinancing scenario uses scenario balance and baseline term
+      const scenId = state.createRefinanceScenario(
+        houseLoan.id,
+        houseLoan.currentBalance,
+        0.04,
+        15,
+        'Refi 4%',
+        0
+      );
+      const refiRate = state.getEffectiveInterestRate(scenId, constants.DEFAULT)!;
+      expect(refiRate * 100).toBeCloseTo(4.0, 1);
+
+      // CYM mode lowers equivalent APR by inflation drag
+      globalOptions.setInflationFactor(3);
+      globalOptions.toggleDeflateAllMoney();
+      const realHouseRate = state.getEffectiveInterestRate(houseLoan.id, constants.DEFAULT)!;
+      expect(realHouseRate).toBeLessThan(singleNominalRate - 0.025);
+
+      // Unknown loan returns null
+      expect(state.getEffectiveInterestRate('missing-loan', constants.DEFAULT)).toBeNull();
+    });
   });
 });

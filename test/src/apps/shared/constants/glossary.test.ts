@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GLOSSARY_ENTRIES, filterGlossary } from '@/apps/shared/constants/glossary';
+import {
+  GLOSSARY_ENTRIES,
+  filterGlossary,
+  parseGlossaryText,
+  stripGlossaryMarkup,
+} from '@/apps/shared/constants/glossary';
 
 describe('Financial Glossary & Filter Utility', () => {
   it('contains comprehensive glossary definitions', () => {
@@ -63,6 +68,13 @@ describe('Financial Glossary & Filter Utility', () => {
       'yieldVsDrawdown',
       'passiveIncome',
       'cumulativeInterest',
+      'effectiveInterestRate',
+      'effectiveGrowthRate',
+      'paymentWorthAtPayoff',
+      'percentPaymentPrincipal',
+      'paymentRounding',
+      'retirementTaxRate',
+      'growthEfficiencyRatio',
     ];
 
     expectedIds.forEach((id) => {
@@ -80,5 +92,42 @@ describe('Financial Glossary & Filter Utility', () => {
     expect(filterGlossary(GLOSSARY_ENTRIES, 'yield').some(e => e.id === 'yieldVsDrawdown')).toBe(true);
     expect(filterGlossary(GLOSSARY_ENTRIES, 'Financial Independence').some(e => e.id === 'passiveIncome')).toBe(true);
     expect(filterGlossary(GLOSSARY_ENTRIES, 'cumulative interest').some(e => e.id === 'cumulativeInterest')).toBe(true);
+  });
+
+  it('validates all inline cross-references resolve to existing entries and parses/strips markup cleanly', () => {
+    const validIds = new Set(GLOSSARY_ENTRIES.map((entry) => entry.id));
+    const refRegex = /\[\[([a-zA-Z0-9_-]+)(?:\|([^\]]+))?\]\]/g;
+    let totalRefs = 0;
+
+    GLOSSARY_ENTRIES.forEach((entry) => {
+      [entry.definition, entry.strategyTip || ''].forEach((field) => {
+        let match: RegExpExecArray | null = refRegex.exec(field);
+        while (match !== null) {
+          const targetId = match[1];
+          expect(validIds.has(targetId), `Broken reference [[${targetId}]] in ${entry.id}`).toBe(true);
+          expect(targetId, `Self-reference [[${targetId}]] in ${entry.id}`).not.toBe(entry.id);
+          totalRefs += 1;
+          match = refRegex.exec(field);
+        }
+        refRegex.lastIndex = 0;
+      });
+    });
+
+    expect(totalRefs).toBeGreaterThan(20);
+
+    // parseGlossaryText resolves both labeled and default-title references, and degrades unknown IDs to plain text
+    const segments = parseGlossaryText('Compare [[effectiveApr]] and [[avalanche|Avalanche]] with [[missingId|Fallback]].');
+    expect(segments).toStrictEqual([
+      { text: 'Compare ' },
+      { text: 'Effective APR (Weighted Portfolio APR)', targetId: 'effectiveApr' },
+      { text: ' and ' },
+      { text: 'Avalanche', targetId: 'avalanche' },
+      { text: ' with ' },
+      { text: 'Fallback' },
+      { text: '.' },
+    ]);
+
+    expect(stripGlossaryMarkup('See [[purchasingPower|CYM]] mode.')).toBe('See CYM mode.');
+    expect(parseGlossaryText('')).toStrictEqual([]);
   });
 });

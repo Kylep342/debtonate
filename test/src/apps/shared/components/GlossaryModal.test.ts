@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import GlossaryModal from '@/apps/shared/components/GlossaryModal.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -116,5 +117,52 @@ describe('GlossaryModal Component', () => {
 
     await closeButton.trigger('click');
     expect(globalOptions.isGlossaryActive).toBe(false);
+  });
+
+  it('navigates, resets active filters, scrolls, and highlights target entry when clicking inline cross-references', async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = mount(GlossaryModal, {
+        props: { id: 'glossaryModal' },
+        global: globalConfig,
+        attachTo: document.body,
+      });
+
+      // Filter to Debt category and search for Effective Interest Rate (which references CYM in 'shared')
+      const menuItems = wrapper.findAll('li');
+      const debtItem = menuItems.find((li) => li.text().includes('Debt'));
+      await debtItem?.trigger('click');
+      const input = wrapper.find(`#${elementIds.INPUT_GLOSSARY_SEARCH}`);
+      await input.setValue('Baseline-Term');
+
+      // Inline link to purchasingPower (CYM) exists inside filtered entry
+      const cymRefBtn = wrapper.find('button[data-glossary-ref="purchasingPower"]');
+      expect(cymRefBtn.exists()).toBe(true);
+      expect(cymRefBtn.text()).toBe('CYM');
+
+      const scrollSpy = vi.fn();
+      Element.prototype.scrollIntoView = scrollSpy;
+
+      await cymRefBtn.trigger('click');
+      await nextTick();
+
+      // Search cleared & category expanded to 'All Terms' so cross-category target renders
+      expect((input.element as HTMLInputElement).value).toBe('');
+      expect(wrapper.findComponent(BaseMenu).props('text')).toBe('All Terms');
+
+      const targetCard = wrapper.find('#glossary-entry-purchasingPower');
+      expect(targetCard.exists()).toBe(true);
+      expect(targetCard.classes()).toContain('border-primary');
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+
+      // Highlight clears automatically after timeout
+      vi.advanceTimersByTime(2100);
+      await nextTick();
+      expect(targetCard.classes()).not.toContain('border-primary');
+
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

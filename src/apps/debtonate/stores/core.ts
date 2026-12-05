@@ -8,6 +8,7 @@ import keys from '@/apps/debtonate/constants/keys';
 import { PaymentScenario, UIDebtLoan } from '@/apps/debtonate/types/core';
 import { computeStateHash } from '@/apps/shared/functions/export';
 import { generateId } from '@/apps/shared/functions/id';
+import { calculateEquivalentBaselineApr } from '@/apps/shared/functions/rates';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { Budget, MonthlyBudget } from '@/apps/shared/types/core';
 import {
@@ -147,6 +148,7 @@ export interface DebtonateCoreActions {
   getBudgetColor: (id: string) => string;
   getBudgetIndex: (id: string) => number;
   getBudgetName: (id: string) => string;
+  getEffectiveInterestRate: (loanId: string, budgetId: string) => number | null;
   getInterestUpToPeriod: (
     loanId: string,
     budgetId: string,
@@ -2078,6 +2080,33 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   const getLifetimeInterest = (loanId: string, budgetId: string): number =>
     Number(getPaymentSchedule(loanId, budgetId).lifetimeInterest);
 
+  const getEffectiveInterestRate = (
+    loanId: string,
+    budgetId: string
+  ): number | null => {
+    const matchedLoan =
+      loansWithScenarios.value.find((l) => l.id === loanId) || getLoan(loanId);
+    const initialBalance =
+      loanId === constants.TOTALS
+        ? totalCurrentBalance.value
+        : Number(matchedLoan?.currentBalance || 0);
+    if (!(initialBalance > 0)) return null;
+    const schedule = getPaymentSchedule(loanId, budgetId);
+    const baselineSchedule =
+      budgetId === constants.DEFAULT
+        ? schedule
+        : getPaymentSchedule(loanId, constants.DEFAULT);
+    const baselinePeriods =
+      baselineSchedule.amortizationSchedule.length ||
+      schedule.amortizationSchedule.length;
+    return calculateEquivalentBaselineApr(
+      initialBalance,
+      schedule,
+      baselinePeriods,
+      constants.PERIODS_PER_YEAR
+    );
+  };
+
   const getInterestUpToPeriod = (
     loanId: string,
     budgetId: string,
@@ -2317,6 +2346,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     getBudgetComparativeAnalysis,
     getBudgetIndex,
     getBudgetName,
+    getEffectiveInterestRate,
     getLoanComparativeAnalysis,
     getRefinancingComparativeAnalysis,
     getInterestUpToPeriod,

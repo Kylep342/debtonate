@@ -17,6 +17,10 @@ import keys from '@/apps/appreciate/constants/keys';
 import { ContributionScenario, UIInstrument } from '@/apps/appreciate/types/core';
 import { computeStateHash } from '@/apps/shared/functions/export';
 import { generateId } from '@/apps/shared/functions/id';
+import {
+  calculateEffectiveGrowthRate,
+  calculateEffectiveWithdrawalGrowthRate,
+} from '@/apps/shared/functions/rates';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import {
   Budget,
@@ -204,6 +208,10 @@ export interface AppreciateCoreActions {
     instrumentId: string,
     budgetId: string
   ) => SafeWithdrawalRateResult;
+  getEffectiveGrowthRate: (
+    instrumentId: string,
+    budgetId: string
+  ) => number | null;
   getSafeWithdrawalRateForCareerBudget: (
     careerBudgetId: string,
     instrumentId?: string
@@ -2519,6 +2527,48 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         } as unknown as withdrawalTypes.WithdrawalSchedule);
   };
 
+  const getEffectiveGrowthRate = (
+    instrumentId: string,
+    budgetId: string
+  ): number | null => {
+    const initialBalance =
+      instrumentId === constants.TOTALS
+        ? totalCurrentBalance.value
+        : Number(getInstrument(instrumentId)?.currentBalance || 0);
+
+    if (viewPhase.value === constants.PHASE_CAREER) {
+      const schedule = getContributionSchedule(instrumentId, budgetId);
+      return calculateEffectiveGrowthRate(
+        initialBalance,
+        schedule,
+        accrueBeforeContribution.value,
+        constants.PERIODS_PER_YEAR
+      );
+    }
+
+    const baseCareerId =
+      selectedCareerBudgetId.value &&
+      contributionSchedules.value[instrumentId]?.[selectedCareerBudgetId.value]
+        ? selectedCareerBudgetId.value
+        : constants.DEFAULT;
+    const careerSchedule = getContributionSchedule(instrumentId, baseCareerId);
+    const startingBalance =
+      careerSchedule.amortizationSchedule.length > 0
+        ? Number(
+            careerSchedule.amortizationSchedule[
+              careerSchedule.amortizationSchedule.length - 1
+            ].currentBalance
+          )
+        : initialBalance;
+    const withdrawalSchedule = getWithdrawalSchedule(instrumentId, budgetId);
+    return calculateEffectiveWithdrawalGrowthRate(
+      startingBalance,
+      withdrawalSchedule,
+      true,
+      constants.PERIODS_PER_YEAR
+    );
+  };
+
   const getSteadyStateMonthlyWithdrawal = (
     instrumentId: string,
     budgetId: string
@@ -3088,6 +3138,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     getNominalWithdrawalSchedule,
     getWithdrawalSchedule,
     getSteadyStateMonthlyWithdrawal,
+    getEffectiveGrowthRate,
     getCrossoverPeriod,
     getCrossoverPoint,
     getSafeWithdrawalRate,

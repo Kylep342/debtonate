@@ -1574,5 +1574,48 @@ describe('Appreciate Core Store', () => {
       expect(rowsNoCounterpart.length).toBeGreaterThan(0);
       expect(rowsNoCounterpart[0][constants.TK_CURRENT_BALANCE]).not.toContain('(');
     });
+
+    it('computes realized Effective Growth Rate (IRR / MWRR) across Career and Retirement budgets in nominal and CYM modes', () => {
+      const state: AppreciateCoreStore = useAppreciateCoreStore();
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      globalOptions.setInflationFactor(3);
+
+      state.instruments = [
+        mockInstrument(10000, 0.1, 'High Growth IRA', 6000),
+        mockInstrument(10000, 0.05, 'Taxable Brokerage', 100000),
+      ];
+      state.budgets = [
+        { id: 'small', relative: 500 },
+        { id: 'large', relative: 3000 },
+      ];
+      state.yearsToContribute = 10;
+      state.yearsToSpend = 20;
+      state.desiredNetIncome = 2000;
+      state.sortInstruments();
+
+      const ira = state.instruments.find((i) => i.name === 'High Growth IRA')!;
+      const iraCareerRate = state.getEffectiveGrowthRate(ira.id, 'small')!;
+      expect(iraCareerRate * 100).toBeCloseTo(10.0, 1);
+
+      // Portfolio Career: larger budget spills into 5% brokerage -> lower effective growth rate than smaller budget
+      const smallPortRate = state.getEffectiveGrowthRate(constants.TOTALS, 'small')!;
+      const largePortRate = state.getEffectiveGrowthRate(constants.TOTALS, 'large')!;
+      expect(largePortRate).toBeLessThan(smallPortRate);
+
+      // Retirement phase: realized withdrawal growth rate on single instrument recovers its return
+      state.setPhase(constants.PHASE_RETIREMENT);
+      state.selectedCareerBudgetId = 'large';
+      const iraRetRate = state.getEffectiveGrowthRate(ira.id, constants.DEFAULT)!;
+      expect(iraRetRate * 100).toBeCloseTo(10.0, 1);
+
+      // CYM mode lowers realized growth rate by inflation drag in both Career and Retirement
+      state.deflateAllMoney = true;
+      const realIraRetRate = state.getEffectiveGrowthRate(ira.id, constants.DEFAULT)!;
+      expect(realIraRetRate).toBeLessThan(iraRetRate - 0.025);
+
+      state.setPhase(constants.PHASE_CAREER);
+      const realIraCareerRate = state.getEffectiveGrowthRate(ira.id, 'small')!;
+      expect(realIraCareerRate).toBeLessThan(iraCareerRate - 0.025);
+    });
   });
 });

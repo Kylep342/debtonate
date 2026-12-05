@@ -89,6 +89,18 @@ const payoffDelta = computed(() => {
 });
 
 const paymentsLabel: ComputedRef<string> = computed(() => globalOptions.periodsAsDates ? 'Debt Free' : 'Payments');
+const effectiveInterestRate: ComputedRef<number | null> = computed(() =>
+  state.loans.length && typeof state.getEffectiveInterestRate === 'function'
+    ? state.getEffectiveInterestRate(props.viewedLoanId, props.budget.id)
+    : null
+);
+const effectiveInterestRateFormatted: ComputedRef<string | null> = computed(() => {
+  if (typeof effectiveInterestRate.value !== 'number' || Number.isNaN(effectiveInterestRate.value)) {
+    return null;
+  }
+  const formatted = globalOptions.Percent(effectiveInterestRate.value * 100);
+  return formatted !== undefined ? formatted : `${(effectiveInterestRate.value * 100).toFixed(2)}%`;
+});
 const budgetName: ComputedRef<string> = computed(() => state.getBudgetName(props.budget.id));
 const header: ComputedRef<string> = computed(() => state.budgetCardGraphConfig.header(props.viewedLoanId));
 
@@ -122,11 +134,22 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       label: `Total Paid${globalOptions.cymSuffix}`,
       value: budgetTotalPaid.value,
     },
-    {
-      label: 'Amount',
-      value: budgetAmount.value,
-    },
   ];
+
+  if (effectiveInterestRateFormatted.value !== null) {
+    rows.push({
+      label: `Effective Interest Rate${globalOptions.cymSuffix}`,
+      value: effectiveInterestRateFormatted.value,
+      tooltip: showPaymentWorthAtPayoff.value
+        ? 'Equivalent real (CYM) APR over the baseline payoff term for this budget\'s inflation-adjusted total cost'
+        : 'Equivalent APR over the baseline payoff term that would produce the same total interest paid',
+    });
+  }
+
+  rows.push({
+    label: 'Amount',
+    value: budgetAmount.value,
+  });
 
   if (showPaymentWorthAtPayoff.value) {
     rows.push({

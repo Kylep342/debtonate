@@ -207,5 +207,44 @@ describe('BudgetCard Component (Debtonate)', () => {
     const expectedReal = globalOptions.Money(globalOptions.deflate(mockBudget.absolute, 120));
     expect(wrapper.text()).toContain(`${expectedReal}/month`);
   });
+
+  it('renders Effective Interest Rate in nominal and CYM modes when available', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    store.loans = [{ id: 'loan1' }] as any;
+    vi.spyOn(store, 'getBudgetName').mockReturnValue('Debt Budget 1');
+    vi.spyOn(store, 'getPaymentSchedule').mockReturnValue({
+      lifetimePrincipal: 10000,
+      lifetimeInterest: 1600,
+      amortizationSchedule: new Array(60).fill({}),
+    } as any);
+    vi.spyOn(store, 'getEffectiveInterestRate').mockReturnValue(0.0625);
+    (store as any).budgetCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockLoanId]: { [mockBudget.id]: [] } };
+
+    const wrapper = mount(BudgetCard, {
+      props: {
+        budget: mockBudget as any,
+        viewedLoanId: mockLoanId,
+      },
+      global: globalConfig,
+    });
+
+    expect(wrapper.text()).toContain('Effective Interest Rate');
+    expect(wrapper.text()).toContain('6.25%');
+
+    const metricLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(metricLabels[0]).toContain('Total Paid');
+    expect(metricLabels[1]).toBe('Effective Interest Rate');
+
+    globalOptions.setInflationFactor(3);
+    globalOptions.toggleDeflateAllMoney();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Effective Interest Rate (CYM)');
+  });
 });
 

@@ -117,6 +117,22 @@ const steadyStateLabel: ComputedRef<string> = computed(() =>
   `Steady-State Withdrawal${cymSuffix.value}`
 );
 
+const effectiveGrowthRate: ComputedRef<number | null> = computed(() => {
+  void isCareerPhase.value;
+  void cymSuffix.value;
+  return state.instruments.length && typeof state.getEffectiveGrowthRate === 'function'
+    ? state.getEffectiveGrowthRate(props.viewedInstrumentId, props.budget.id)
+    : null;
+});
+
+const effectiveGrowthRateFormatted: ComputedRef<string | null> = computed(() => {
+  if (typeof effectiveGrowthRate.value !== 'number' || Number.isNaN(effectiveGrowthRate.value)) {
+    return null;
+  }
+  const formatted = globalOptions.Percent(effectiveGrowthRate.value * 100);
+  return formatted !== undefined ? formatted : `${(effectiveGrowthRate.value * 100).toFixed(2)}%`;
+});
+
 const crossoverPoint = computed(() => {
   if (!isCareerPhase.value) return null;
   return state.getCrossoverPoint?.(props.viewedInstrumentId, props.budget.id) || null;
@@ -226,11 +242,22 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       label: netWorthLabel.value,
       value: budgetNetWorth.value,
     },
-    {
-      label: 'Amount',
-      value: budgetAmount.value,
-    },
   ];
+
+  if (effectiveGrowthRateFormatted.value !== null) {
+    rows.push({
+      label: `Effective Growth Rate${cymSuffix.value}`,
+      value: effectiveGrowthRateFormatted.value,
+      tooltip: isCareerPhase.value
+        ? `Realized annualized money-weighted return (IRR) across contributions and growth${cymSuffix.value ? ' in real (CYM) dollars' : ''}`
+        : `Realized annualized money-weighted return (IRR) across retirement drawdowns and growth${cymSuffix.value ? ' in real (CYM) dollars' : ''}`,
+    });
+  }
+
+  rows.push({
+    label: 'Amount',
+    value: budgetAmount.value,
+  });
 
   if (isCareerPhase.value && !isDefault.value && appreciationDelta.value) {
     rows.push({

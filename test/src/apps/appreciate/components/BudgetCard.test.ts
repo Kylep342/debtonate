@@ -429,5 +429,52 @@ describe('BudgetCard Component (Appreciate)', () => {
     retButtons[2].onClick();
     expect(store.deleteWithdrawalBudget).toHaveBeenCalledWith('b1');
   });
+
+  it('renders Effective Growth Rate across both Career and Retirement phases with CYM support', async () => {
+    const store = useAppreciateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    store.viewPhase = constants.PHASE_CAREER;
+    store.instruments = [{ id: 'inst1' }] as any;
+    vi.mocked(store.getBudgetName).mockReturnValue('Career Budget 1');
+    vi.mocked(store.getWithdrawalBudgetName).mockReturnValue('Retirement Spend 1');
+    vi.mocked(store.getContributionSchedule).mockReturnValue({
+      lifetimeContribution: 10000,
+      lifetimeGrowth: 5000,
+      amortizationSchedule: [{ currentBalance: 15000, period: 120 }],
+    } as any);
+    vi.mocked(store.getWithdrawalSchedule).mockReturnValue({
+      lifetimeWithdrawal: 8000,
+      lifetimeGrowth: 3000,
+      amortizationSchedule: [{ currentBalance: 10000, period: 240 }],
+    } as any);
+    vi.mocked(store.getEffectiveGrowthRate).mockReturnValue(0.0715);
+    vi.mocked(globalOptions.Percent).mockImplementation((v: any) => `${Number(v).toFixed(2)}%`);
+    (store as any).budgetCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockInstrumentId]: { [mockBudget.id]: [] } };
+
+    const careerWrapper = mount(BudgetCard, {
+      props: {
+        budget: mockBudget as any,
+        viewedInstrumentId: mockInstrumentId,
+      },
+      global: getGlobalConfig(),
+    });
+
+    expect(careerWrapper.text()).toContain('Effective Growth Rate');
+    expect(careerWrapper.text()).toContain('7.15%');
+
+    const metricLabels = careerWrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(metricLabels[0]).toContain('Retirement Balance');
+    expect(metricLabels[1]).toBe('Effective Growth Rate');
+
+    // Switch to Retirement + CYM mode
+    store.viewPhase = constants.PHASE_RETIREMENT;
+    (globalOptions as any).cymSuffix = ' (CYM)';
+    vi.mocked(store.getEffectiveGrowthRate).mockReturnValue(0.0412);
+    await careerWrapper.vm.$nextTick();
+
+    expect(careerWrapper.text()).toContain('Effective Growth Rate (CYM)');
+    expect(careerWrapper.text()).toContain('4.12%');
+  });
 });
 
