@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import constants from '@/apps/shared/constants/constants';
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 </script>
@@ -27,7 +28,7 @@ const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
       </div>
       <div :class="['flex-1', 'text-right']">
         <a
-          href="https://forms.gle/5hdgxA4jKGQA5U8J9"
+          :href="constants.BUG_FORM_LINK"
           target="_blank"
           class="hover:underline"
         >report a bug</a>
