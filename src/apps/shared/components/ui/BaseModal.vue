@@ -115,8 +115,16 @@ const useFlexFillLayout = computed(() =>
     >
       <base-card
         :class="['overflow-hidden', 'flex-1', 'flex', 'flex-col', 'min-h-0', 'h-full', 'w-full', 'max-w-full', 'bg-transparent', 'shadow-none']"
-        :body-classes="['p-0', 'overflow-y-auto', 'overflow-x-hidden', 'flex-1', 'min-h-0', 'w-full', 'max-w-full']"
-        style="-webkit-overflow-scrolling: touch;"
+        :body-classes="[
+          'p-0',
+          useFlexFillLayout ? 'overflow-y-hidden' : 'overflow-y-auto',
+          'overflow-x-hidden',
+          'overscroll-y-contain',
+          'flex-1',
+          'min-h-0',
+          'w-full',
+          'max-w-full',
+        ]"
       >
         <template #cardTitle>
           <header

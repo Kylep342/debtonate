@@ -146,9 +146,16 @@ dialog.modal .modal-box.modal-composite-share,
   height: min(85dvh, 26rem);
 }
 
+/* Isolate modal scrolling from full-screen dialog backdrop blur to prevent scroll jank */
+dialog.modal .modal-box {
+  contain: layout paint;
+  isolation: isolate;
+}
+
 /* Compact details layout (short viewports such as docked browser devtools, mobile landscape,
-   and narrow mobile portrait): allow the details subHeader and body cards to scroll together
-   while bounding embedded tables so sticky headers/footers never collide and rows stay readable */
+   and narrow mobile portrait): use .card-body as the single vertical scroll container so
+   scrolling stays smooth with zero nested scroll-chaining or bounce, while tables keep
+   horizontal scrolling at their full natural height */
 .modal-details-compact .modal-body-content,
 .modal-details-compact .modal-body-content > div,
 .modal-details-compact .modal-body-content > div > div,
@@ -159,13 +166,17 @@ dialog.modal .modal-box.modal-composite-share,
 }
 
 .modal-details-compact .details-table-scroll {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  height: auto;
   min-height: 0;
-  max-height: clamp(12.5rem, 62vh, 32rem);
-  max-height: clamp(12.5rem, 62dvh, 32rem);
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
 }
 
-@media (max-height: 759px), (max-width: 639px) {
+@media (max-height: 679px), (max-width: 639px) {
   dialog.modal .modal-box.modal-details-flex .modal-body-content,
   dialog.modal .modal-box.modal-details-flex .modal-body-content > div,
   dialog.modal .modal-box.modal-details-flex .modal-body-content > div > div,
@@ -176,10 +187,14 @@ dialog.modal .modal-box.modal-composite-share,
   }
 
   dialog.modal .modal-box.modal-details-flex .details-table-scroll {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
+    height: auto;
     min-height: 0;
-    max-height: clamp(12.5rem, 62vh, 32rem);
-    max-height: clamp(12.5rem, 62dvh, 32rem);
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    overscroll-behavior-y: auto;
   }
 }
 

@@ -116,7 +116,7 @@ const handleExportJson = (): void => {
         </base-button>
       </div>
     </div>
-    <div :class="['details-table-scroll', 'justifyCenter', 'flex-1', 'min-h-0', 'overflow-y-auto', 'overflow-x-auto', 'rounded-xl', 'border', 'border-base-content/10']">
+    <div :class="['details-table-scroll', 'justifyCenter', 'flex-1', 'min-h-0', 'overflow-y-auto', 'overflow-x-auto', 'overscroll-contain', 'rounded-xl', 'border', 'border-base-content/10']">
       <base-table :class="['table-sm']">
         <template #header>
           <thead>

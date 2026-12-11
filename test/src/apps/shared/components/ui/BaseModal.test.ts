@@ -214,9 +214,10 @@ describe('BaseModal Component', () => {
       global: { components: { BaseCard } },
     });
 
-    // Normal desktop viewport: pinned subHeader outside card-body, flex-fill body
+    // Normal desktop viewport: pinned subHeader outside card-body, flex-fill body with single scroll container
     expect(wrapper.find('.modal-box').classes()).toContain('modal-details-flex');
     expect(wrapper.find('.modal-box').classes()).not.toContain('modal-details-compact');
+    expect(wrapper.find('.card-body').classes()).toContain('overflow-y-hidden');
     expect(wrapper.find('.card-body .details-ribbon').exists()).toBe(false);
     expect(wrapper.find('.details-ribbon').exists()).toBe(true);
     expect(wrapper.find('.modal-body-content').classes()).toContain('flex-1');
@@ -228,6 +229,8 @@ describe('BaseModal Component', () => {
     await nextTick();
 
     expect(wrapper.find('.modal-box').classes()).toContain('modal-details-compact');
+    expect(wrapper.find('.card-body').classes()).toContain('overflow-y-auto');
+    expect(wrapper.find('.card-body').classes()).toContain('overscroll-y-contain');
     expect(wrapper.find('.card-body .modal-scrollable-subheader .details-ribbon').exists()).toBe(true);
     expect(wrapper.find('.modal-body-content').classes()).toContain('shrink-0');
     expect(wrapper.find('.modal-body-content').classes()).not.toContain('flex-1');
@@ -241,6 +244,7 @@ describe('BaseModal Component', () => {
     await nextTick();
 
     expect(wrapper.find('.modal-box').classes()).toContain('modal-details-compact');
+    expect(wrapper.find('.card-body').classes()).toContain('overflow-y-auto');
     expect(wrapper.find('.card-body .modal-scrollable-subheader .details-ribbon').exists()).toBe(true);
     expect(wrapper.find('header').classes()).toContain('py-2.5');
 
@@ -251,6 +255,7 @@ describe('BaseModal Component', () => {
     await nextTick();
 
     expect(wrapper.find('.modal-box').classes()).not.toContain('modal-details-compact');
+    expect(wrapper.find('.card-body').classes()).toContain('overflow-y-hidden');
     expect(wrapper.find('.card-body .details-ribbon').exists()).toBe(false);
     expect(wrapper.find('.modal-body-content').classes()).toContain('flex-1');
   });

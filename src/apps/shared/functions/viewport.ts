@@ -148,7 +148,7 @@ export function clampAnchorTooltipPosition(
 }
 
 export const COMPACT_MODAL_MAX_WIDTH = 640;
-export const COMPACT_MODAL_MAX_HEIGHT = 760;
+export const COMPACT_MODAL_MAX_HEIGHT = 680;
 
 /**
  * Reactive breakpoint utility tracking both viewport width and height

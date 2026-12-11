@@ -522,7 +522,7 @@ const handleExportJson = (): void => {
     </div>
 
     <!-- Dynamic Crosstab Table -->
-    <div class="details-table-scroll overflow-x-auto overflow-y-auto flex-1 min-h-0 rounded-xl border border-base-content/10">
+    <div class="details-table-scroll overflow-x-auto overflow-y-auto overscroll-contain flex-1 min-h-0 rounded-xl border border-base-content/10">
       <table class="table table-sm table-zebra table-pin-rows w-full text-xs sm:text-sm">
         <thead class="bg-base-200/60">
           <tr>
