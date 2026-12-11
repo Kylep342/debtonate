@@ -111,6 +111,27 @@ dialog.modal .modal-box.modal-details-box,
   min-height: min(88vh, 52rem);
   max-height: min(94vh, 64rem);
   height: min(92vh, 62rem);
+  min-height: min(88dvh, 52rem);
+  max-height: min(94dvh, 64rem);
+  height: min(92dvh, 62rem);
+}
+
+@media (max-height: 600px) {
+  dialog.modal .modal-box.modal-composite-details,
+  .sm\:modal-middle :where(.modal-box).modal-composite-details,
+  .modal-middle :where(.modal-box).modal-composite-details,
+  .modal-bottom :where(.modal-box).modal-composite-details,
+  dialog.modal .modal-box.modal-details-box,
+  .sm\:modal-middle :where(.modal-box).modal-details-box,
+  .modal-middle :where(.modal-box).modal-details-box,
+  .modal-bottom :where(.modal-box).modal-details-box {
+    min-height: min(94vh, 52rem);
+    max-height: min(96vh, 64rem);
+    height: min(95vh, 62rem);
+    min-height: min(94dvh, 52rem);
+    max-height: min(96dvh, 64rem);
+    height: min(95dvh, 62rem);
+  }
 }
 
 dialog.modal .modal-box.modal-composite-share,
@@ -120,6 +141,46 @@ dialog.modal .modal-box.modal-composite-share,
   min-height: min(75vh, 24rem);
   max-height: min(90vh, 28rem);
   height: min(85vh, 26rem);
+  min-height: min(75dvh, 24rem);
+  max-height: min(90dvh, 28rem);
+  height: min(85dvh, 26rem);
+}
+
+/* Compact details layout (short viewports such as docked browser devtools, mobile landscape,
+   and narrow mobile portrait): allow the details subHeader and body cards to scroll together
+   while bounding embedded tables so sticky headers/footers never collide and rows stay readable */
+.modal-details-compact .modal-body-content,
+.modal-details-compact .modal-body-content > div,
+.modal-details-compact .modal-body-content > div > div,
+.modal-details-compact .details-card {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.modal-details-compact .details-table-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: clamp(12.5rem, 62vh, 32rem);
+  max-height: clamp(12.5rem, 62dvh, 32rem);
+}
+
+@media (max-height: 759px), (max-width: 639px) {
+  dialog.modal .modal-box.modal-details-flex .modal-body-content,
+  dialog.modal .modal-box.modal-details-flex .modal-body-content > div,
+  dialog.modal .modal-box.modal-details-flex .modal-body-content > div > div,
+  dialog.modal .modal-box.modal-details-flex .details-card {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  dialog.modal .modal-box.modal-details-flex .details-table-scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: clamp(12.5rem, 62vh, 32rem);
+    max-height: clamp(12.5rem, 62dvh, 32rem);
+  }
 }
 
 /* Ensure modal card-body adheres to flex-1 and min-h-0 so actions footer is never pushed out */

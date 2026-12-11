@@ -1,6 +1,6 @@
 import { createTestingPinia } from '@pinia/testing';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { nextTick } from 'vue';
 import { setActivePinia } from 'pinia';
 
@@ -36,6 +36,8 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
   };
 
   beforeEach(() => {
+    vi.stubGlobal('innerWidth', 1024);
+    vi.stubGlobal('innerHeight', 768);
     const pinia = createTestingPinia({
       createSpy: vi.fn,
       stubActions: false,
@@ -49,6 +51,10 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
       },
     });
     setActivePinia(pinia);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   const globalConfig = {
@@ -237,5 +243,53 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
 
     const expected = globalOptions.Money(globalOptions.deflate(mockBudget.absolute, 60));
     expect(wrapper.text()).toContain(`Worth ${expected}/mo at payoff (CYM)`);
+  });
+
+  it('adapts Amortization Schedule and Comparative Analysis cleanly for short devtools and mobile landscape viewports', async () => {
+    const store = useDebtonateCoreStore();
+    vi.mocked(store.getBudget).mockReturnValue(mockBudget as any);
+    vi.mocked(store.getBudgetName).mockReturnValue('Budget 1');
+    vi.mocked(store.getLoan).mockReturnValue(mockLoan as any);
+    vi.mocked(store.getLoanName).mockReturnValue('All Loans');
+    vi.mocked(store.getPaymentSchedule).mockReturnValue({
+      lifetimeInterest: 2000n,
+      lifetimePrincipal: 20000n,
+      amortizationSchedule: [
+        { period: 1, interest: 100, principal: 400, principalRemaining: 19600 },
+      ],
+    } as any);
+    vi.mocked(store.getLoanComparativeAnalysis).mockReturnValue({
+      'Total Interest': { b1: '$2,000' },
+      'Periods to Payoff': { b1: '48' },
+    });
+
+    // Simulate mobile landscape / docked browser devtools short viewport (844x390)
+    vi.stubGlobal('innerWidth', 844);
+    vi.stubGlobal('innerHeight', 390);
+
+    const wrapper = mount(BudgetDetailsPanel, {
+      props: { id: 'budgetDetailsPanel' },
+      global: globalConfig,
+    });
+    await nextTick();
+
+    // Compact mode moves stat ribbon and tabs into the scrollable card-body
+    expect(wrapper.find('.modal-box').classes()).toContain('modal-details-compact');
+    expect(wrapper.find('.card-body .modal-scrollable-subheader .tabs-boxed').exists()).toBe(true);
+    expect(wrapper.find('.modal-body-content').classes()).toContain('shrink-0');
+
+    // Amortization Schedule DataTable renders semantic details-card & details-table-scroll hooks
+    expect(wrapper.find('.details-card').exists()).toBe(true);
+    expect(wrapper.find('.details-table-scroll').exists()).toBe(true);
+
+    // Switch to Comparative Analysis tab inside compact mode
+    const tabs = wrapper.findAll('.tabs-boxed button');
+    await tabs[1].trigger('click');
+    await nextTick();
+
+    expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(true);
+    expect(wrapper.find('.details-card').exists()).toBe(true);
+    expect(wrapper.find('.details-table-scroll').exists()).toBe(true);
+    expect(wrapper.text()).toContain('All Loans - Budget Comparison');
   });
 });

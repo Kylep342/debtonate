@@ -426,7 +426,7 @@ const handleExportJson = (): void => {
 </script>
 
 <template>
-  <div class="card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4 flex flex-col gap-3 flex-1 min-h-0">
+  <div class="details-card card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4 flex flex-col gap-3 flex-1 min-h-0">
     <!-- Header with Title, Subtitle, and Controls -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
       <div class="min-w-0">
@@ -522,7 +522,7 @@ const handleExportJson = (): void => {
     </div>
 
     <!-- Dynamic Crosstab Table -->
-    <div class="overflow-x-auto overflow-y-auto flex-1 min-h-0 rounded-xl border border-base-content/10">
+    <div class="details-table-scroll overflow-x-auto overflow-y-auto flex-1 min-h-0 rounded-xl border border-base-content/10">
       <table class="table table-sm table-zebra table-pin-rows w-full text-xs sm:text-sm">
         <thead class="bg-base-200/60">
           <tr>

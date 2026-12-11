@@ -1,10 +1,13 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { nextTick } from 'vue';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 
 describe('BaseModal Component', () => {
   beforeEach(() => {
+    vi.stubGlobal('innerWidth', 1024);
+    vi.stubGlobal('innerHeight', 768);
     // We need to patch the global HTMLDialogElement prototype because JSDOM doesn't support it
     if (!HTMLDialogElement.prototype.showModal) {
       HTMLDialogElement.prototype.showModal = vi.fn();
@@ -12,6 +15,10 @@ describe('BaseModal Component', () => {
     if (!HTMLDialogElement.prototype.close) {
       HTMLDialogElement.prototype.close = vi.fn();
     }
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('renders correctly with slots', () => {
@@ -186,5 +193,90 @@ describe('BaseModal Component', () => {
     expect(detailsInner.classes()).toContain('flex-1');
     expect(detailsInner.classes()).toContain('min-h-0');
     expect(detailsInner.classes()).not.toContain('shrink-0');
+  });
+
+  it('switches flex-fill details modals into compact unified-scroll layout on short or mobile viewports', async () => {
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+
+    const wrapper = mount(BaseModal, {
+      props: {
+        id: 'responsive-details-modal',
+        compositeSize: 'details',
+        bodyClasses: ['p-2.5', 'sm:p-4', 'flex', 'flex-col'],
+      },
+      slots: {
+        header: '<h2>Budget Details</h2>',
+        subHeader: '<div class="details-ribbon">Stats & Tabs</div>',
+        body: '<div class="details-table-host">Table</div>',
+        actions: '<button>Done</button>',
+      },
+      global: { components: { BaseCard } },
+    });
+
+    // Normal desktop viewport: pinned subHeader outside card-body, flex-fill body
+    expect(wrapper.find('.modal-box').classes()).toContain('modal-details-flex');
+    expect(wrapper.find('.modal-box').classes()).not.toContain('modal-details-compact');
+    expect(wrapper.find('.card-body .details-ribbon').exists()).toBe(false);
+    expect(wrapper.find('.details-ribbon').exists()).toBe(true);
+    expect(wrapper.find('.modal-body-content').classes()).toContain('flex-1');
+    expect(wrapper.find('.modal-body-content').classes()).not.toContain('shrink-0');
+
+    // Opening browser console reduces viewport height (e.g. 1440x450)
+    vi.stubGlobal('innerHeight', 450);
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+
+    expect(wrapper.find('.modal-box').classes()).toContain('modal-details-compact');
+    expect(wrapper.find('.card-body .modal-scrollable-subheader .details-ribbon').exists()).toBe(true);
+    expect(wrapper.find('.modal-body-content').classes()).toContain('shrink-0');
+    expect(wrapper.find('.modal-body-content').classes()).not.toContain('flex-1');
+    expect(wrapper.find('header').classes()).toContain('py-1.5');
+    expect(wrapper.find('.card-actions').classes()).toContain('py-1.5');
+
+    // Narrow mobile portrait viewport (e.g. 390x844) also uses compact unified-scroll layout
+    vi.stubGlobal('innerWidth', 390);
+    vi.stubGlobal('innerHeight', 844);
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+
+    expect(wrapper.find('.modal-box').classes()).toContain('modal-details-compact');
+    expect(wrapper.find('.card-body .modal-scrollable-subheader .details-ribbon').exists()).toBe(true);
+    expect(wrapper.find('header').classes()).toContain('py-2.5');
+
+    // Restoring full desktop viewport returns to pinned subHeader split layout
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+
+    expect(wrapper.find('.modal-box').classes()).not.toContain('modal-details-compact');
+    expect(wrapper.find('.card-body .details-ribbon').exists()).toBe(false);
+    expect(wrapper.find('.modal-body-content').classes()).toContain('flex-1');
+  });
+
+  it('keeps subHeader pinned for non-flex scrolling details modals (e.g. Glossary) even on short viewports', async () => {
+    vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 420);
+
+    const wrapper = mount(BaseModal, {
+      props: {
+        id: 'glossary-modal',
+        compositeSize: 'details',
+        bodyClasses: ['p-3', 'sm:p-4'],
+      },
+      slots: {
+        header: '<h3>Glossary</h3>',
+        subHeader: '<input class="glossary-search" />',
+        body: '<div class="glossary-list">Entries</div>',
+      },
+      global: { components: { BaseCard } },
+    });
+
+    await nextTick();
+
+    expect(wrapper.find('.modal-box').classes()).not.toContain('modal-details-compact');
+    expect(wrapper.find('.card-body .glossary-search').exists()).toBe(false);
+    expect(wrapper.find('.glossary-search').exists()).toBe(true);
   });
 });

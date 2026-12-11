@@ -1,13 +1,17 @@
+import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { ref } from 'vue';
+import { defineComponent, nextTick, ref } from 'vue';
 
 import {
+  COMPACT_MODAL_MAX_HEIGHT,
+  COMPACT_MODAL_MAX_WIDTH,
   clampAnchorTooltipPosition,
   clampTooltipPosition,
   fillHeight,
   fillWidth,
   isElementClipped,
   smartTransform,
+  useBreakpoint,
 } from '@/apps/shared/functions/viewport';
 
 describe('viewport module', () => {
@@ -205,6 +209,109 @@ describe('viewport module', () => {
         { width: 240, height: 40 }
       );
       expect(pos).toEqual({ left: 772, top: 704 });
+    });
+  });
+
+  describe('useBreakpoint', () => {
+    const createHost = () =>
+      defineComponent({
+        setup() {
+          return useBreakpoint();
+        },
+        template: '<div />',
+      });
+
+    it('tracks width, height, and compact modal viewport across desktop, docked devtools, and mobile sizes', async () => {
+      vi.stubGlobal('innerWidth', 1440);
+      vi.stubGlobal('innerHeight', 900);
+
+      const wrapper = mount(createHost());
+      const vm = wrapper.vm as any;
+
+      expect(vm.width).toBe(1440);
+      expect(vm.height).toBe(900);
+      expect(vm.isDesktop).toBe(true);
+      expect(vm.isTablet).toBe(false);
+      expect(vm.isMobile).toBe(false);
+      expect(vm.isShortViewport).toBe(false);
+      expect(vm.isCompactModalViewport).toBe(false);
+
+      // Docked browser console at bottom: wide desktop width, short height
+      vi.stubGlobal('innerHeight', 450);
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+
+      expect(vm.height).toBe(450);
+      expect(vm.isDesktop).toBe(true);
+      expect(vm.isShortViewport).toBe(true);
+      expect(vm.isCompactModalViewport).toBe(true);
+
+      // Mobile landscape projection
+      vi.stubGlobal('innerWidth', 844);
+      vi.stubGlobal('innerHeight', 390);
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+
+      expect(vm.isTablet).toBe(true);
+      expect(vm.isShortViewport).toBe(true);
+      expect(vm.isCompactModalViewport).toBe(true);
+
+      // Mobile portrait: tall enough height, narrow width (< COMPACT_MODAL_MAX_WIDTH)
+      vi.stubGlobal('innerWidth', COMPACT_MODAL_MAX_WIDTH - 1);
+      vi.stubGlobal('innerHeight', COMPACT_MODAL_MAX_HEIGHT + 100);
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+
+      expect(vm.isMobile).toBe(true);
+      expect(vm.isShortViewport).toBe(false);
+      expect(vm.isCompactModalViewport).toBe(true);
+
+      // Restore full desktop
+      vi.stubGlobal('innerWidth', 1280);
+      vi.stubGlobal('innerHeight', COMPACT_MODAL_MAX_HEIGHT);
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+
+      expect(vm.isShortViewport).toBe(false);
+      expect(vm.isCompactModalViewport).toBe(false);
+
+      wrapper.unmount();
+    });
+
+    it('respects visualViewport height updates and removes listeners on unmount', async () => {
+      const listeners: Record<string, Set<() => void>> = {};
+      const mockVisualViewport = {
+        height: 410,
+        addEventListener: vi.fn((evt: string, cb: () => void) => {
+          listeners[evt] = listeners[evt] || new Set();
+          listeners[evt].add(cb);
+        }),
+        removeEventListener: vi.fn((evt: string, cb: () => void) => {
+          listeners[evt]?.delete(cb);
+        }),
+      };
+
+      vi.stubGlobal('innerWidth', 1024);
+      vi.stubGlobal('innerHeight', 800);
+      vi.stubGlobal('visualViewport', mockVisualViewport);
+
+      const wrapper = mount(createHost());
+      const vm = wrapper.vm as any;
+
+      expect(vm.height).toBe(410);
+      expect(vm.isShortViewport).toBe(true);
+      expect(vm.isCompactModalViewport).toBe(true);
+
+      mockVisualViewport.height = 790;
+      listeners.resize?.forEach((cb) => cb());
+      await nextTick();
+
+      expect(vm.height).toBe(790);
+      expect(vm.isShortViewport).toBe(false);
+      expect(vm.isCompactModalViewport).toBe(false);
+
+      wrapper.unmount();
+      expect(mockVisualViewport.removeEventListener).toHaveBeenCalledWith('resize', expect.any(Function));
     });
   });
 });

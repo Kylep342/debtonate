@@ -147,32 +147,57 @@ export function clampAnchorTooltipPosition(
   return { left, top };
 }
 
+export const COMPACT_MODAL_MAX_WIDTH = 640;
+export const COMPACT_MODAL_MAX_HEIGHT = 760;
+
 /**
- * Reactive breakpoint utility
+ * Reactive breakpoint utility tracking both viewport width and height
+ * (including visualViewport changes such as mobile toolbars, keyboards,
+ * and docked browser developer tools).
  */
 export function useBreakpoint() {
-  const width = ref(typeof window !== 'undefined' ? window.innerWidth : 1024);
+  const getViewportWidth = () => (typeof window !== 'undefined' ? window.innerWidth : 1024);
+  const getViewportHeight = () => {
+    if (typeof window === 'undefined') return 768;
+    const vvHeight = window.visualViewport?.height;
+    return typeof vvHeight === 'number' && vvHeight > 0
+      ? Math.min(window.innerHeight, Math.round(vvHeight))
+      : window.innerHeight;
+  };
 
-  const updateWidth = () => {
-    width.value = window.innerWidth;
+  const width = ref(getViewportWidth());
+  const height = ref(getViewportHeight());
+
+  const updateViewport = () => {
+    width.value = getViewportWidth();
+    height.value = getViewportHeight();
   };
 
   onMounted(() => {
-    window.addEventListener('resize', updateWidth);
+    window.addEventListener('resize', updateViewport);
+    window.visualViewport?.addEventListener('resize', updateViewport);
   });
 
   onUnmounted(() => {
-    window.removeEventListener('resize', updateWidth);
+    window.removeEventListener('resize', updateViewport);
+    window.visualViewport?.removeEventListener('resize', updateViewport);
   });
 
   const isMobile = computed(() => width.value < 768);
   const isTablet = computed(() => width.value >= 768 && width.value < 1024);
   const isDesktop = computed(() => width.value >= 1024);
+  const isShortViewport = computed(() => height.value < COMPACT_MODAL_MAX_HEIGHT);
+  const isCompactModalViewport = computed(
+    () => width.value < COMPACT_MODAL_MAX_WIDTH || height.value < COMPACT_MODAL_MAX_HEIGHT
+  );
 
   return {
     width,
+    height,
     isMobile,
     isTablet,
-    isDesktop
+    isDesktop,
+    isShortViewport,
+    isCompactModalViewport,
   };
 }
