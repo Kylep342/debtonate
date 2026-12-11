@@ -23,8 +23,8 @@ const createButton: ComputedRef<Button> = computed(() => ({
 <template>
   <base-card
     :id="panelId"
-    :class="['bg-base-100', 'w-90', 'min-w-90', 'shrink-0', 'flex-none', 'h-full', 'min-h-0', 'flex', 'flex-col', 'max-w-full']"
-    :body-classes="['p-2', 'md:px-3', 'overflow-hidden', 'flex', 'flex-col', 'flex-1', 'min-h-0', 'w-full', 'max-w-full']"
+    :class="['bg-base-100', 'rounded-none', 'lg:border-r', 'lg:border-base-content/15', 'w-90', 'min-w-90', 'shrink-0', 'flex-none', 'h-full', 'min-h-0', 'flex', 'flex-col', 'max-w-full']"
+    :body-classes="['p-0', 'overflow-hidden', 'flex', 'flex-col', 'flex-1', 'min-h-0', 'w-full', 'max-w-full']"
   >
     <template #cardTitle>
       <ManagementPanel
@@ -36,10 +36,10 @@ const createButton: ComputedRef<Button> = computed(() => ({
     </template>
     <template #cardBody>
       <div
-        :class="['border-r', 'border-base-content/15', 'overflow-y-auto', 'overflow-x-hidden', 'flex-1', 'min-h-0', 'w-full', 'max-w-full', 'pr-1']"
+        :class="['overflow-y-auto', 'overflow-x-hidden', 'flex-1', 'min-h-0', 'w-full', 'max-w-full', 'p-2', 'md:p-3']"
         style="-webkit-overflow-scrolling: touch;"
       >
-        <ul class="w-full min-w-0 space-y-2.5 py-1">
+        <ul class="w-full min-w-0 space-y-2.5">
           <li
             v-for="item in items"
             :key="item.id"

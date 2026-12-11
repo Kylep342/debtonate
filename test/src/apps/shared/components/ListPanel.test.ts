@@ -44,7 +44,22 @@ describe('ListPanel Component', () => {
     expect(wrapper.classes()).toContain('w-90');
     expect(wrapper.classes()).toContain('min-w-90');
     expect(wrapper.classes()).toContain('shrink-0');
+    expect(wrapper.classes()).toContain('rounded-none');
+    expect(wrapper.classes()).toContain('lg:border-r');
+    expect(wrapper.classes()).toContain('lg:border-base-content/15');
     expect(wrapper.classes()).not.toContain('min-w-0');
+
+    // Panel body uses zero outer padding while scroll container applies symmetric padding so cards stay centered between dividing lines
+    const cardBody = wrapper.find('.card-body');
+    expect(cardBody.classes()).toContain('p-0');
+    expect(cardBody.classes()).not.toContain('p-4');
+
+    const scrollContainer = cardBody.find('div.overflow-y-auto');
+    expect(scrollContainer.exists()).toBe(true);
+    expect(scrollContainer.classes()).toContain('p-2');
+    expect(scrollContainer.classes()).toContain('md:p-3');
+    expect(scrollContainer.classes()).not.toContain('border-r');
+    expect(scrollContainer.classes()).not.toContain('pr-1');
 
     // Check buttons
     const buttons = wrapper.findAll('button');

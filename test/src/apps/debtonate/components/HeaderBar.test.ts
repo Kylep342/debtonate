@@ -51,6 +51,12 @@ describe('HeaderBar Component (Debtonate)', () => {
     expect(phaseMenu.props('classes')).toEqual(appMenu.props('classes'));
     expect(phaseMenu.props('align')).toBe(appMenu.props('align'));
 
+    const divider = wrapper.find('span[aria-hidden="true"]');
+    expect(divider.exists()).toBe(true);
+    expect(divider.classes()).toContain('w-0.5');
+    expect(divider.classes()).toContain('h-5');
+    expect(divider.text()).toBe('');
+
     const buttons = wrapper.findAll('button');
     expect(buttons.length).toBe(3);
     expect(buttons[0].text()).toBe(constants.NAME_DEBTONATE);
