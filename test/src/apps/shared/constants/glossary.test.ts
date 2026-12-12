@@ -119,7 +119,7 @@ describe('Financial Glossary & Filter Utility', () => {
     const segments = parseGlossaryText('Compare [[effectiveApr]] and [[avalanche|Avalanche]] with [[missingId|Fallback]].');
     expect(segments).toStrictEqual([
       { text: 'Compare ' },
-      { text: 'Effective APR (Weighted Portfolio APR)', targetId: 'effectiveApr' },
+      { text: 'Effective APR (Portfolio Baseline APR)', targetId: 'effectiveApr' },
       { text: ' and ' },
       { text: 'Avalanche', targetId: 'avalanche' },
       { text: ' with ' },

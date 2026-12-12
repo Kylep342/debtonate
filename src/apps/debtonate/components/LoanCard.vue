@@ -88,6 +88,12 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
     {
       label: 'Interest Rate',
       value: loanInterestRate.value,
+      ...(isTotals.value
+        ? {
+            tooltip:
+              'Equivalent fixed APR over the baseline payoff term that would produce the same nominal total interest across all loans',
+          }
+        : {}),
     },
     {
       label: 'Term',

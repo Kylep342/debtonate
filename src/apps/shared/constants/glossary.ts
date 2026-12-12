@@ -32,11 +32,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
   },
   {
     id: 'effectiveApr',
-    title: 'Effective APR (Weighted Portfolio APR)',
+    title: 'Effective APR (Portfolio Baseline APR)',
     category: 'debt',
-    definition: 'The Day-0 balance-weighted average [[interestRate|APR]] across all active loans on the All Loans card, before accounting for [[term|Loan Term]] or payoff order.',
-    formula: 'Weighted APR = ∑(Loan Balance_i * APR_i) ÷ Total Debt Balance',
-    strategyTip: 'Compare this starting average with each budget\'s [[effectiveInterestRate|Effective Interest Rate]] to see how extra payments and [[avalanche|Avalanche]] ordering lower your true borrowing rate.',
+    definition: 'The fixed [[interestRate|APR]] over your baseline payoff term that produces the same nominal [[totalPaid|Total Paid]] across all active loans on the All Loans card.',
+    formula: 'Total Paid ÷ Principal = (N * r) ÷ (1 - (1 + r)^(-N)); Effective APR = r * 12',
+    strategyTip: 'Matches your Minimum Budget\'s nominal [[effectiveInterestRate|Effective Interest Rate]] and serves as the break-even APR when evaluating a full-term debt consolidation or [[refinancing|Refinancing]] offer.',
   },
   {
     id: 'effectiveInterestRate',

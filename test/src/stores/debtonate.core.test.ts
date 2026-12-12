@@ -100,7 +100,11 @@ describe('Debtonate Core Store', () => {
     expect(state.totalMinPayment.toFixed(2)).toBe('3312.63');
     expect(state.totalPrincipal.toFixed(2)).toBe('351342.07');
     expect(state.totalCurrentBalance.toFixed(2)).toBe('343899.23');
-    expect(state.totalEffectiveInterestRate.toFixed(4)).toBe('0.0551');
+    expect(state.totalEffectiveInterestRate.toFixed(4)).toBe('0.0506');
+    expect(state.totalEffectiveInterestRate).toBeCloseTo(
+      state.getEffectiveInterestRate(constants.TOTALS, constants.DEFAULT)!,
+      10
+    );
     expect(state.totalFees).toBe(200);
   });
 
@@ -1466,9 +1470,12 @@ describe('Debtonate Core Store', () => {
       const singleExtraRate = state.getEffectiveInterestRate(houseLoan.id, highestBudget.id)!;
       expect(singleExtraRate).toBeLessThan(singleNominalRate);
 
-      // Multi-loan portfolio: higher budget lowers equivalent APR significantly
+      // Multi-loan portfolio: All Loans aggregate rate matches Minimum Budget baseline equivalent APR,
+      // and higher budget lowers equivalent APR significantly
       const defaultPortfolioRate = state.getEffectiveInterestRate(constants.TOTALS, constants.DEFAULT)!;
       const acceleratedPortfolioRate = state.getEffectiveInterestRate(constants.TOTALS, highestBudget.id)!;
+      expect(state.totalEffectiveInterestRate).toBeCloseTo(defaultPortfolioRate, 10);
+      expect(state.totalsAsALoan.annualRate).toBeCloseTo(defaultPortfolioRate, 10);
       expect(acceleratedPortfolioRate).toBeLessThan(defaultPortfolioRate);
 
       // Refinancing scenario uses scenario balance and baseline term
@@ -1483,11 +1490,26 @@ describe('Debtonate Core Store', () => {
       const refiRate = state.getEffectiveInterestRate(scenId, constants.DEFAULT)!;
       expect(refiRate * 100).toBeCloseTo(4.0, 1);
 
-      // CYM mode lowers equivalent APR by inflation drag
+      // CYM mode lowers budget effective APR by inflation drag while All Loans stays nominal
       globalOptions.setInflationFactor(3);
       globalOptions.toggleDeflateAllMoney();
       const realHouseRate = state.getEffectiveInterestRate(houseLoan.id, constants.DEFAULT)!;
+      const realPortfolioRate = state.getEffectiveInterestRate(constants.TOTALS, constants.DEFAULT)!;
       expect(realHouseRate).toBeLessThan(singleNominalRate - 0.025);
+      expect(realPortfolioRate).toBeLessThan(defaultPortfolioRate - 0.025);
+      expect(state.totalEffectiveInterestRate).toBeCloseTo(defaultPortfolioRate, 10);
+
+      // Single-loan portfolio recovers exact nominal APR; empty portfolio returns 0
+      globalOptions.toggleDeflateAllMoney();
+      state.loans = [houseLoan];
+      expect(state.totalEffectiveInterestRate * 100).toBeCloseTo(Number(houseLoan.annualRate) * 100, 1);
+      expect(state.totalEffectiveInterestRate).toBeCloseTo(
+        state.getEffectiveInterestRate(constants.TOTALS, constants.DEFAULT)!,
+        10
+      );
+
+      state.loans = [];
+      expect(state.totalEffectiveInterestRate).toBe(0);
 
       // Unknown loan returns null
       expect(state.getEffectiveInterestRate('missing-loan', constants.DEFAULT)).toBeNull();

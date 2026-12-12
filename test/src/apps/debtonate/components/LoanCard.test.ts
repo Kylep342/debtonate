@@ -6,6 +6,7 @@ import { setActivePinia } from 'pinia';
 import LoanCard from '@/apps/debtonate/components/LoanCard.vue';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import SummaryCard from '@/apps/shared/components/SummaryCard.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -110,6 +111,9 @@ describe('LoanCard Component (Debtonate)', () => {
 
     expect(totalsWrapper.find('.cardHeaderTitle + .badge').text()).toBe('Aggregate');
     expect(totalsWrapper.text()).toContain('Fees');
+    const totalsMetrics = totalsWrapper.findComponent(SummaryCard).props('metrics') as Array<{ label: string; tooltip?: string }>;
+    const totalsRateMetric = totalsMetrics.find((m) => m.label === 'Interest Rate');
+    expect(totalsRateMetric?.tooltip).toContain('Equivalent fixed APR over the baseline payoff term');
 
     const totalsMenu = totalsWrapper.findComponent(BaseMenu);
     expect(totalsMenu.props('buttons').length).toBe(2);

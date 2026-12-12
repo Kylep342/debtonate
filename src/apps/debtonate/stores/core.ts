@@ -333,18 +333,63 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     )
   );
 
-  const totalEffectiveInterestRate: ComputedRef<number> = computed(() =>
-    loans.value.reduce(
-      (weightedRate, loan) =>
-        weightedRate +
-        loan.annualRate * (loan.currentBalance / totalCurrentBalance.value),
-      0
-    )
-  );
-
   const totalFees: ComputedRef<number> = computed(() =>
     loans.value.reduce((totalFees, loan) => totalFees + loan.fees, 0)
   );
+
+  // Budgets
+  const monthlyBudgets: ComputedRef<MonthlyBudget[]> = computed(() =>
+    [...budgets.value, minimumBudget].map((budget) => ({
+      ...budget,
+      absolute: budget.relative + totalMinPayment.value,
+    }))
+  );
+
+  // Payments (nominal baseline and budget schedules)
+  const nominalPaymentBiScenarios: ComputedRef<
+    Record<string, paymentTypes.LoansPaymentSchedule>
+  > = computed(() => {
+    const scenarios: Record<string, paymentTypes.LoansPaymentSchedule> = {};
+    const biLoans = loans.value.map(toBigIntLoan);
+    const minRequiredBiPayment = biLoans.reduce(
+      (sum, biLoan) => sum + biLoan.minPayment,
+      0n
+    );
+    monthlyBudgets.value.forEach((budget) => {
+      const rawBiPayment = BigInt(Math.round(budget.absolute * 100));
+      const biPayment =
+        rawBiPayment < minRequiredBiPayment ? minRequiredBiPayment : rawBiPayment;
+      scenarios[budget.id] = payments.payLoans(
+        biLoans,
+        biPayment,
+        reducePayments.value,
+        0
+      );
+    });
+    return scenarios;
+  });
+
+  const totalEffectiveInterestRate: ComputedRef<number> = computed(() => {
+    const initialBalance = totalCurrentBalance.value;
+    if (!(initialBalance > 0)) {
+      return 0;
+    }
+    const nominalTotals =
+      nominalPaymentBiScenarios.value[constants.DEFAULT]?.[constants.TOTALS];
+    if (!nominalTotals) {
+      return 0;
+    }
+    const schedule = toFloatSinglePaymentSchedule(nominalTotals);
+    const baselinePeriods = schedule.amortizationSchedule.length;
+    return (
+      calculateEquivalentBaselineApr(
+        initialBalance,
+        schedule,
+        baselinePeriods,
+        constants.PERIODS_PER_YEAR
+      ) ?? 0
+    );
+  });
 
   // Loans
   const totalsAsALoan: ComputedRef<UIDebtLoan> = computed(() => ({
@@ -353,7 +398,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     annualRate: totalEffectiveInterestRate.value,
     periodsPerYear: totalMaxPeriodsPerYear.value,
     termInYears: totalMaxTermInYears.value,
-    periodicRate: totalEffectiveInterestRate.value / constants.PERIODS_PER_YEAR, // not implemented for Totals as a Loan (see notes.ts)
+    periodicRate: totalEffectiveInterestRate.value / constants.PERIODS_PER_YEAR,
     periods: totalMaxPeriods.value,
     minPayment: totalMinPayment.value,
     name: constants.NAME_TOTALS_AS_LOAN,
@@ -377,14 +422,6 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     });
     return list;
   });
-
-  // Budgets
-  const monthlyBudgets: ComputedRef<MonthlyBudget[]> = computed(() =>
-    [...budgets.value, minimumBudget].map((budget) => ({
-      ...budget,
-      absolute: budget.relative + totalMinPayment.value,
-    }))
-  );
 
   // Refinancing
   const refinancingSchedules: ComputedRef<
@@ -624,23 +661,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       : 'Refinancing'
   );
 
-  // Payments
-  const nominalPaymentBiScenarios: ComputedRef<
-    Record<string, paymentTypes.LoansPaymentSchedule>
-  > = computed(() => {
-    const scenarios: Record<string, paymentTypes.LoansPaymentSchedule> = {};
-    monthlyBudgets.value.forEach((budget) => {
-      const biLoans = loans.value.map(toBigIntLoan);
-      scenarios[budget.id] = payments.payLoans(
-        biLoans,
-        BigInt(Math.round(budget.absolute * 100)),
-        reducePayments.value,
-        0
-      );
-    });
-    return scenarios;
-  });
-
+  // Payment scenarios (deflated when CYM mode is enabled)
   const paymentScenarios: ComputedRef<Record<string, PaymentScenario>> = computed(
     () => {
       const scenarios: Record<string, PaymentScenario> = {};
