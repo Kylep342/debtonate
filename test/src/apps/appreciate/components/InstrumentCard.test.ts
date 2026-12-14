@@ -22,12 +22,15 @@ describe('InstrumentCard Component (Appreciate)', () => {
   };
   const mockBudgetId = 'budget1';
 
+  let pinia: ReturnType<typeof createTestingPinia>;
+
   beforeEach(() => {
-    const pinia = createTestingPinia({ createSpy: vi.fn });
+    pinia = createTestingPinia({ createSpy: vi.fn });
     setActivePinia(pinia);
   });
 
-  const globalConfig = {
+  const getGlobalConfig = () => ({
+    plugins: [pinia],
     components: {
       BaseCard,
       BaseMenu,
@@ -36,7 +39,7 @@ describe('InstrumentCard Component (Appreciate)', () => {
       DonutGraph,
       ColorDot
     }
-  };
+  });
 
   const mockGraphConfig = {
     header: vi.fn().mockReturnValue('Investment Cost Header'),
@@ -64,7 +67,7 @@ describe('InstrumentCard Component (Appreciate)', () => {
         instrument: mockInstrument as any,
         viewedBudgetId: mockBudgetId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.find('h2').text()).toBe('Index Fund');
@@ -112,7 +115,7 @@ describe('InstrumentCard Component (Appreciate)', () => {
         instrument: { ...mockInstrument, id: 'totals' } as any,
         viewedBudgetId: mockBudgetId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.find('.cardHeaderTitle + .badge').text()).toBe('Aggregate');
@@ -128,7 +131,7 @@ describe('InstrumentCard Component (Appreciate)', () => {
   });
 
   it('orders Career and Retirement metric rows to align with Appreciate BudgetCard', async () => {
-    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
     setActivePinia(pinia);
 
     const store = useAppreciateCoreStore();
@@ -147,7 +150,7 @@ describe('InstrumentCard Component (Appreciate)', () => {
         instrument: realInstrument as any,
         viewedBudgetId: mockBudgetId,
       },
-      global: globalConfig,
+      global: getGlobalConfig(),
     });
 
     const careerLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());

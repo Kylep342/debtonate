@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { getActivePinia } from 'pinia';
 import { computed, ref, ComputedRef, Ref } from 'vue';
 
 import ColorDot from '@/apps/shared/components/ColorDot.vue';
@@ -48,7 +47,14 @@ const props = withDefaults(
   }
 );
 
-const globalOptions = getActivePinia() ? useGlobalOptionsStore() : null;
+const getGlobalOptions = () => {
+  try {
+    return useGlobalOptionsStore();
+  } catch {
+    return null;
+  }
+};
+const globalOptions = getGlobalOptions();
 
 
 const formatMoney = (value: number | bigint): string => {

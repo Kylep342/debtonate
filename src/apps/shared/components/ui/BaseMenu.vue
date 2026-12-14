@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, PropType } from 'vue';
+
+import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
 import { Button } from '@/apps/shared/types/app';
 
 defineProps({

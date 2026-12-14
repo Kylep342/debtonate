@@ -10,9 +10,15 @@ import elementIds from '@/apps/shared/constants/elementIds';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 describe('SummaryCard Component', () => {
+  let pinia: ReturnType<typeof createTestingPinia>;
+
   beforeEach(() => {
-    const pinia = createTestingPinia({ createSpy: vi.fn });
+    pinia = createTestingPinia({ createSpy: vi.fn });
     setActivePinia(pinia);
+  });
+
+  const getGlobalConfig = () => ({
+    plugins: [pinia],
   });
 
   afterEach(() => {
@@ -47,6 +53,7 @@ describe('SummaryCard Component', () => {
           },
         ],
       },
+      global: getGlobalConfig(),
     });
 
     expect(wrapper.find('h2.cardHeaderTitle').text()).toBe('Primary Card');
@@ -76,6 +83,7 @@ describe('SummaryCard Component', () => {
           { label: 'Principal', value: 7500, color: '#3b82f6' },
         ],
       },
+      global: getGlobalConfig(),
     });
 
     expect(wrapper.find('h3').text()).toBe('Cost Breakdown');
@@ -95,6 +103,7 @@ describe('SummaryCard Component', () => {
         ...baseProps,
         metrics: [{ label: 'Principal', value: '$10,000' }],
       },
+      global: getGlobalConfig(),
     });
 
     const collapseBtn = wrapper.find(`#${elementIds.BTN_CARD_COLLAPSE_PREFIX}-card-1`);
@@ -114,6 +123,8 @@ describe('SummaryCard Component', () => {
   });
 
   it('mounts cleanly in isolation without Pinia using fallback money formatting', () => {
+    setActivePinia(undefined);
+
     const wrapper = mount(SummaryCard, {
       props: {
         ...baseProps,
@@ -128,6 +139,7 @@ describe('SummaryCard Component', () => {
     expect(wrapper.text()).toContain('Slice A');
     expect(wrapper.text()).toContain('0%');
     expect(wrapper.text()).toContain('100%');
+    expect(wrapper.text()).toContain('$1,000');
   });
 
   it('renders hover tooltip for clipped card title, subtitle, and explanatory metric tooltips', async () => {
@@ -151,6 +163,7 @@ describe('SummaryCard Component', () => {
           },
         ],
       },
+      global: getGlobalConfig(),
     });
 
     const titleEl = wrapper.find('h2.cardHeaderTitle');

@@ -17,12 +17,15 @@ describe('BudgetCard Component (Debtonate)', () => {
   const mockBudget = { id: 'b1', relative: 1000, absolute: 4000 };
   const mockLoanId = 'loan1';
 
+  let pinia: ReturnType<typeof createTestingPinia>;
+
   beforeEach(() => {
-    const pinia = createTestingPinia({ createSpy: vi.fn });
+    pinia = createTestingPinia({ createSpy: vi.fn });
     setActivePinia(pinia);
   });
 
-  const globalConfig = {
+  const getGlobalConfig = () => ({
+    plugins: [pinia],
     components: {
       BaseCard,
       BaseMenu,
@@ -31,7 +34,7 @@ describe('BudgetCard Component (Debtonate)', () => {
       DonutGraph,
       ColorDot
     }
-  };
+  });
 
   const mockGraphConfig = {
     header: vi.fn().mockReturnValue('Cost Header'),
@@ -65,7 +68,7 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: mockBudget as any,
         viewedLoanId: mockLoanId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(wrapper.find('h2').text()).toBe('Debt Budget 1');
@@ -107,7 +110,7 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: mockBudget as any,
         viewedLoanId: mockLoanId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     // 60 - 44 = 16 months = 1y 4m sooner
@@ -153,7 +156,7 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: { id: 'default', relative: 0, absolute: 500 } as any,
         viewedLoanId: mockLoanId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
 
     expect(defaultWrapper.find('.cardHeaderTitle + .badge').text()).toBe('Baseline');
@@ -168,13 +171,13 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: mockBudget as any,
         viewedLoanId: mockLoanId
       },
-      global: globalConfig
+      global: getGlobalConfig()
     });
     expect(yearWrapper.text()).toContain('1y sooner');
   });
 
   it('shows Payment Worth at Payoff (CYM) only when inflation is toggled on', async () => {
-    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
     setActivePinia(pinia);
 
     const store = useDebtonateCoreStore();
@@ -194,7 +197,7 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: mockBudget as any,
         viewedLoanId: mockLoanId,
       },
-      global: globalConfig,
+      global: getGlobalConfig(),
     });
 
     expect(wrapper.text()).not.toContain('Payment Worth at Payoff (CYM)');
@@ -209,7 +212,7 @@ describe('BudgetCard Component (Debtonate)', () => {
   });
 
   it('renders Effective Interest Rate in nominal and CYM modes when available', async () => {
-    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
     setActivePinia(pinia);
 
     const store = useDebtonateCoreStore();
@@ -230,7 +233,7 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: mockBudget as any,
         viewedLoanId: mockLoanId,
       },
-      global: globalConfig,
+      global: getGlobalConfig(),
     });
 
     expect(wrapper.text()).toContain('Effective Interest Rate');
@@ -248,7 +251,7 @@ describe('BudgetCard Component (Debtonate)', () => {
   });
 
   it('orders baseline metric rows to align with LoanCard and adapts payment worth label on mobile', async () => {
-    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
     setActivePinia(pinia);
 
     const store = useDebtonateCoreStore();
@@ -273,7 +276,7 @@ describe('BudgetCard Component (Debtonate)', () => {
         budget: { id: 'default', relative: 0, absolute: 5041.56 } as any,
         viewedLoanId: mockLoanId,
       },
-      global: globalConfig,
+      global: getGlobalConfig(),
     });
 
     const desktopLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
