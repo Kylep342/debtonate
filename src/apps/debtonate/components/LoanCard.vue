@@ -96,10 +96,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
         : {}),
     },
     {
-      label: 'Term',
-      value: `${loanTermInYears.value} years`,
-    },
-    {
       label: isMobile.value ? 'Min Payment' : 'Minimum Payment',
       value: loanMinPayment.value,
     },
@@ -125,6 +121,11 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       value: loanFees.value,
     });
   }
+
+  rows.push({
+    label: 'Term',
+    value: `${loanTermInYears.value} years`,
+  });
 
   return rows;
 });

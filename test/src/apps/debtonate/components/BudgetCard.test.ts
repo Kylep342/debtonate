@@ -246,5 +246,56 @@ describe('BudgetCard Component (Debtonate)', () => {
 
     expect(wrapper.text()).toContain('Effective Interest Rate (CYM)');
   });
+
+  it('orders baseline metric rows to align with LoanCard and adapts payment worth label on mobile', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    store.loans = [{ id: 'loan1' }] as any;
+    vi.spyOn(store, 'getBudgetName').mockReturnValue('Minimum Budget');
+    vi.spyOn(store, 'getPaymentSchedule').mockReturnValue({
+      lifetimePrincipal: 20000,
+      lifetimeInterest: 5000,
+      amortizationSchedule: new Array(240).fill({}),
+    } as any);
+    vi.spyOn(store, 'getEffectiveInterestRate').mockReturnValue(0.0243);
+    (store as any).budgetCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockLoanId]: { default: [] } };
+
+    globalOptions.periodsAsDates = true;
+    globalOptions.setInflationFactor(3);
+    globalOptions.toggleDeflateAllMoney();
+
+    const wrapper = mount(BudgetCard, {
+      props: {
+        budget: { id: 'default', relative: 0, absolute: 5041.56 } as any,
+        viewedLoanId: mockLoanId,
+      },
+      global: globalConfig,
+    });
+
+    const desktopLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(desktopLabels).toEqual([
+      'Total Paid (CYM)',
+      'Effective Interest Rate (CYM)',
+      'Amount',
+      'Payment Worth at Payoff (CYM)',
+      'Debt Free',
+    ]);
+
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
+    window.dispatchEvent(new Event('resize'));
+    await wrapper.vm.$nextTick();
+
+    const mobileLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(mobileLabels[3]).toBe('Final Pmt (CYM)');
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth });
+    window.dispatchEvent(new Event('resize'));
+    wrapper.unmount();
+  });
 });
 

@@ -80,40 +80,40 @@ const projectedBalance: ComputedRef<string> = computed(() => {
 });
 
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
-  const rows: CardMetricRow[] = isCareerPhase.value
-    ? [
-        {
-          label: 'Current Balance',
-          value: instrumentCurrentBalance.value,
-        },
-        {
+  const rows: CardMetricRow[] = [
+    isCareerPhase.value
+      ? {
           label: `Retirement Balance${globalOptions.cymSuffix}`,
           value: projectedBalance.value,
-        },
-      ]
-    : [
-        {
+        }
+      : {
           label: `Starting Balance${globalOptions.cymSuffix}`,
           value: startingBalance.value,
         },
-      ];
+    {
+      label: 'Expected Return',
+      value: instrumentInterestRate.value,
+    },
+  ];
 
-  rows.push({
-    label: 'Expected Return',
-    value: instrumentInterestRate.value,
-  });
+  if (isCareerPhase.value) {
+    if (props.instrument.annualLimit) {
+      rows.push(
+        {
+          label: isMobile.value ? 'Max Monthly' : 'Max Contribution',
+          value: instrumentMaxMonthlyContribution.value,
+        },
+        {
+          label: 'Annual Limit',
+          value: instrumentAnnualLimit.value,
+        }
+      );
+    }
 
-  if (props.instrument.annualLimit && isCareerPhase.value) {
-    rows.push(
-      {
-        label: 'Annual Limit',
-        value: instrumentAnnualLimit.value,
-      },
-      {
-        label: isMobile.value ? 'Max Monthly' : 'Max Contribution',
-        value: instrumentMaxMonthlyContribution.value,
-      }
-    );
+    rows.push({
+      label: 'Current Balance',
+      value: instrumentCurrentBalance.value,
+    });
   }
 
   return rows;

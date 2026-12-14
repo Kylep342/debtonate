@@ -187,5 +187,71 @@ describe('LoanCard Component (Debtonate)', () => {
     const expectedWithExtra = globalOptions.Money(globalOptions.deflate(mockLoan.minPayment + 200, 60));
     expect(wrapper.text()).toContain(`${expectedWithExtra}/month`);
   });
+
+  it('orders metric rows to align with BudgetCard with Term at the bottom', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    const totalsLoan = {
+      ...mockLoan,
+      id: 'totals',
+      principal: 20000,
+      currentBalance: 20000,
+      fees: 0,
+    };
+    store.loans = [mockLoan] as any;
+    vi.spyOn(store, 'getLoanName').mockReturnValue('All Loans');
+    vi.spyOn(store, 'getPaymentSchedule').mockReturnValue({
+      lifetimePrincipal: 20000,
+      lifetimeInterest: 5000,
+      amortizationSchedule: new Array(240).fill({}),
+    } as any);
+    (store as any).loanCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { totals: { [mockBudgetId]: [] } };
+
+    globalOptions.setInflationFactor(3);
+    globalOptions.toggleDeflateAllMoney();
+
+    const wrapper = mount(LoanCard, {
+      props: {
+        loan: totalsLoan as any,
+        viewedBudgetId: mockBudgetId,
+      },
+      global: globalConfig,
+    });
+
+    const metricLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(metricLabels).toEqual([
+      'Total Paid (CYM)',
+      'Interest Rate',
+      'Minimum Payment',
+      'Payment Worth at Payoff (CYM)',
+      'Term',
+    ]);
+
+    // Even when Original Principal and Fees are shown, Term remains at the very bottom
+    await wrapper.setProps({
+      loan: {
+        ...totalsLoan,
+        id: 'loan1',
+        currentBalance: 18000,
+        fees: 250,
+      } as any,
+    });
+    await wrapper.vm.$nextTick();
+
+    const labelsWithExtras = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(labelsWithExtras).toEqual([
+      'Total Paid (CYM)',
+      'Interest Rate',
+      'Minimum Payment',
+      'Payment Worth at Payoff (CYM)',
+      'Original Principal',
+      'Fees',
+      'Term',
+    ]);
+  });
 });
 

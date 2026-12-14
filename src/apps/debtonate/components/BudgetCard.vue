@@ -6,6 +6,7 @@ import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stor
 import constants from '@/apps/debtonate/constants/constants';
 import SummaryCard from '@/apps/shared/components/SummaryCard.vue';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import { useBreakpoint } from '@/apps/shared/functions/viewport';
 import { Button, CardBadge, CardMetricRow } from '@/apps/shared/types/app';
 import { MonthlyBudget } from '@/apps/shared/types/core';
 import { Arc } from '@/apps/shared/types/graph';
@@ -17,6 +18,7 @@ const props = defineProps<{
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 const state: DebtonateCoreStore = useDebtonateCoreStore();
+const { isMobile } = useBreakpoint();
 
 const isDefault: ComputedRef<boolean> = computed(() => props.budget.id === constants.DEFAULT);
 
@@ -153,7 +155,7 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
 
   if (showPaymentWorthAtPayoff.value) {
     rows.push({
-      label: 'Payment Worth at Payoff (CYM)',
+      label: isMobile.value ? 'Final Pmt (CYM)' : 'Payment Worth at Payoff (CYM)',
       value: paymentWorthAtPayoff.value,
     });
   }

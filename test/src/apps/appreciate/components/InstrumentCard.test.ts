@@ -126,5 +126,61 @@ describe('InstrumentCard Component (Appreciate)', () => {
     expect(alertSpy).toHaveBeenCalled();
     alertSpy.mockRestore();
   });
+
+  it('orders Career and Retirement metric rows to align with Appreciate BudgetCard', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useAppreciateCoreStore();
+    const realInstrument = {
+      ...mockInstrument,
+      periodsPerYear: 12,
+      periodicRate: mockInstrument.annualRate / 12,
+    };
+    store.instruments = [realInstrument] as any;
+    vi.spyOn(store, 'getInstrumentName').mockReturnValue('Index Fund');
+    (store as any).instrumentCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [realInstrument.id]: { [mockBudgetId]: [] } };
+
+    const wrapper = mount(InstrumentCard, {
+      props: {
+        instrument: realInstrument as any,
+        viewedBudgetId: mockBudgetId,
+      },
+      global: globalConfig,
+    });
+
+    const careerLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(careerLabels).toEqual([
+      'Retirement Balance',
+      'Expected Return',
+      'Max Contribution',
+      'Annual Limit',
+      'Current Balance',
+    ]);
+
+    // Without annualLimit, Retirement Balance and Expected Return still lead
+    await wrapper.setProps({
+      instrument: { ...realInstrument, annualLimit: 0 } as any,
+    });
+    await wrapper.vm.$nextTick();
+
+    const unlimitedLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(unlimitedLabels).toEqual([
+      'Retirement Balance',
+      'Expected Return',
+      'Current Balance',
+    ]);
+
+    // Retirement phase leads with Starting Balance and Expected Return
+    store.viewPhase = 'retirement' as any;
+    await wrapper.vm.$nextTick();
+
+    const retirementLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(retirementLabels).toEqual([
+      'Starting Balance',
+      'Expected Return',
+    ]);
+  });
 });
 
