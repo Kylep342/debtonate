@@ -80,4 +80,27 @@ describe('GlobalOptionsFormlet Component', () => {
     expect(store.inflationCadence).toBe('periodic');
     expect(wrapper.text()).toContain('monthly compounding');
   });
+
+  it('allows setting a custom start date and resetting back to today', async () => {
+    const store = useGlobalOptionsStore();
+    store.setLanguage('en-US');
+    store.togglePeriodsAsDates();
+    const wrapper = mount(GlobalOptionsFormlet, { global: globalConfig });
+
+    const dateInput = wrapper.find<HTMLInputElement>(`#${htmlid.INPUT_BASE_DATE}`);
+    expect(dateInput.exists()).toBe(true);
+    expect(dateInput.element.value).toBe(store.baseDateIso);
+    expect(wrapper.find(`#${htmlid.BTN_RESET_BASE_DATE}`).exists()).toBe(false);
+
+    await dateInput.setValue('2029-04-10');
+    expect(store.baseDateIso).toBe('2029-04-10');
+    expect(store.isCustomBaseDate).toBe(true);
+    expect(wrapper.text()).toContain(new Date(2029, 4, 10).toLocaleDateString('en-US'));
+
+    const resetBtn = wrapper.find(`#${htmlid.BTN_RESET_BASE_DATE}`);
+    expect(resetBtn.exists()).toBe(true);
+    await resetBtn.trigger('click');
+    expect(store.isCustomBaseDate).toBe(false);
+    expect(wrapper.find(`#${htmlid.BTN_RESET_BASE_DATE}`).exists()).toBe(false);
+  });
 });

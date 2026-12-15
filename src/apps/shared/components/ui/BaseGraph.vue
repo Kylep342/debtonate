@@ -103,14 +103,16 @@ const tooltipTransform = computed<string>(() => {
 const activeTooltipConfig = computed<TooltipConfig | null>(() => {
   const g = chart.graphs?.[props.anchorId];
   if (!g) return null;
-  // React to currency, language, and inflation lens changes
+  // React to currency, language, start date, and inflation lens changes
   const _curr = globalOptions.currency;
   const _lang = globalOptions.language;
+  const _baseDate = globalOptions.baseDate;
   const _deflate = globalOptions.deflateAllMoney;
   const _infRate = globalOptions.inflationRateBigInt ?? 0n;
   const _cadence = globalOptions.inflationCadence;
   void _curr;
   void _lang;
+  void _baseDate;
   void _cadence;
 
   const showInflationLens = Boolean(_deflate && _infRate > 0n);
@@ -414,7 +416,12 @@ watch(
 );
 
 watch(
-  [() => globalOptions.currency, () => globalOptions.language],
+  [
+    () => globalOptions.currency,
+    () => globalOptions.language,
+    () => globalOptions.baseDate,
+    () => globalOptions.periodsAsDates,
+  ],
   () => {
     if (props.graph) {
       syncChart(props.graph);

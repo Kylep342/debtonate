@@ -1,5 +1,6 @@
 const LS_AUTO_LOAD_STATE = 'globalOptions.autoLoadState';
 const LS_AUTO_SAVE_STATE = 'globalOptions.autoSaveState';
+const LS_BASE_DATE = 'globalOptions.baseDate';
 const LS_CURRENCY = 'globalOptions.currency ';
 const LS_DEFLATE_ALL_MONEY = 'globalOptions.deflateAllMoney';
 const LS_INFLATION_CADENCE = 'globalOptions.inflationCadence';
@@ -11,6 +12,7 @@ const LS_THEME = 'globalOptions.userThemePreference';
 export default Object.freeze({
   LS_AUTO_LOAD_STATE,
   LS_AUTO_SAVE_STATE,
+  LS_BASE_DATE,
   LS_CURRENCY,
   LS_DEFLATE_ALL_MONEY,
   LS_INFLATION_CADENCE,

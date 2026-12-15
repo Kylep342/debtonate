@@ -66,6 +66,42 @@ describe('Global Options Store', () => {
         baseDate.getDate(),
       ));
     });
+
+    it('configures and resets custom baseDate cleanly without timezone drift', () => {
+      const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+      globalOptions.setLanguage('en-US');
+      globalOptions.togglePeriodsAsDates();
+
+      expect(globalOptions.isCustomBaseDate).toBe(false);
+
+      // Local YYYY-MM-DD parsing
+      expect(globalOptions.setBaseDate('2028-03-10')).toBe(true);
+      expect(globalOptions.baseDateIso).toBe('2028-03-10');
+      expect(globalOptions.isCustomBaseDate).toBe(true);
+      expect(globalOptions.Period(2)).toStrictEqual(new Date(2028, 4, 10));
+
+      // Date instance and timestamp inputs
+      expect(globalOptions.setBaseDate(new Date(2030, 0, 15, 14, 30))).toBe(true);
+      expect(globalOptions.baseDateIso).toBe('2030-01-15');
+      expect(globalOptions.setBaseDate(new Date(2031, 6, 4).getTime())).toBe(true);
+      expect(globalOptions.baseDateIso).toBe('2031-07-04');
+      expect(globalOptions.setBaseDate('2032-08-20T12:00:00Z')).toBe(true);
+      expect(globalOptions.baseDateIso).toBe('2032-08-20');
+
+      // Rejects invalid inputs without mutating state
+      expect(globalOptions.setBaseDate('2026-02-31')).toBe(false);
+      expect(globalOptions.setBaseDate('not-a-date')).toBe(false);
+      expect(globalOptions.setBaseDate(Number.NaN)).toBe(false);
+      expect(globalOptions.setBaseDate(new Date('invalid'))).toBe(false);
+      expect(globalOptions.baseDateIso).toBe('2032-08-20');
+
+      // Import & reset
+      globalOptions.importState({ baseDate: '2029-11-05' });
+      expect(globalOptions.baseDateIso).toBe('2029-11-05');
+
+      globalOptions.resetBaseDate();
+      expect(globalOptions.isCustomBaseDate).toBe(false);
+    });
   });
 
   it('handles internal globalOptions', async () => {
@@ -73,6 +109,7 @@ describe('Global Options Store', () => {
     const initialState = globalOptions.exportState();
 
     expect(Object.keys(initialState)).toStrictEqual([
+      keys.LS_BASE_DATE,
       keys.LS_CURRENCY,
       keys.LS_DEFLATE_ALL_MONEY,
       keys.LS_INFLATION_CADENCE,
@@ -81,6 +118,7 @@ describe('Global Options Store', () => {
       keys.LS_PERIODS_AS_DATES,
     ]);
 
+    globalOptions.setBaseDate('2028-06-15');
     globalOptions.togglePeriodsAsDates();
     globalOptions.setCurrency('JPY');
     globalOptions.setLanguage('en-GB');
@@ -92,6 +130,7 @@ describe('Global Options Store', () => {
     globalOptions.saveState();
     globalOptions.clearState();
 
+    expect(globalOptions.baseDateIso).toBe(initialState[keys.LS_BASE_DATE]);
     expect(globalOptions.currency).toBe(initialState[keys.LS_CURRENCY]);
     expect(globalOptions.deflateAllMoney).toBe(initialState[keys.LS_DEFLATE_ALL_MONEY]);
     expect(globalOptions.inflationCadence).toBe(initialState[keys.LS_INFLATION_CADENCE]);
@@ -101,6 +140,7 @@ describe('Global Options Store', () => {
 
     globalOptions.loadState();
 
+    expect(globalOptions.baseDateIso).toBe(changedState[keys.LS_BASE_DATE]);
     expect(globalOptions.currency).toBe(changedState[keys.LS_CURRENCY]);
     expect(globalOptions.deflateAllMoney).toBe(changedState[keys.LS_DEFLATE_ALL_MONEY]);
     expect(globalOptions.inflationCadence).toBe(changedState[keys.LS_INFLATION_CADENCE]);

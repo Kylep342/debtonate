@@ -250,6 +250,7 @@ describe('Appreciate Core Store', () => {
 
     const initialState = state.exportState();
     expect(Object.keys(initialState)).toStrictEqual([
+      sharedKeys.LS_BASE_DATE,
       sharedKeys.LS_CURRENCY,
       sharedKeys.LS_DEFLATE_ALL_MONEY,
       sharedKeys.LS_INFLATION_CADENCE,

@@ -71,6 +71,7 @@ useAutoSave({
     () => state.withdrawalBudgets,
     () => state.yearsToContribute,
     () => state.yearsToSpend,
+    () => globalOptions.baseDate,
     () => globalOptions.currency,
     () => globalOptions.inflationCadence,
     () => globalOptions.language,

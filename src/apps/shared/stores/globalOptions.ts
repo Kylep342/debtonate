@@ -44,10 +44,14 @@ export interface GlobalOptionsState {
 export interface GlobalOptionsGetters {
   /** Legend explaining parenthetical inflation-adjusted values in amortization tables */
   amortizationInflationNote: ComputedRef<string>;
+  /** Local ISO calendar date string (YYYY-MM-DD) for the current baseDate */
+  baseDateIso: ComputedRef<string>;
   /** State-aware label suffix when the Today's Dollars (CYM) lens is active */
   cymSuffix: ComputedRef<string>;
   /** Legend explaining parenthetical unadjusted nominal values in graph hover tooltips */
   graphHoverInflationNote: ComputedRef<string>;
+  /** True when baseDate differs from today's local calendar date */
+  isCustomBaseDate: ComputedRef<boolean>;
   /** True when inflation adjustment is enabled with a non-zero annual rate */
   isInflationActive: ComputedRef<boolean>;
   /** Inflation options object passed to moneyfunx inflation primitives */
@@ -80,9 +84,11 @@ export interface GlobalOptionsActions {
   Percent: (amount: number | bigint) => string;
   Period: (period: number | Date, asStr?: boolean) => string | number | Date;
   resetAutoLoadTracking: () => void;
+  resetBaseDate: () => void;
   saveState: () => void;
   setAutoLoadState: (value: boolean) => void;
   setAutoSaveState: (value: boolean) => void;
+  setBaseDate: (newDate: number | string | Date) => boolean;
   setCurrency: (newCurrency: CurrencyCode) => void;
   setInflationCadence: (cadence: inflation.InflationCadence) => void;
   setInflationFactor: (newFactor: number) => void;
@@ -96,13 +102,61 @@ export interface GlobalOptionsActions {
   toggleTheme: () => void;
 }
 
+const getTodayStartMs = (): number => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+};
+
+const formatLocalIsoDate = (timestamp: number): string => {
+  const d = new Date(timestamp);
+  const year = String(d.getFullYear()).padStart(4, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const parseBaseDateInput = (input: number | string | Date): number | null => {
+  if (input instanceof Date) {
+    if (Number.isNaN(input.getTime())) return null;
+    return new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime();
+  }
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (isoMatch) {
+      const year = Number(isoMatch[1]);
+      const month = Number(isoMatch[2]);
+      const day = Number(isoMatch[3]);
+      const candidate = new Date(year, month - 1, day);
+      if (
+        candidate.getFullYear() === year
+        && candidate.getMonth() === month - 1
+        && candidate.getDate() === day
+      ) {
+        return candidate.getTime();
+      }
+      return null;
+    }
+    const parsedMs = Date.parse(trimmed);
+    if (Number.isNaN(parsedMs)) return null;
+    const d = new Date(parsedMs);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  if (typeof input === 'number' && Number.isFinite(input)) {
+    const d = new Date(input);
+    if (Number.isNaN(d.getTime())) return null;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  return null;
+};
+
 // --- Store --- //
 
 export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
   /** STATE */
 
-  const baseDate: Ref<number> = ref(Date.now()); // TODO: consider letting users modify the base date
+  const baseDate: Ref<number> = ref(getTodayStartMs());
   const deflateAllMoney: Ref<boolean> = ref(false);
   const inflationCadence: Ref<inflation.InflationCadence> = ref(constants.INFLATION_CADENCE_PERIODIC);
   const inflationFactor: Ref<number> = ref(constants.DEFAULT_INFLATION_FACTOR);
@@ -174,6 +228,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
   // state management
 
   const clearState = (): void => {
+    baseDate.value = getTodayStartMs();
     currency.value = defaultLocale.currency;
     deflateAllMoney.value = false;
     inflationCadence.value = constants.INFLATION_CADENCE_PERIODIC;
@@ -188,6 +243,8 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    * Imports state from an object (e.g. from local storage, URL hash, or file)
    */
   const importState = (data: Record<string, any>): void => {
+    const importedBaseDate = data[keys.LS_BASE_DATE] ?? data['globalOptions.baseDate'] ?? data.baseDate;
+    if (importedBaseDate !== undefined) setBaseDate(importedBaseDate);
     const importedCurrency = data[keys.LS_CURRENCY] ?? data['globalOptions.currency'] ?? data.currency;
     if (importedCurrency !== undefined) currency.value = importedCurrency;
     if (data[keys.LS_DEFLATE_ALL_MONEY] !== undefined) {
@@ -227,6 +284,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    */
   const loadState = (): void => {
     const data: Record<string, any> = {};
+    const storedBaseDate = localStorage.getItem(keys.LS_BASE_DATE);
     const storedCurrency = localStorage.getItem(keys.LS_CURRENCY);
     const storedDeflateAllMoney = localStorage.getItem(keys.LS_DEFLATE_ALL_MONEY)
       ?? localStorage.getItem('appreciate.deflateAllMoney');
@@ -238,6 +296,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     const storedAutoLoadState = localStorage.getItem(keys.LS_AUTO_LOAD_STATE);
     const storedAutoSaveState = localStorage.getItem(keys.LS_AUTO_SAVE_STATE);
 
+    if (storedBaseDate) data[keys.LS_BASE_DATE] = JSON.parse(storedBaseDate);
     if (storedCurrency) data[keys.LS_CURRENCY] = JSON.parse(storedCurrency);
     if (storedDeflateAllMoney) data[keys.LS_DEFLATE_ALL_MONEY] = JSON.parse(storedDeflateAllMoney);
     if (storedInflationCadence) data[keys.LS_INFLATION_CADENCE] = JSON.parse(storedInflationCadence);
@@ -267,6 +326,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    * see keys.ts for naming structure
    */
   const saveState = (): void => {
+    localStorage.setItem(keys.LS_BASE_DATE, JSON.stringify(baseDateIso.value));
     localStorage.setItem(keys.LS_CURRENCY, JSON.stringify(currency.value));
     localStorage.setItem(keys.LS_DEFLATE_ALL_MONEY, JSON.stringify(deflateAllMoney.value));
     localStorage.setItem(keys.LS_INFLATION_CADENCE, JSON.stringify(inflationCadence.value));
@@ -383,6 +443,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
    * @returns {Object} The current user-modifiable state
    */
   const exportState = (): Record<string, any> => ({
+    [keys.LS_BASE_DATE]: baseDateIso.value,
     [keys.LS_CURRENCY]: currency.value,
     [keys.LS_DEFLATE_ALL_MONEY]: deflateAllMoney.value,
     [keys.LS_INFLATION_CADENCE]: inflationCadence.value,
@@ -480,6 +541,24 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
   }
 
   // setters
+
+  /**
+   * Sets the timeline anchor start date (Period 0) normalized to local midnight.
+   * Accepts a YYYY-MM-DD string, Date instance, or epoch millisecond timestamp.
+   */
+  const setBaseDate = (newDate: number | string | Date): boolean => {
+    const parsed = parseBaseDateInput(newDate);
+    if (parsed === null) return false;
+    baseDate.value = parsed;
+    return true;
+  };
+
+  /**
+   * Resets the timeline anchor start date back to today's local calendar date.
+   */
+  const resetBaseDate = (): void => {
+    baseDate.value = getTodayStartMs();
+  };
 
   /**
    * Sets the current currency
@@ -608,6 +687,14 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
   /** GETTERS */
 
+  /** Local ISO calendar date string (YYYY-MM-DD) for the current baseDate */
+  const baseDateIso: ComputedRef<string> = computed(() => formatLocalIsoDate(baseDate.value));
+
+  /** True when baseDate differs from today's local calendar date */
+  const isCustomBaseDate: ComputedRef<boolean> = computed(
+    () => baseDateIso.value !== formatLocalIsoDate(getTodayStartMs())
+  );
+
   /** Annual inflation rate as a decimal float (e.g. 0.03 for 3%) */
   const inflationRate: ComputedRef<number> = computed(() => {
     const val = Number(inflationFactor.value);
@@ -663,6 +750,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     autoSaveIfEnabled,
     autoSaveState,
     baseDate,
+    baseDateIso,
     clearState,
     closeGlossary,
     closeShareExport,
@@ -683,6 +771,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     inflationOptions,
     inflationRate,
     inflationRateBigInt,
+    isCustomBaseDate,
     isGlossaryActive,
     isInflationActive,
     isShareExportActive,
@@ -697,9 +786,11 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     Period,
     periodsAsDates,
     resetAutoLoadTracking,
+    resetBaseDate,
     saveState,
     setAutoLoadState,
     setAutoSaveState,
+    setBaseDate,
     setCurrency,
     setInflationCadence,
     setInflationFactor,

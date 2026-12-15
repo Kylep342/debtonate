@@ -66,6 +66,7 @@ useAutoSave({
     () => state.roundingScale,
     () => state.snowballSort,
     () => state.viewPhase,
+    () => globalOptions.baseDate,
     () => globalOptions.currency,
     () => globalOptions.deflateAllMoney,
     () => globalOptions.inflationCadence,

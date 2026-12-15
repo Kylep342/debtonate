@@ -67,6 +67,13 @@ const inflationLensPreview = computed<string>(() => {
   return `At ${globalOptions.Percent(globalOptions.inflationFactor)}/yr (${cadenceLabel}), ${globalOptions.Money(1000)} in 10 yrs = ${globalOptions.Money(tenYearReal)} today (CYM).`;
 });
 
+const onBaseDateInput = (event: Event): void => {
+  const target = event.target as HTMLInputElement | null;
+  if (target?.value) {
+    globalOptions.setBaseDate(target.value);
+  }
+};
+
 const buttonStyle = (flag: boolean): string => (flag ? 'btn-success' : 'btn-error');
 const lensButtonStyle = (flag: boolean): string => (flag ? 'btn-success' : 'btn-ghost border border-base-content/20');
 const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constants.BTN_OFF);
@@ -110,6 +117,40 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
         >
           {{ buttonText(globalOptions.periodsAsDates) }}
         </base-button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-base-content/10">
+        <div>
+          <label
+            :for="htmlid.INPUT_BASE_DATE"
+            class="font-semibold text-xs text-base-content"
+          >
+            Start Date (Period 0)
+          </label>
+          <p class="text-[11px] text-base-content/70">
+            Anchor date used when displaying timeline periods as calendar dates.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <input
+            :id="htmlid.INPUT_BASE_DATE"
+            :value="globalOptions.baseDateIso"
+            type="date"
+            aria-label="Start Date"
+            class="input input-bordered input-xs sm:input-sm font-mono bg-base-100/80"
+            @input="onBaseDateInput"
+            @change="onBaseDateInput"
+          >
+          <button
+            v-if="globalOptions.isCustomBaseDate"
+            :id="htmlid.BTN_RESET_BASE_DATE"
+            type="button"
+            class="btn btn-ghost btn-xs sm:btn-sm border border-base-content/20"
+            @click="globalOptions.resetBaseDate"
+          >
+            Today
+          </button>
+        </div>
       </div>
     </div>
 
