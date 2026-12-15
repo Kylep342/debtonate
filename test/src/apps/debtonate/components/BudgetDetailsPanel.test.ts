@@ -116,6 +116,10 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
     expect(tabs[0].classes()).toContain('tab-active');
     expect(wrapper.findComponent(DataTable).exists()).toBe(true);
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(false);
+    const amortizationSubtitle = wrapper.findComponent(DataTable).props('subtitle');
+    expect(amortizationSubtitle).toContain('$20,000.00');
+    expect(amortizationSubtitle).toContain('$500.00/month');
+    expect(amortizationSubtitle).toContain('Payments)');
 
     // Switch to Comparative Analysis
     await tabs[1].trigger('click');
@@ -124,6 +128,7 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
     expect(tabs[1].classes()).toContain('tab-active');
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(true);
     expect(wrapper.findComponent(DataTable).exists()).toBe(false);
+    expect(wrapper.findComponent(TabularAnalysis).props('subtitle')).toBe(amortizationSubtitle);
 
     // Crosstab content compares budgets for the selected vehicle
     expect(wrapper.text()).toContain('All Loans - Budget Comparison');

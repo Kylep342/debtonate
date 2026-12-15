@@ -286,7 +286,8 @@ const onSelectBaseline = (id: string) => {
         >
           <TabularAnalysis
             :title="`${state.getLoanName(viewedItemId || constants.TOTALS)} - Budget Comparison`"
-            :subtitle="`Comparing all payment budgets for ${state.getLoanName(viewedItemId || constants.TOTALS)}`"
+            :subtitle="amortizationSubtitle"
+            :note="globalOptions.comparativeInflationNote"
             :analysis="loanComparativeAnalysis"
             :items="state.monthlyBudgets"
             :get-item-name="state.getBudgetName"

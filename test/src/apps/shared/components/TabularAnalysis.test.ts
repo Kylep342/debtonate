@@ -258,4 +258,110 @@ describe('TabularAnalysis Component', () => {
     expect(toggleBtn.text()).toBe('Hide Highlights');
     expect(wrapper.text()).toContain('Lowest Total Interest');
   });
+
+  it('pins every header cell with opaque sticky styling and avoids semi-transparent header classes', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    setActivePinia(pinia);
+
+    const wrapper = mount(TabularAnalysis, {
+      props: {
+        analysis: mockAnalysis,
+        items: mockItems as any,
+        title: 'Sticky Header Check',
+        getItemName: mockGetItemName,
+        baselineId: 'b1',
+      },
+      global: {
+        plugins: [pinia],
+      },
+    });
+
+    await nextTick();
+
+    const thead = wrapper.find('thead');
+    expect(thead.classes()).toContain('bg-base-100');
+    expect(thead.classes()).not.toContain('bg-base-200/60');
+
+    const headers = wrapper.findAll('thead th');
+    expect(headers.length).toBe(3);
+
+    headers.forEach((th) => {
+      expect(th.classes()).toContain('sticky');
+      expect(th.classes()).toContain('top-0');
+      expect(th.classes()).toContain('z-20');
+      expect(th.classes()).not.toContain('bg-primary/10');
+      expect(th.classes()).not.toContain('hover:bg-base-300/40');
+    });
+
+    expect(headers[0].classes()).toContain('tabular-sticky-th');
+    expect(headers[1].classes()).toContain('tabular-sticky-th-baseline');
+    expect(headers[1].classes()).toContain('border-primary');
+    expect(headers[2].classes()).toContain('tabular-sticky-th');
+    expect(headers[2].classes()).toContain('tabular-sticky-th-interactive');
+
+    // Single item: uses base opaque sticky header without baseline highlight
+    await wrapper.setProps({ items: [{ id: 'b1' }] as any });
+    await nextTick();
+    const singleHeaders = wrapper.findAll('thead th');
+    expect(singleHeaders[1].classes()).toContain('tabular-sticky-th');
+    expect(singleHeaders[1].classes()).not.toContain('tabular-sticky-th-baseline');
+    expect(singleHeaders[1].classes()).not.toContain('tabular-sticky-th-interactive');
+  });
+
+  it('parses European formatted currencies, trailing symbols, and percentage deltas accurately', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    setActivePinia(pinia);
+
+    const euroAnalysis = {
+      'Total Cost': { b1: '1.000,50 €', b2: '900,25 €' },
+      'Interest Rate': { b1: '5.50%', b2: '4.25%' },
+      'Periods to Payoff': { b1: '48', b2: '42' },
+    };
+
+    const wrapper = mount(TabularAnalysis, {
+      props: {
+        analysis: euroAnalysis,
+        items: mockItems as any,
+        title: 'European Format Analysis',
+        getItemName: mockGetItemName,
+        baselineId: 'b1',
+      },
+      global: {
+        plugins: [pinia],
+      },
+    });
+
+    await nextTick();
+
+    const text = wrapper.text();
+    expect(text).toContain('€');
+    expect(text).toContain('-1.25%');
+    expect(text).toContain('-6 (-13%)');
+  });
+
+  it('renders optional inflation note and top-aligns header controls consistently with DataTable', async () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    setActivePinia(pinia);
+
+    const wrapper = mount(TabularAnalysis, {
+      props: {
+        analysis: mockAnalysis,
+        items: mockItems as any,
+        title: 'Inflation Analysis',
+        subtitle: '($100,000.00 | 6.00% | $1,000.00/month | 120 Payments)',
+        note: "Values reflect 3%/yr inflation (today's dollars / CYM).",
+        getItemName: mockGetItemName,
+      },
+      global: {
+        plugins: [pinia],
+      },
+    });
+
+    await nextTick();
+
+    expect(wrapper.text()).toContain("Values reflect 3%/yr inflation (today's dollars / CYM).");
+    const headerBar = wrapper.find('.details-card > div');
+    expect(headerBar.classes()).toContain('sm:items-start');
+    expect(headerBar.classes()).not.toContain('sm:items-center');
+  });
 });

@@ -110,6 +110,10 @@ describe('InstrumentDetailsPanel Component', () => {
     expect(tabs[0].classes()).toContain('tab-active');
     expect(wrapper.findComponent(DataTable).exists()).toBe(true);
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(false);
+    const amortizationSubtitle = wrapper.findComponent(DataTable).props('subtitle');
+    expect(amortizationSubtitle).toContain('$50,000.00');
+    expect(amortizationSubtitle).toContain('$600.00/month');
+    expect(amortizationSubtitle).toContain('Contributions)');
 
     // Switch to Comparative Analysis
     await tabs[1].trigger('click');
@@ -118,6 +122,7 @@ describe('InstrumentDetailsPanel Component', () => {
     expect(tabs[1].classes()).toContain('tab-active');
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(true);
     expect(wrapper.findComponent(DataTable).exists()).toBe(false);
+    expect(wrapper.findComponent(TabularAnalysis).props('subtitle')).toBe(amortizationSubtitle);
 
     // Crosstab content rendered
     expect(wrapper.text()).toContain('Pension Plan - Budget Comparison');
@@ -169,10 +174,12 @@ describe('InstrumentDetailsPanel Component', () => {
     expect(wrapper.text()).toContain('Retirement');
     expect(wrapper.findComponent(BaseMenu).props('text')).toBe('Target Income');
 
-    // Switch to comparative tab in Retirement phase
+    // Switch to comparative tab in Retirement phase and verify identical amortization subtitle
+    const retirementSubtitle = wrapper.findComponent(DataTable).props('subtitle');
+    expect(retirementSubtitle).toContain('Withdrawals)');
     await wrapper.findAll('.tabs-box button')[1].trigger('click');
     await nextTick();
-    expect(wrapper.text()).toContain('Comparing retirement drawdowns');
+    expect(wrapper.findComponent(TabularAnalysis).props('subtitle')).toBe(retirementSubtitle);
 
     // Inactive / no instrument state
     store.instrumentDetailsPanelActive = false;

@@ -417,6 +417,8 @@ describe('Global Options Store', () => {
       expect(globalOptions.cymSuffix).toBe(' (CYM)');
       expect(globalOptions.graphHoverInflationNote).toContain('4.5%/yr');
       expect(globalOptions.graphHoverInflationNote).toContain('unadjusted nominal in parentheses');
+      expect(globalOptions.comparativeInflationNote).toContain('4.5%/yr');
+      expect(globalOptions.comparativeInflationNote).toContain('CYM');
 
       // Zero inflation disables isInflationActive, cymSuffix, and hover/table notes
       globalOptions.setInflationFactor(0);
@@ -424,6 +426,7 @@ describe('Global Options Store', () => {
       expect(globalOptions.cymSuffix).toBe('');
       expect(globalOptions.graphHoverInflationNote).toBe('');
       expect(globalOptions.amortizationInflationNote).toBe('');
+      expect(globalOptions.comparativeInflationNote).toBe('');
       expect(globalOptions.inflationRateBigInt).toBe(0n);
       expect(globalOptions.deflate(1000, 120)).toBe(1000);
       expect(globalOptions.inflate(1000, 120)).toBe(1000);

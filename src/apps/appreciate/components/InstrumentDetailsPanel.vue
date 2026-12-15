@@ -260,7 +260,8 @@ watch(
         >
           <TabularAnalysis
             :title="`${state.getInstrumentName(currentInstrument.id)} - Budget Comparison`"
-            :subtitle="isCareerPhase ? 'Comparing contributions and growth across career budgets' : 'Comparing retirement drawdowns across withdrawal budgets'"
+            :subtitle="amortizationSubtitle"
+            :note="globalOptions.comparativeInflationNote"
             :analysis="instrumentComparativeAnalysis"
             :items="isCareerPhase ? state.monthlyBudgets : state.monthlyWithdrawalBudgets"
             :get-item-name="isCareerPhase ? state.getBudgetName : state.getWithdrawalBudgetName"

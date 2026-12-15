@@ -47,6 +47,8 @@ export interface GlobalOptionsGetters {
   amortizationInflationNote: ComputedRef<string>;
   /** Local ISO calendar date string (YYYY-MM-DD) for the current baseDate */
   baseDateIso: ComputedRef<string>;
+  /** Legend explaining inflation-adjusted (CYM) values in comparative analysis tables */
+  comparativeInflationNote: ComputedRef<string>;
   /** State-aware label suffix when the Today's Dollars (CYM) lens is active */
   cymSuffix: ComputedRef<string>;
   /** Legend explaining parenthetical unadjusted nominal values in graph hover tooltips */
@@ -735,6 +737,13 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     return `Values reflect ${rateLabel}/yr inflation (unadjusted nominal in parentheses).`;
   });
 
+  /** Legend explaining inflation-adjusted (CYM) values in comparative analysis tables */
+  const comparativeInflationNote: ComputedRef<string> = computed(() => {
+    if (!isInflationActive.value) return '';
+    const rateLabel = Percent(inflationFactor.value);
+    return `Values reflect ${rateLabel}/yr inflation (today's dollars / CYM).`;
+  });
+
   /** Legend explaining parenthetical unadjusted nominal values in graph hover tooltips */
   const graphHoverInflationNote: ComputedRef<string> = computed(() => {
     if (!isInflationActive.value) return '';
@@ -759,6 +768,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     closeGlossary,
     closeShareExport,
     colorPalette,
+    comparativeInflationNote,
     currency,
     CurrencySymbol,
     cymSuffix,

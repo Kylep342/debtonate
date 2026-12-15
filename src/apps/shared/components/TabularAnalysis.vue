@@ -11,6 +11,7 @@ const props = withDefaults(
     title: string;
     getItemName: (id: string) => string;
     subtitle?: string;
+    note?: string;
     exportable?: boolean;
     baselineId?: string | null;
     canDeleteItem?: (id: string) => boolean;
@@ -19,6 +20,7 @@ const props = withDefaults(
   }>(),
   {
     subtitle: '',
+    note: '',
     exportable: true,
     baselineId: null,
     canDeleteItem: undefined,
@@ -428,7 +430,7 @@ const handleExportJson = (): void => {
 <template>
   <div class="details-card card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4 flex flex-col gap-3 flex-1 min-h-0">
     <!-- Header with Title, Subtitle, and Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
       <div class="min-w-0">
         <OverflowTooltip
           tag="h3"
@@ -445,8 +447,16 @@ const handleExportJson = (): void => {
         >
           {{ subtitle }}
         </OverflowTooltip>
+        <OverflowTooltip
+          v-if="note"
+          tag="div"
+          :text="note"
+          class="text-[11px] text-base-content/60 mt-0.5 font-mono truncate"
+        >
+          {{ note }}
+        </OverflowTooltip>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0 sm:pt-0.5">
         <button
           v-if="showSummaryCards && summaryHighlights.length > 0"
           :id="elementIds.BTN_TOGGLE_HIGHLIGHTS"
@@ -523,20 +533,23 @@ const handleExportJson = (): void => {
 
     <!-- Dynamic Crosstab Table -->
     <div class="details-table-scroll overflow-x-auto overflow-y-auto overscroll-contain flex-1 min-h-0 rounded-xl border border-base-content/10">
-      <table class="table table-sm table-zebra table-pin-rows w-full text-xs sm:text-sm">
-        <thead class="bg-base-200/60">
+      <table class="table table-sm table-zebra w-full text-xs sm:text-sm">
+        <thead class="bg-base-100">
           <tr>
-            <th class="w-1/3 min-w-[160px] text-left font-bold text-base-content">
+            <th class="tabular-sticky-th sticky top-0 z-20 w-1/3 min-w-[160px] text-left font-bold text-base-content">
               Metric
             </th>
             <th
               v-for="item in displayItems"
               :key="item.id"
-              class="text-right min-w-[125px] font-bold text-base-content transition-colors cursor-pointer select-none"
-              :class="{
-                'bg-primary/10 border-b-2 border-primary': item.id === effectiveBaselineId && displayItems.length > 1,
-                'hover:bg-base-300/40': item.id !== effectiveBaselineId,
-              }"
+              class="sticky top-0 z-20 text-right min-w-[125px] font-bold text-base-content transition-colors cursor-pointer select-none"
+              :class="
+                item.id === effectiveBaselineId && displayItems.length > 1
+                  ? 'tabular-sticky-th-baseline border-b-2 border-primary'
+                  : item.id !== effectiveBaselineId
+                    ? 'tabular-sticky-th tabular-sticky-th-interactive'
+                    : 'tabular-sticky-th'
+              "
               @click="emit('selectBaseline', item.id)"
             >
               <div class="flex flex-col items-end gap-0.5">
@@ -645,3 +658,22 @@ const handleExportJson = (): void => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.tabular-sticky-th {
+  background-color: var(--color-base-200);
+  background-color: color-mix(in oklab, var(--color-base-200) 60%, var(--color-base-100));
+}
+
+.tabular-sticky-th-baseline {
+  background-color: var(--color-base-200);
+  background-color: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100));
+}
+
+@media (hover: hover) {
+  .tabular-sticky-th-interactive:hover {
+    background-color: var(--color-base-300);
+    background-color: color-mix(in oklab, var(--color-base-300) 40%, var(--color-base-100));
+  }
+}
+</style>

@@ -282,7 +282,8 @@ const onSelectBaseline = (id: string) => {
         >
           <TabularAnalysis
             :title="`${state.getInstrumentName(viewedItemId || constants.TOTALS)} - Budget Comparison`"
-            :subtitle="`Comparing all ${isCareerPhase ? 'career budgets' : 'withdrawal budgets'} for ${state.getInstrumentName(viewedItemId || constants.TOTALS)}`"
+            :subtitle="amortizationSubtitle"
+            :note="globalOptions.comparativeInflationNote"
             :analysis="instrumentComparativeAnalysis"
             :items="isCareerPhase ? state.monthlyBudgets : state.monthlyWithdrawalBudgets"
             :get-item-name="isCareerPhase ? state.getBudgetName : state.getWithdrawalBudgetName"

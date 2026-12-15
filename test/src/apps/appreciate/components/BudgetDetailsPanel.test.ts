@@ -111,6 +111,10 @@ describe('BudgetDetailsPanel Component (Appreciate)', () => {
     expect(tabs[0].classes()).toContain('tab-active');
     expect(wrapper.findComponent(DataTable).exists()).toBe(true);
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(false);
+    const amortizationSubtitle = wrapper.findComponent(DataTable).props('subtitle');
+    expect(amortizationSubtitle).toContain('$50,000.00');
+    expect(amortizationSubtitle).toContain('$600.00/month');
+    expect(amortizationSubtitle).toContain('Contributions)');
 
     // Switch to Comparative Analysis
     await tabs[1].trigger('click');
@@ -119,6 +123,7 @@ describe('BudgetDetailsPanel Component (Appreciate)', () => {
     expect(tabs[1].classes()).toContain('tab-active');
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(true);
     expect(wrapper.findComponent(DataTable).exists()).toBe(false);
+    expect(wrapper.findComponent(TabularAnalysis).props('subtitle')).toBe(amortizationSubtitle);
 
     // Crosstab content compares budgets for the selected instrument
     expect(wrapper.text()).toContain('All Instruments - Budget Comparison');

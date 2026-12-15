@@ -164,5 +164,14 @@ describe('DataTable Component', () => {
     expect(footerCells[0].classes()).toContain('sticky');
     expect(footerCells[0].classes()).toContain('left-0');
     expect(footerCells[1].classes()).not.toContain('sticky');
+
+    // Pinned thead and tfoot stack above sticky body column (z-10)
+    expect(wrapper.find('thead').classes()).toContain('z-20');
+    expect(wrapper.find('tfoot').classes()).toContain('z-20');
+
+    // Header bar top-aligns action controls consistently with TabularAnalysis
+    const headerBar = wrapper.find('.details-card > div');
+    expect(headerBar.classes()).toContain('sm:items-start');
+    expect(headerBar.classes()).not.toContain('sm:items-center');
   });
 });

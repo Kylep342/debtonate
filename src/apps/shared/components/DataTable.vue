@@ -68,7 +68,7 @@ const handleExportJson = (): void => {
 <template>
   <div class="details-card card bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4 flex flex-col gap-3 flex-1 min-h-0">
     <!-- Header with Title, Subtitle, and Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 border-b border-base-content/10 pb-2.5 shrink-0">
       <div class="min-w-0">
         <OverflowTooltip
           tag="h3"
@@ -96,7 +96,7 @@ const handleExportJson = (): void => {
       </div>
       <div
         v-if="exportable && rows.length > 0"
-        class="flex items-center gap-1 shrink-0"
+        class="flex items-center gap-1 shrink-0 sm:pt-0.5"
       >
         <base-button
           :id="elementIds.BTN_EXPORT_SCHEDULE_CSV"
@@ -119,8 +119,8 @@ const handleExportJson = (): void => {
     <div :class="['details-table-scroll', 'justifyCenter', 'flex-1', 'min-h-0', 'overflow-y-auto', 'overflow-x-auto', 'overscroll-contain', 'rounded-xl', 'border', 'border-base-content/10']">
       <base-table :class="['table-sm']">
         <template #header>
-          <thead>
-            <tr class="z-20">
+          <thead class="z-20">
+            <tr>
               <th
                 v-for="(header, colIdx) in headers"
                 :key="header.key"
@@ -161,8 +161,8 @@ const handleExportJson = (): void => {
           </tbody>
         </template>
         <template #footer>
-          <tfoot>
-            <tr class="z-20">
+          <tfoot class="z-20">
+            <tr>
               <td
                 v-for="(header, colIdx) in headers"
                 :key="header.key"

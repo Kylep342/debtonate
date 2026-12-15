@@ -376,7 +376,8 @@ watch(
           <TabularAnalysis
             v-if="hasRefinancingScenarios"
             :title="`${state.getLoanName(currentLoan.id)} - Refinancing Comparison`"
-            :subtitle="`Comparing refinancing scenarios for ${state.getLoanName(currentLoan.id)} (${budgetDropdownLabel})`"
+            :subtitle="amortizationSubtitle"
+            :note="globalOptions.comparativeInflationNote"
             :analysis="refinancingComparativeAnalysis"
             :items="loanAndScenarios"
             :get-item-name="state.getLoanName"
@@ -390,7 +391,8 @@ watch(
           <TabularAnalysis
             v-else
             :title="`${state.getLoanName(activeScenario.id)} - Budget Comparison`"
-            subtitle="Comparing how this loan performs across all repayment budgets"
+            :subtitle="amortizationSubtitle"
+            :note="globalOptions.comparativeInflationNote"
             :analysis="loanComparativeAnalysis"
             :items="state.monthlyBudgets"
             :get-item-name="state.getBudgetName"

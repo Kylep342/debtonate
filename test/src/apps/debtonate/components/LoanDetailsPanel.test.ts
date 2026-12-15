@@ -126,6 +126,9 @@ describe('LoanDetailsPanel Component', () => {
     expect(tabs[0].classes()).toContain('tab-active');
     expect(wrapper.findComponent(DataTable).exists()).toBe(true);
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(false);
+    const amortizationSubtitle = wrapper.findComponent(DataTable).props('subtitle');
+    expect(amortizationSubtitle).toContain('$20,000.00');
+    expect(amortizationSubtitle).toContain('Payments)');
 
     // Switch to Comparative Analysis
     await tabs[1].trigger('click');
@@ -134,6 +137,7 @@ describe('LoanDetailsPanel Component', () => {
     expect(tabs[1].classes()).toContain('tab-active');
     expect(wrapper.findComponent(TabularAnalysis).exists()).toBe(true);
     expect(wrapper.findComponent(DataTable).exists()).toBe(false);
+    expect(wrapper.findComponent(TabularAnalysis).props('subtitle')).toBe(amortizationSubtitle);
 
     // Dynamic crosstab content rendered
     expect(wrapper.text()).toContain('Auto Loan - Budget Comparison');
@@ -207,12 +211,18 @@ describe('LoanDetailsPanel Component', () => {
     expect(menus[0].props('text')).toBe('Refi Offer 1');
     expect(wrapper.text()).toContain('4.50% APR');
 
+    // Capture amortization subtitle for the active scenario before switching tabs
+    const scenarioSubtitle = wrapper.findComponent(DataTable).props('subtitle');
+    expect(scenarioSubtitle).toContain('$20,000.00');
+    expect(scenarioSubtitle).toContain('Payments)');
+
     // Switch to Comparative Analysis tab
     const tabs = wrapper.findAll('.tabs-box button');
     await tabs[1].trigger('click');
     await nextTick();
 
     expect(wrapper.text()).toContain('Auto Loan - Refinancing Comparison');
+    expect(wrapper.findComponent(TabularAnalysis).props('subtitle')).toBe(scenarioSubtitle);
     expect(wrapper.text()).toContain('Refi Offer 1');
     expect(wrapper.text()).toContain('$1,891.36');
 
