@@ -101,7 +101,7 @@ describe('InstrumentDetailsPanel Component', () => {
     expect(menu.props('text')).toBe('Career Budget 1');
 
     // Paired navigation tabs
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     expect(tabs.length).toBe(2);
     expect(tabs[0].text()).toBe('Amortization Schedule');
     expect(tabs[1].text()).toBe('Comparative Analysis');
@@ -170,7 +170,7 @@ describe('InstrumentDetailsPanel Component', () => {
     expect(wrapper.findComponent(BaseMenu).props('text')).toBe('Target Income');
 
     // Switch to comparative tab in Retirement phase
-    await wrapper.findAll('.tabs-boxed button')[1].trigger('click');
+    await wrapper.findAll('.tabs-box button')[1].trigger('click');
     await nextTick();
     expect(wrapper.text()).toContain('Comparing retirement drawdowns');
 

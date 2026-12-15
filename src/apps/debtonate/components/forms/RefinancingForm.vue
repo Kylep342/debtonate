@@ -155,7 +155,7 @@ const refinanceLoan = () => {
                   inputmode="decimal"
                   step="0.01"
                   placeholder="Principal"
-                  class="input input-bordered input-sm sm:input-md w-full pl-8 sm:pl-9 pr-3.5 sm:pr-4 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
+                  class="input input-sm sm:input-md w-full pl-8 sm:pl-9 pr-3.5 sm:pr-4 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
                 >
               </div>
             </div>
@@ -176,7 +176,7 @@ const refinanceLoan = () => {
                   inputmode="decimal"
                   step="0.01"
                   placeholder="Interest Rate"
-                  class="input input-bordered input-sm sm:input-md w-full pl-3.5 sm:pl-4 pr-10 sm:pr-12 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
+                  class="input input-sm sm:input-md w-full pl-3.5 sm:pl-4 pr-10 sm:pr-12 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
                 >
                 <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs sm:text-sm font-mono text-base-content/60 pointer-events-none select-none font-semibold">
                   %
@@ -199,7 +199,7 @@ const refinanceLoan = () => {
                   type="number"
                   inputmode="decimal"
                   placeholder="Term In Years"
-                  class="input input-bordered input-sm sm:input-md w-full pl-3.5 sm:pl-4 pr-10 sm:pr-12 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
+                  class="input input-sm sm:input-md w-full pl-3.5 sm:pl-4 pr-10 sm:pr-12 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
                 >
                 <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs sm:text-sm font-mono text-base-content/60 pointer-events-none select-none uppercase font-semibold">
                   yrs
@@ -225,7 +225,7 @@ const refinanceLoan = () => {
                   inputmode="decimal"
                   step="0.01"
                   placeholder="Fees"
-                  class="input input-bordered input-sm sm:input-md w-full pl-8 sm:pl-9 pr-3.5 sm:pr-4 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
+                  class="input input-sm sm:input-md w-full pl-8 sm:pl-9 pr-3.5 sm:pr-4 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-sm sm:text-base"
                 >
               </div>
             </div>
@@ -242,7 +242,7 @@ const refinanceLoan = () => {
                 v-model="name"
                 type="text"
                 placeholder="e.g., 15-Year Fixed Refi"
-                class="input input-bordered input-sm sm:input-md w-full bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all text-sm"
+                class="input input-sm sm:input-md w-full bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all text-sm"
               >
             </div>
           </div>

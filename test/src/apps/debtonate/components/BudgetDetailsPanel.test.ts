@@ -107,7 +107,7 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
     expect(menu.props('text')).toBe('All Loans');
 
     // Paired navigation tabs
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     expect(tabs.length).toBe(2);
     expect(tabs[0].text()).toBe('Amortization Schedule');
     expect(tabs[1].text()).toBe('Comparative Analysis');
@@ -200,7 +200,7 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
     expect(menu.props('text')).toBe('Refi Scenario 1');
 
     // Switch to Comparative Analysis tab
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     await tabs[1].trigger('click');
     await nextTick();
     expect(wrapper.text()).toContain('Refi Scenario 1 - Budget Comparison');
@@ -275,7 +275,7 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
 
     // Compact mode moves stat ribbon and tabs into the scrollable card-body
     expect(wrapper.find('.modal-box').classes()).toContain('modal-details-compact');
-    expect(wrapper.find('.card-body .modal-scrollable-subheader .tabs-boxed').exists()).toBe(true);
+    expect(wrapper.find('.card-body .modal-scrollable-subheader .tabs-box').exists()).toBe(true);
     expect(wrapper.find('.modal-body-content').classes()).toContain('shrink-0');
 
     // Amortization Schedule DataTable renders semantic details-card & details-table-scroll hooks
@@ -283,7 +283,7 @@ describe('BudgetDetailsPanel Component (Debtonate)', () => {
     expect(wrapper.find('.details-table-scroll').exists()).toBe(true);
 
     // Switch to Comparative Analysis tab inside compact mode
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     await tabs[1].trigger('click');
     await nextTick();
 

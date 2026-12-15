@@ -41,12 +41,12 @@ const BUDGETS = 'Budgets';
 // User feedback Google form
 const BUG_FORM_LINK = "https://forms.gle/5hdgxA4jKGQA5U8J9"
 
-// App color scheme
+// App color scheme (DaisyUI 5 theme color variables)
 const COLOR_PALETTE = [
-  'oklch(var(--s))',
-  'oklch(var(--p))',
-  'oklch(var(--a))',
-  'oklch(var(--bc))'
+  'var(--color-secondary)',
+  'var(--color-primary)',
+  'var(--color-accent)',
+  'var(--color-base-content)',
 ];
 
 const DATE = 'Date'
@@ -148,6 +148,49 @@ const TABLES = 'Tables';
 const THEME = 'retro';
 const THEME_DARK = 'synthwave';
 
+export interface DaisyThemeOption {
+  name: string;
+  scheme: 'light' | 'dark';
+}
+
+const DAISYUI_THEMES: readonly DaisyThemeOption[] = Object.freeze([
+  { name: 'abyss', scheme: 'dark' },
+  { name: 'acid', scheme: 'light' },
+  { name: 'aqua', scheme: 'dark' },
+  { name: 'autumn', scheme: 'light' },
+  { name: 'black', scheme: 'dark' },
+  { name: 'bumblebee', scheme: 'light' },
+  { name: 'business', scheme: 'dark' },
+  { name: 'caramellatte', scheme: 'light' },
+  { name: 'cmyk', scheme: 'light' },
+  { name: 'coffee', scheme: 'dark' },
+  { name: 'corporate', scheme: 'light' },
+  { name: 'cupcake', scheme: 'light' },
+  { name: 'cyberpunk', scheme: 'light' },
+  { name: 'dark', scheme: 'dark' },
+  { name: 'dim', scheme: 'dark' },
+  { name: 'dracula', scheme: 'dark' },
+  { name: 'emerald', scheme: 'light' },
+  { name: 'fantasy', scheme: 'light' },
+  { name: 'forest', scheme: 'dark' },
+  { name: 'garden', scheme: 'light' },
+  { name: 'halloween', scheme: 'dark' },
+  { name: 'lemonade', scheme: 'light' },
+  { name: 'light', scheme: 'light' },
+  { name: 'lofi', scheme: 'light' },
+  { name: 'luxury', scheme: 'dark' },
+  { name: 'night', scheme: 'dark' },
+  { name: 'nord', scheme: 'light' },
+  { name: 'pastel', scheme: 'light' },
+  { name: 'retro', scheme: 'light' },
+  { name: 'silk', scheme: 'light' },
+  { name: 'sunset', scheme: 'dark' },
+  { name: 'synthwave', scheme: 'dark' },
+  { name: 'valentine', scheme: 'light' },
+  { name: 'winter', scheme: 'light' },
+  { name: 'wireframe', scheme: 'light' },
+]);
+
 export default Object.freeze({
   BTN_CLEAR,
   BTN_COPY,
@@ -175,6 +218,7 @@ export default Object.freeze({
   BUDGETS,
   BUG_FORM_LINK,
   COLOR_PALETTE,
+  DAISYUI_THEMES,
   DATE,
   DEFAULT,
   DEFAULT_INFLATION_FACTOR,

@@ -17,7 +17,9 @@ export function useModal(flag: Ref<boolean> | ComputedRef<boolean>, domId: strin
     }
 
     if (value) {
-      modal.showModal();
+      if (!modal.open) {
+        modal.showModal();
+      }
     } else {
       modal.close();
     }

@@ -99,7 +99,7 @@ describe('LoanDetailsPanel Component', () => {
     expect(interestRateStat!.classes()).not.toContain('text-secondary');
     expect(wrapper.find('.modal-box').classes()).toContain('max-w-5xl');
     // Controls and stats live in pinned subHeader outside scrollable card-body
-    expect(wrapper.find('.card-body .tabs-boxed').exists()).toBe(false);
+    expect(wrapper.find('.card-body .tabs-box').exists()).toBe(false);
     expect(wrapper.find('.card-body #bar-refinance-prompt').exists()).toBe(false);
 
     // Conditional refinance prompt bar is visible when no refinancing scenarios exist
@@ -117,7 +117,7 @@ describe('LoanDetailsPanel Component', () => {
     expect(menu.props('text')).toBe('Minimum');
 
     // Paired tabs exist
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     expect(tabs.length).toBe(2);
     expect(tabs[0].text()).toBe('Amortization Schedule');
     expect(tabs[1].text()).toBe('Comparative Analysis');
@@ -208,7 +208,7 @@ describe('LoanDetailsPanel Component', () => {
     expect(wrapper.text()).toContain('4.50% APR');
 
     // Switch to Comparative Analysis tab
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     await tabs[1].trigger('click');
     await nextTick();
 
@@ -259,7 +259,7 @@ describe('LoanDetailsPanel Component', () => {
     expect(wrapper.text()).toContain(`Worth ${expected}/mo at payoff (CYM)`);
 
     // Switch to comparative tab and back to amortization, plus select budget from dropdown
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     await tabs[1].trigger('click');
     await nextTick();
     await tabs[0].trigger('click');
@@ -276,6 +276,6 @@ describe('LoanDetailsPanel Component', () => {
       global: globalConfig,
     });
     await nextTick();
-    expect(emptyWrapper.find('.tabs-boxed').exists()).toBe(false);
+    expect(emptyWrapper.find('.tabs-box').exists()).toBe(false);
   });
 });

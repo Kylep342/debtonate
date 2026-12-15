@@ -76,13 +76,12 @@ onUnmounted(() => {
       'dropdown',
       'dropdown-bottom',
       align === 'end' ? 'dropdown-end' : '',
-      'focus-within:z-50',
-      { 'dropdown-open z-50': isOpen }
+      isOpen ? 'dropdown-open z-50' : 'dropdown-close'
     ]"
   >
     <base-button
       :class="classes"
-      @click.stop="toggleMenu"
+      @click="toggleMenu"
     >
       {{ text }}
     </base-button>

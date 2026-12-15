@@ -226,7 +226,7 @@ const onSelectBaseline = (id: string) => {
 
         <!-- Paired Navigation Tabs & Focused Vehicle Dropdown -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div class="tabs tabs-boxed bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex">
+          <div class="tabs tabs-box bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex">
             <button
               type="button"
               class="tab tab-sm font-medium transition-all whitespace-nowrap flex-1 text-center"

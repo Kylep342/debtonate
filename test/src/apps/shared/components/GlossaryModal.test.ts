@@ -133,6 +133,11 @@ describe('GlossaryModal Component', () => {
       const debtItem = menuItems.find((li) => li.text().includes('Debt'));
       await debtItem?.trigger('click');
       const input = wrapper.find(`#${elementIds.INPUT_GLOSSARY_SEARCH}`);
+      expect(wrapper.find(`#${elementIds.BTN_CLEAR_GLOSSARY_SEARCH}`).exists()).toBe(false);
+      await input.setValue('Baseline-Term');
+      expect(wrapper.find(`#${elementIds.BTN_CLEAR_GLOSSARY_SEARCH}`).exists()).toBe(true);
+      await wrapper.find(`#${elementIds.BTN_CLEAR_GLOSSARY_SEARCH}`).trigger('click');
+      expect((input.element as HTMLInputElement).value).toBe('');
       await input.setValue('Baseline-Term');
 
       // Inline link to purchasingPower (CYM) exists inside filtered entry

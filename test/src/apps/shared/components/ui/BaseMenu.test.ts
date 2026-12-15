@@ -97,10 +97,39 @@ describe('BaseMenu Component', () => {
     // Re-open and close via outside document click
     await btn.trigger('click');
     expect(wrapper.classes()).toContain('dropdown-open');
+    expect(wrapper.classes()).not.toContain('dropdown-close');
     document.body.click();
     await wrapper.vm.$nextTick();
     expect(wrapper.classes()).not.toContain('dropdown-open');
+    expect(wrapper.classes()).toContain('dropdown-close');
 
     wrapper.unmount();
+  });
+
+  it('closes an open menu when another BaseMenu trigger is clicked', async () => {
+    const mountMenu = (text: string) => mount(BaseMenu, {
+      attachTo: document.body,
+      props: {
+        text,
+        buttons: [{ text: 'Item', onClick: vi.fn() }],
+        classes: ['btn'],
+      },
+      global: { components: { BaseButton } },
+    });
+
+    const menuA = mountMenu('Menu A');
+    const menuB = mountMenu('Menu B');
+
+    await menuA.find('button').trigger('click');
+    expect(menuA.classes()).toContain('dropdown-open');
+    expect(menuB.classes()).toContain('dropdown-close');
+
+    await menuB.find('button').trigger('click');
+    expect(menuA.classes()).not.toContain('dropdown-open');
+    expect(menuA.classes()).toContain('dropdown-close');
+    expect(menuB.classes()).toContain('dropdown-open');
+
+    menuA.unmount();
+    menuB.unmount();
   });
 });

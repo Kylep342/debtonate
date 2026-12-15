@@ -267,7 +267,7 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
                     inputmode="decimal"
                     step="1"
                     min="1"
-                    class="input input-bordered input-sm w-full pr-10 font-mono text-sm bg-base-100/80"
+                    class="input input-sm w-full pr-10 font-mono text-sm bg-base-100/80"
                   >
                   <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-base-content/60 pointer-events-none select-none uppercase font-semibold">
                     yrs
@@ -291,7 +291,7 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
                     inputmode="decimal"
                     step="1"
                     min="1"
-                    class="input input-bordered input-sm w-full pr-10 font-mono text-sm bg-base-100/80"
+                    class="input input-sm w-full pr-10 font-mono text-sm bg-base-100/80"
                   >
                   <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-base-content/60 pointer-events-none select-none uppercase font-semibold">
                     yrs
@@ -318,7 +318,7 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
                     inputmode="decimal"
                     step="100"
                     min="0"
-                    class="input input-bordered input-sm w-full pl-7 font-mono text-sm bg-base-100/80"
+                    class="input input-sm w-full pl-7 font-mono text-sm bg-base-100/80"
                   >
                 </div>
                 <span class="text-[11px] text-base-content/60 mt-1">After-tax monthly goal in retirement</span>
@@ -340,7 +340,7 @@ const buttonText = (flag: boolean) => (flag ? constants.BTN_ON : constants.BTN_O
                     step="0.1"
                     min="0"
                     max="100"
-                    class="input input-bordered input-sm w-full pr-8 font-mono text-sm bg-base-100/80"
+                    class="input input-sm w-full pr-8 font-mono text-sm bg-base-100/80"
                   >
                   <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-base-content/60 pointer-events-none select-none font-semibold">%</span>
                 </div>

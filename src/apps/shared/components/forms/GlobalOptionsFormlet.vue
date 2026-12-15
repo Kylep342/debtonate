@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ComputedRef, watch } from 'vue';
 
+import ThemePicker from '@/apps/shared/components/ThemePicker.vue';
 import htmlid from '@/apps/shared/constants/elementIds';
 import constants from '@/apps/shared/constants/constants';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
@@ -89,7 +90,7 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
         <div>
           <span class="font-bold text-sm text-base-content">Theme Appearance</span>
           <p class="text-xs text-base-content/70 mt-0.5">
-            Switch between light (retro) and dark (synthwave) UI color schemes.
+            Quick-toggle light/dark mode or browse all built-in color palettes.
           </p>
         </div>
         <base-button
@@ -100,6 +101,8 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
           {{ themeButtonText(globalOptions.darkMode) }}
         </base-button>
       </div>
+
+      <ThemePicker />
 
       <div class="divider my-0 opacity-50" />
 
@@ -137,7 +140,7 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
             :value="globalOptions.baseDateIso"
             type="date"
             aria-label="Start Date"
-            class="input input-bordered input-xs sm:input-sm font-mono bg-base-100/80"
+            class="input input-xs sm:input-sm font-mono bg-base-100/80"
             @input="onBaseDateInput"
             @change="onBaseDateInput"
           >
@@ -180,7 +183,7 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
                 step="0.1"
                 min="0"
                 :max="constants.MAX_DELTA_FACTOR - 0.1"
-                class="input input-bordered input-xs sm:input-sm w-24 pr-6 font-mono text-right bg-base-100/80"
+                class="input input-xs sm:input-sm w-24 pr-6 font-mono text-right bg-base-100/80"
               >
               <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-base-content/60 pointer-events-none select-none">%</span>
             </div>
@@ -242,7 +245,7 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
           <select
             :id="`${htmlid.GLOBAL_OPTIONS_ID}-currency`"
             v-model="globalOptions.currency"
-            class="select select-bordered select-sm w-full font-mono text-sm bg-base-100/80"
+            class="select select-sm w-full font-mono text-sm bg-base-100/80"
           >
             <option
               v-for="currency in sortedCurrencies"
@@ -262,7 +265,7 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
           <select
             :id="`${htmlid.GLOBAL_OPTIONS_ID}-language`"
             v-model="globalOptions.language"
-            class="select select-bordered select-sm w-full font-mono text-sm bg-base-100/80"
+            class="select select-sm w-full font-mono text-sm bg-base-100/80"
           >
             <option
               v-for="language in sortedLanguages"

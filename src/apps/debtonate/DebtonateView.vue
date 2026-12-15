@@ -127,7 +127,6 @@ useModal(computed<boolean>(() => globalOptions.isShareExportActive), constants.S
 
 const tabClass = (tab: string) => [
   'tab',
-  'tab-bordered',
   'flex-1',
   { 'tab-active': activeTab.value === tab }
 ];
@@ -172,7 +171,7 @@ const tabClass = (tab: string) => [
       <!-- Mobile/Tablet Tabs -->
       <div
         v-if="!isDesktop"
-        class="tabs tabs-boxed bg-base-100 flex-none rounded-none border-b"
+        class="tabs tabs-box bg-base-100 flex-none rounded-none border-b"
       >
         <a
           :class="tabClass('loans')"

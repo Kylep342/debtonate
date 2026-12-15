@@ -242,7 +242,7 @@ const handlePrintReport = (): void => {
                 type="text"
                 readonly
                 :value="shareUrl"
-                class="input input-bordered input-sm flex-1 font-mono text-xs select-all"
+                class="input input-sm flex-1 font-mono text-xs select-all"
                 @focus="($event.target as HTMLInputElement)?.select()"
               >
               <base-button

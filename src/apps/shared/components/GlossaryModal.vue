@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, ComputedRef } from 'vue';
 
+import SearchInput from '@/apps/shared/components/ui/SearchInput.vue';
 import elementIds from '@/apps/shared/constants/elementIds';
 import {
   GLOSSARY_ENTRIES,
@@ -130,15 +131,13 @@ const categoryButtons = computed<Button[]>(() =>
     <template #subHeader>
       <div class="flex flex-col sm:flex-row sm:items-center gap-2">
         <!-- Search Bar -->
-        <div class="flex-1 min-w-0">
-          <input
-            :id="elementIds.INPUT_GLOSSARY_SEARCH"
-            v-model="searchQuery"
-            type="text"
-            placeholder="Search financial terms, metrics, formulas..."
-            class="input input-bordered input-sm w-full"
-          >
-        </div>
+        <SearchInput
+          :id="elementIds.INPUT_GLOSSARY_SEARCH"
+          v-model="searchQuery"
+          :clear-button-id="elementIds.BTN_CLEAR_GLOSSARY_SEARCH"
+          placeholder="Search financial terms, metrics, formulas..."
+          input-class="input-sm"
+        />
 
         <!-- Category Filter Dropdown -->
         <div class="flex items-center shrink-0">

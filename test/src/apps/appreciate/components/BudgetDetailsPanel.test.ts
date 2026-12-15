@@ -102,7 +102,7 @@ describe('BudgetDetailsPanel Component (Appreciate)', () => {
     expect(menu.props('text')).toBe('All Instruments');
 
     // Paired navigation tabs
-    const tabs = wrapper.findAll('.tabs-boxed button');
+    const tabs = wrapper.findAll('.tabs-box button');
     expect(tabs.length).toBe(2);
     expect(tabs[0].text()).toBe('Amortization Schedule');
     expect(tabs[1].text()).toBe('Comparative Analysis');
@@ -194,7 +194,7 @@ describe('BudgetDetailsPanel Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('+$500.00/mo vs target');
 
     // Switch baseline via TabularAnalysis to below target & matching target
-    await wrapper.findAll('.tabs-boxed button')[1].trigger('click');
+    await wrapper.findAll('.tabs-box button')[1].trigger('click');
     await nextTick();
     wrapper.findComponent(TabularAnalysis).vm.$emit('selectBaseline', 'wBelow');
     await nextTick();

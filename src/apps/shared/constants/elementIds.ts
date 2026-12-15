@@ -12,11 +12,18 @@ const BTN_SHARE_EXPORT_DONE = 'btn-share-export-done';
 const BTN_GLOSSARY_CLOSE = 'btn-glossary-close';
 const BTN_GLOSSARY_DONE = 'btn-glossary-done';
 const INPUT_GLOSSARY_SEARCH = 'input-glossary-search';
+const BTN_CLEAR_GLOSSARY_SEARCH = 'btn-clear-glossary-search';
 const INPUT_BASE_DATE = 'input-base-date';
 const BTN_RESET_BASE_DATE = 'btn-reset-base-date';
 const BTN_OPTIONS_PRINT = 'btn-options-print';
 const BTN_PRINT_REPORT = 'btn-print-report';
 const PRINT_REPORT_ROOT = 'print-report-root';
+const THEME_PICKER = 'theme-picker';
+const BTN_THEME_PICKER_TOGGLE = 'btn-theme-picker-toggle';
+const BTN_THEME_PREV = 'btn-theme-prev';
+const BTN_THEME_NEXT = 'btn-theme-next';
+const INPUT_THEME_SEARCH = 'input-theme-search';
+const BTN_CLEAR_THEME_SEARCH = 'btn-clear-theme-search';
 const BTN_CARD_COLLAPSE_PREFIX = 'btn-card-collapse';
 const BTN_DELETE_SCENARIO_PREFIX = 'btn-delete-scenario';
 const BAR_REFINANCE_PROMPT = 'bar-refinance-prompt';
@@ -40,11 +47,18 @@ export default Object.freeze({
   BTN_GLOSSARY_CLOSE,
   BTN_GLOSSARY_DONE,
   INPUT_GLOSSARY_SEARCH,
+  BTN_CLEAR_GLOSSARY_SEARCH,
   INPUT_BASE_DATE,
   BTN_RESET_BASE_DATE,
   BTN_OPTIONS_PRINT,
   BTN_PRINT_REPORT,
   PRINT_REPORT_ROOT,
+  THEME_PICKER,
+  BTN_THEME_PICKER_TOGGLE,
+  BTN_THEME_PREV,
+  BTN_THEME_NEXT,
+  INPUT_THEME_SEARCH,
+  BTN_CLEAR_THEME_SEARCH,
   INPUT_SHARE_URL,
   TAB_SHARE_LINK,
   TAB_BACKUP_RESTORE,

@@ -276,7 +276,7 @@ const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constan
                   inputmode="numeric"
                   step="1"
                   min="1"
-                  class="input input-bordered input-xs sm:input-sm w-20 font-mono text-right bg-base-100/80"
+                  class="input input-xs sm:input-sm w-20 font-mono text-right bg-base-100/80"
                 >
                 <base-button
                   :class="buttonStyle(state.roundingEnabled)"

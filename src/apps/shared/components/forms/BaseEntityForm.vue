@@ -62,6 +62,15 @@ watch(
   { immediate: true, deep: true },
 );
 
+watch(
+  () => props.isActive,
+  (active) => {
+    if (active) {
+      formData.value = { ...props.initialValues };
+    }
+  },
+);
+
 const exit = () => {
   formData.value = {};
   props.onExit();
@@ -164,7 +173,7 @@ const getFieldPlaceholder = (field: FormField): string => {
                 :inputmode="field.type === 'number' ? 'decimal' : undefined"
                 :step="field.step"
                 :placeholder="getFieldPlaceholder(field)"
-                class="input input-bordered input-sm sm:input-md w-full bg-base-200/40 focus:input-primary focus:bg-base-100 transition-all text-sm sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                class="input input-sm sm:input-md w-full bg-base-200/40 focus:input-primary focus:bg-base-100 transition-all text-sm sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 :class="[
                   field.type === 'number' ? 'font-mono' : 'font-sans',
                   isCurrencyField(field.key) ? 'pl-8 sm:pl-9' : 'pl-3.5 sm:pl-4',

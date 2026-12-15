@@ -3,52 +3,74 @@ import { computed, ref, watch, ComputedRef, Ref, readonly } from 'vue';
 import constants from '@/apps/shared/constants/constants';
 import keys from '@/apps/shared/constants/keys';
 
-const darkMode: Ref<boolean> = ref(false);
+const VALID_THEME_MAP = new Map(
+  constants.DAISYUI_THEMES.map((theme) => [theme.name, theme.scheme]),
+);
+
+const isDarkTheme = (themeName: string): boolean => VALID_THEME_MAP.get(themeName) === 'dark';
+
+const activeTheme: Ref<string> = ref(constants.THEME);
+const darkMode: ComputedRef<boolean> = computed(() => isDarkTheme(activeTheme.value));
 const colorPalette: ComputedRef<string[]> = computed(() => constants.COLOR_PALETTE);
 
-// set initial theme on composable initalization
+const applyThemeToDom = (themeName: string): void => {
+  if (typeof document === 'undefined') return;
+
+  const root = document.querySelector('#app');
+  if (root) {
+    root.setAttribute('data-theme', themeName);
+  }
+  document.documentElement.setAttribute('data-theme', themeName);
+};
+
+// set initial theme on composable initialization
 if (typeof window !== 'undefined') {
   const storedTheme = localStorage.getItem(keys.LS_THEME);
 
-  if (storedTheme) {
-    darkMode.value = (storedTheme === constants.THEME_DARK);
+  if (storedTheme && VALID_THEME_MAP.has(storedTheme)) {
+    activeTheme.value = storedTheme;
   } else if (window.matchMedia) {
-    const userPreference = !!window.matchMedia('(prefers-color-scheme: dark)').matches;
-    darkMode.value = userPreference;
+    const prefersDark = !!window.matchMedia('(prefers-color-scheme: dark)').matches;
+    activeTheme.value = prefersDark ? constants.THEME_DARK : constants.THEME;
   }
 } else {
-  darkMode.value = false;
+  activeTheme.value = constants.THEME;
 }
 
-// register watcher to track user preference via darkMode
+// persist and apply active theme whenever it changes
 watch(
-  () => darkMode.value,
-  (newValue) => {
-    if (typeof window === 'undefined') return;
-
-    const themeToSet = newValue ? constants.THEME_DARK : constants.THEME;
-    localStorage.setItem(keys.LS_THEME, themeToSet);
-
-    const root = document.querySelector('#app');
-    if (root) {
-      root.setAttribute('data-theme', themeToSet);
-    } else {
-      document.documentElement.setAttribute('data-theme', themeToSet);
+  () => activeTheme.value,
+  (themeName) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(keys.LS_THEME, themeName);
     }
+    applyThemeToDom(themeName);
   },
   {
-    immediate: true
-  }
+    immediate: true,
+  },
 );
 
 export function useTheme() {
   const toggleTheme = () => {
-    darkMode.value = !darkMode.value;
+    activeTheme.value = darkMode.value ? constants.THEME : constants.THEME_DARK;
+  };
+
+  const setTheme = (themeName: string) => {
+    if (!VALID_THEME_MAP.has(themeName)) return;
+    activeTheme.value = themeName;
+  };
+
+  const resetTheme = () => {
+    activeTheme.value = constants.THEME;
   };
 
   return {
-    darkMode: readonly(darkMode),
+    activeTheme: readonly(activeTheme),
+    darkMode,
     colorPalette,
-    toggleTheme
+    resetTheme,
+    setTheme,
+    toggleTheme,
   };
 }

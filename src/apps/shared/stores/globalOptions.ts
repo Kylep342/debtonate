@@ -25,12 +25,13 @@ type CurrencyCode = (typeof constants.LOCALES)[number]['currency'];
 type LanguageCode = (typeof constants.LOCALES)[number]['code'];
 
 export interface GlobalOptionsState {
+  activeTheme: Readonly<Ref<string>>;
   autoLoadState: Ref<boolean>;
   autoSaveState: Ref<boolean>;
   baseDate: Ref<number>;
   colorPalette: ComputedRef<string[]>;
   currency: Ref<CurrencyCode>;
-  darkMode: Ref<boolean>;
+  darkMode: ComputedRef<boolean>;
   deflateAllMoney: Ref<boolean>;
   inflationCadence: Ref<inflation.InflationCadence>;
   inflationFactor: Ref<number>;
@@ -93,6 +94,8 @@ export interface GlobalOptionsActions {
   setInflationCadence: (cadence: inflation.InflationCadence) => void;
   setInflationFactor: (newFactor: number) => void;
   setLanguage: (newLanguage: LanguageCode) => void;
+  setTheme: (themeName: string) => void;
+  resetTheme: () => void;
   toggleAutoLoadState: () => void;
   toggleAutoSaveState: () => void;
   toggleDeflateAllMoney: (newFactor?: number) => void;
@@ -221,7 +224,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
   /** COMPOSABLES */
 
-  const { darkMode, colorPalette, toggleTheme } = useTheme();
+  const { activeTheme, darkMode, colorPalette, setTheme, resetTheme, toggleTheme } = useTheme();
 
   /** ACTIONS */
 
@@ -744,6 +747,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
 
   return {
+    activeTheme,
     amortizationInflationNote,
     autoLoadIfEnabled,
     autoLoadState,
@@ -787,6 +791,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     periodsAsDates,
     resetAutoLoadTracking,
     resetBaseDate,
+    resetTheme,
     saveState,
     setAutoLoadState,
     setAutoSaveState,
@@ -795,6 +800,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     setInflationCadence,
     setInflationFactor,
     setLanguage,
+    setTheme,
     Time,
     toggleAutoLoadState,
     toggleAutoSaveState,

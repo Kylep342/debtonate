@@ -1,44 +1,64 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: all;
+}
 
-header img {
+@theme {
+  --spacing-90: 22rem;
+}
+
+@source inline("max-w-{sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl} sm:max-w-{sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl}");
+
+@layer base {
+  header img {
     margin: 0;
     max-height: 2.25rem;
     max-width: 2.25rem;
     object-fit: contain;
     flex-shrink: 0;
-}
+  }
 
-@media (min-width: 640px) {
+  @media (min-width: 640px) {
     header img {
-        margin: 0 0 0.125rem 0;
-        max-height: 2.75rem;
-        max-width: 2.75rem;
+      margin: 0 0 0.125rem 0;
+      max-height: 2.75rem;
+      max-width: 2.75rem;
     }
-}
+  }
 
-input[type=number] {
+  input[type=number] {
     -moz-appearance: textfield;
-}
+  }
 
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
-}
+  }
 
-* {
+  * {
     -ms-overflow-style: none; /* for Internet Explorer, Edge */
     scrollbar-width: none; /* for Firefox */
-}
+  }
 
-*::-webkit-scrollbar {
+  *::-webkit-scrollbar {
     display: none; /* for Chrome, Safari, and Opera */
+  }
 }
 
-p {
-    color: var(--base-content)
+@layer components {
+  .form-control {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .form-control > .label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    white-space: normal;
+    color: inherit;
+  }
 }
 
 /* Ensure DaisyUI modal-box respects max-width classes on desktop */
@@ -205,12 +225,11 @@ dialog.modal .modal-box .card-body {
 }
 
 /* Ensure open dropdowns and their contents always stack above sibling buttons and controls */
-.dropdown:focus-within,
 .dropdown.dropdown-open {
   z-index: 50;
 }
 
-.dropdown .dropdown-content {
+.dropdown.dropdown-open .dropdown-content {
   z-index: 60;
 }
 

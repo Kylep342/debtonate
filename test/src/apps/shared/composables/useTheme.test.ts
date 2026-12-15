@@ -7,6 +7,7 @@ import keys from '@/apps/shared/constants/keys';
 describe('useTheme composable', () => {
   afterEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
@@ -52,5 +53,36 @@ describe('useTheme composable', () => {
       configurable: true,
       value: originalMatchMedia,
     });
+  });
+
+  it('supports setting and resetting any valid DaisyUI theme and persists to localStorage', async () => {
+    const appEl = document.createElement('div');
+    appEl.id = 'app';
+    document.body.appendChild(appEl);
+
+    const { activeTheme, darkMode, setTheme, resetTheme } = useTheme();
+    setTheme('nord');
+    await Promise.resolve();
+    expect(activeTheme.value).toBe('nord');
+    expect(darkMode.value).toBe(false);
+    expect(localStorage.getItem(keys.LS_THEME)).toBe('nord');
+    expect(appEl.getAttribute('data-theme')).toBe('nord');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('nord');
+
+    setTheme('dracula');
+    await Promise.resolve();
+    expect(activeTheme.value).toBe('dracula');
+    expect(darkMode.value).toBe(true);
+    expect(localStorage.getItem(keys.LS_THEME)).toBe('dracula');
+
+    // Unknown theme names are ignored
+    setTheme('not-a-real-theme');
+    expect(activeTheme.value).toBe('dracula');
+
+    resetTheme();
+    await Promise.resolve();
+    expect(activeTheme.value).toBe(constants.THEME);
+    expect(darkMode.value).toBe(false);
+    expect(appEl.getAttribute('data-theme')).toBe(constants.THEME);
   });
 });

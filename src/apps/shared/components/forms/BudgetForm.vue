@@ -84,6 +84,15 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => props.isActive,
+  (active) => {
+    if (active) {
+      amount.value = props.initialAmount;
+    }
+  },
+);
+
 const exit = () => {
   amount.value = null;
   props.onExit();
@@ -180,7 +189,7 @@ const submit = () => {
               inputmode="decimal"
               step="0.01"
               :placeholder="inputPlaceholder"
-              class="input input-bordered input-sm sm:input-md w-full pl-8 sm:pl-9 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-base"
+              class="input input-sm sm:input-md w-full pl-8 sm:pl-9 bg-base-100/80 focus:input-primary focus:bg-base-100 transition-all font-mono text-base"
             >
           </div>
 
