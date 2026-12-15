@@ -15,7 +15,7 @@
  - Follow the AFWAP principle (*As Far / Faithful / Full As Practicable*): prioritize testing real reactive state transitions, user interactions, event emissions, slot pass-throughs, and computed metrics over artificial or shallow mocking.
  - Everything Javascript is Typescript
  - Standard verification commands:
-   - `./dev.sh`: Concurrent development runner that installs dependencies, launches the Vite dev server, Tailwind CSS watcher (`npm run cssw`), and Vitest unit test suite with output piped to `logs/*.log`.
+   - `./dev.sh`: Concurrent development runner that installs dependencies, launches the Vite dev server (which compiles Tailwind CSS via PostCSS), and runs the Vitest unit test suite with output piped to `logs/*.log`.
    - `npm run lint`: Single-pass pipeline that runs ESLint auto-fix followed by `vue-tsc --noEmit` type checking.
    - `npm run test:run`: Executes all Vitest unit tests non-interactively.
    - `npm run coverage`: Runs Vitest with full code coverage instrumentation.

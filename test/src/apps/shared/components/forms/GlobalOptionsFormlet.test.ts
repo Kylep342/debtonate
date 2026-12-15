@@ -50,12 +50,6 @@ describe('GlobalOptionsFormlet Component', () => {
     expect(store.language).toBe('de-DE');
   });
 
-  it('exposes collapseAll and expandAll methods without error', () => {
-    const wrapper = mount(GlobalOptionsFormlet, { global: globalConfig });
-    expect(() => wrapper.vm.collapseAll()).not.toThrow();
-    expect(() => wrapper.vm.expandAll()).not.toThrow();
-  });
-
   it('controls unified inflation lens, rate, and compounding cadence', async () => {
     const store = useGlobalOptionsStore();
     const wrapper = mount(GlobalOptionsFormlet, { global: globalConfig });

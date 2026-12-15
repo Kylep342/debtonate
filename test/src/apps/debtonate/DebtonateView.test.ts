@@ -19,7 +19,12 @@ describe('DebtonateView Component', () => {
 
   const globalConfig = {
     stubs: {
-      HeaderBar: { template: '<header data-testid="header-bar" />' },
+      HeaderBar: {
+        name: 'HeaderBar',
+        props: ['appName', 'phaseLabel', 'mobilePhaseLabel', 'phaseButtons'],
+        emits: ['open-options'],
+        template: '<header data-testid="header-bar" />',
+      },
       FooterBar: { template: '<footer data-testid="footer-bar" />' },
       BudgetForm: { template: '<div data-testid="budget-form" />' },
       LoanForm: { template: '<div data-testid="loan-form" />' },
@@ -128,5 +133,31 @@ describe('DebtonateView Component', () => {
     expect(history.value.length).toBeGreaterThan(0);
     expect(history.value[0].summary).toContain('1 loan');
     vi.useRealTimers();
+  });
+
+  it('wires HeaderBar phase controls and options action to the Debtonate store', async () => {
+    const store = useDebtonateCoreStore();
+    const wrapper = mount(DebtonateView, { global: globalConfig });
+    const header = wrapper.findComponent({ name: 'HeaderBar' });
+
+    expect(header.props('appName')).toBe(constants.NAME_DEBTONATE);
+    expect(header.props('phaseLabel')).toBe(constants.PT_CURRENT_DEBT);
+    expect(header.props('mobilePhaseLabel')).toBe('Debt');
+
+    const phaseButtons = header.props('phaseButtons') as Array<{ text: string; onClick: () => void }>;
+    phaseButtons.find((b) => b.text === constants.PT_REFINANCING)?.onClick();
+    await wrapper.vm.$nextTick();
+
+    expect(store.viewPhase).toBe(constants.PHASE_REPATRIATE);
+    expect(header.props('phaseLabel')).toBe(constants.PT_REFINANCING);
+    expect(header.props('mobilePhaseLabel')).toBe('Refi');
+
+    phaseButtons.find((b) => b.text === constants.PT_CURRENT_DEBT)?.onClick();
+    await wrapper.vm.$nextTick();
+    expect(store.viewPhase).toBe(constants.PHASE_DEBTONATE);
+
+    header.vm.$emit('open-options');
+    await wrapper.vm.$nextTick();
+    expect(store.optionsFormActive).toBe(true);
   });
 });

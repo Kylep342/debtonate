@@ -36,8 +36,6 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Style
-        run: npm run css
       - name: Build
         run: npm run build
       - name: Configure GitHub Pages Routing & CNAME

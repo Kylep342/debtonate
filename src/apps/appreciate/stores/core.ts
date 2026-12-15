@@ -1,4 +1,4 @@
-import * as d3 from 'd3';
+import { scaleLinear, scaleTime, type ScaleLinear, type ScaleTime } from 'd3-scale';
 import {
   contributions,
   contributionTypes,
@@ -92,7 +92,7 @@ export interface AppreciateCoreGetters {
   contributionsVsGrowthGraphs: ComputedRef<GraphConfig<LineGraphContent>>;
   escapeVelocityGraphs: ComputedRef<GraphConfig<LineGraphContent>>;
   graphs: ComputedRef<Record<string, GraphConfig>>;
-  graphXScale: ComputedRef<() => d3.ScaleTime<number, number, any> | d3.ScaleLinear<number, number, any>>;
+  graphXScale: ComputedRef<() => ScaleTime<number, number, any> | ScaleLinear<number, number, any>>;
   inflationRate: ComputedRef<number>;
   instrumentCardGraphConfig: ComputedRef<GraphConfig<DonutGraphContent>>;
   instrumentFormTitle: ComputedRef<string>;
@@ -995,8 +995,8 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   });
 
   // Graphing
-  const graphXScale: ComputedRef<() => d3.ScaleTime<number, number, any> | d3.ScaleLinear<number, number, any>> = computed(() =>
-    globalOptions.periodsAsDates ? d3.scaleTime : d3.scaleLinear
+  const graphXScale: ComputedRef<() => ScaleTime<number, number, any> | ScaleLinear<number, number, any>> = computed(() =>
+    globalOptions.periodsAsDates ? scaleTime : scaleLinear
   );
 
   const isInflationHoverActive: ComputedRef<boolean> = computed(
@@ -1100,7 +1100,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         y: (y: number) => y,
         yFormat: globalOptions.Money,
         yLabel: () => `Balance${globalOptions.cymSuffix}`,
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     }
   );
@@ -1122,7 +1122,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => 'Amount',
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     })
   );
 
@@ -1149,7 +1149,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => 'Amount',
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     }));
 
   const cardGraphs: ComputedRef<Record<string, Record<string, Arc[]>>> = computed(() => {
@@ -1237,7 +1237,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         y: (y: number) => y,
         yFormat: globalOptions.Money,
         yLabel: () => 'Purchasing Power',
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     });
 
@@ -1321,7 +1321,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         y: (y: number) => y,
         yFormat: globalOptions.Money,
         yLabel: () => `Balance${globalOptions.cymSuffix}`,
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     }
   );
@@ -1394,7 +1394,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
         y: (y: number) => y,
         yFormat: globalOptions.Money,
         yLabel: () => 'Purchasing Power',
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     }
   );
@@ -1501,7 +1501,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Cumulative Amount${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1597,7 +1597,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Monthly Amount${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1697,7 +1697,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Net Monthly Income${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1835,7 +1835,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Balance${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1938,7 +1938,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Periodic Amount${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 

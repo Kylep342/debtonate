@@ -7,7 +7,7 @@ import BudgetDetailsPanel from '@/apps/debtonate/components/BudgetDetailsPanel.v
 import BudgetForm from '@/apps/debtonate/components/forms/BudgetForm.vue';
 import BudgetsPanel from '@/apps/debtonate/components/BudgetsPanel.vue';
 import FooterBar from '@/apps/shared/components/FooterBar.vue';
-import HeaderBar from '@/apps/debtonate/components/HeaderBar.vue';
+import HeaderBar from '@/apps/shared/components/HeaderBar.vue';
 import LoanDetailsPanel from '@/apps/debtonate/components/LoanDetailsPanel.vue';
 import LoanForm from '@/apps/debtonate/components/forms/LoanForm.vue';
 import LoansPanel from '@/apps/debtonate/components/LoansPanel.vue';
@@ -26,6 +26,7 @@ import { useAutoSave } from '@/apps/shared/composables/useAutoSave';
 import debtonateKeys from '@/apps/debtonate/constants/keys';
 import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
+import { Button } from '@/apps/shared/types/app';
 
 const state: DebtonateCoreStore = useDebtonateCoreStore();
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
@@ -100,6 +101,19 @@ const payoffSummary = computed<{ debtFree: string | number | Date } | null>(() =
 
 const isRepatriatePhase = computed<boolean>(() => state.viewPhase === constants.PHASE_REPATRIATE);
 
+const headerPhaseButtons: Button[] = [
+  { text: constants.PT_CURRENT_DEBT, onClick: () => state.setPhase(constants.PHASE_DEBTONATE) },
+  { text: constants.PT_REFINANCING, onClick: () => state.setPhase(constants.PHASE_REPATRIATE) },
+];
+
+const headerPhaseLabel = computed<string>(() => (
+  isRepatriatePhase.value ? constants.PT_REFINANCING : constants.PT_CURRENT_DEBT
+));
+
+const headerMobilePhaseLabel = computed<string>(() => (
+  isRepatriatePhase.value ? 'Refi' : 'Debt'
+));
+
 useModal(computed<boolean>(() => state.budgetDetailsPanelActive), constants.BUDGET_DETAILS_ID);
 useModal(computed<boolean>(() => state.budgetFormActive), constants.BUDGET_FORM_ID);
 useModal(computed<boolean>(() => state.loanDetailsPanelActive), constants.LOAN_DETAILS_ID);
@@ -121,7 +135,14 @@ const tabClass = (tab: string) => [
   <div
     :class="['h-screen', 'flex', 'flex-col']"
   >
-    <HeaderBar :class="['flex-none']" />
+    <HeaderBar
+      :app-name="constants.NAME_DEBTONATE"
+      :phase-label="headerPhaseLabel"
+      :mobile-phase-label="headerMobilePhaseLabel"
+      :phase-buttons="headerPhaseButtons"
+      :class="['flex-none']"
+      @open-options="state.openOptionsForm"
+    />
     <BudgetForm :id="constants.BUDGET_FORM_ID" />
     <LoanForm :id="constants.LOAN_FORM_ID" />
     <OptionsForm :id="constants.OPTIONS_FORM_ID" />

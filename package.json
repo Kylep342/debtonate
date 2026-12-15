@@ -1,12 +1,10 @@
 {
   "name": "debtonate",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "type": "module",
   "scripts": {
     "build": "vite build",
     "coverage": "vitest run --coverage",
-    "css": "npx tailwindcss -i ./src/assets/main.css -o ./src/assets/built.css",
-    "cssw": "npx tailwindcss -i ./src/assets/main.css -o ./src/assets/built.css --watch",
     "deploy": "gh-pages -d dist",
     "dev": "vite",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx --fix --ignore-path .gitignore && vue-tsc --noEmit",

@@ -1,4 +1,5 @@
-import * as d3 from 'd3';
+import type { ScaleLinear, ScaleTime } from 'd3-scale';
+import type { Selection } from 'd3-selection';
 
 // Core drawable types, one for each type of graph
 // Arc for DonutGraphContent
@@ -32,7 +33,7 @@ export type GraphContent = DonutGraphContent | LineGraphContent;
 
 export type Graphs<TGraphContent extends GraphContent> = Record<string, TGraphContent>;
 
-export type D3Container = d3.Selection<SVGGElement, unknown, HTMLElement, any>;
+export type D3Container = Selection<SVGGElement, unknown, HTMLElement, any>;
 
 /**
  * Type definition for a generic drawer function.
@@ -73,8 +74,8 @@ export type GraphConfig<TGraphContent extends GraphContent = GraphContent> = {
     point?: Point
   ) => string;
   tooltipNote?: () => string;
-  xScale: () => d3.ScaleTime<number, number, any> | d3.ScaleLinear<number, number, any>;
-  yScale: () => d3.ScaleLinear<number, number, any>;
+  xScale: () => ScaleTime<number, number, any> | ScaleLinear<number, number, any>;
+  yScale: () => ScaleLinear<number, number, any>;
 };
 
 export type TooltipConfig = {

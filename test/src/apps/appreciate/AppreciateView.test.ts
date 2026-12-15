@@ -19,7 +19,12 @@ describe('AppreciateView Component', () => {
 
   const globalConfig = {
     stubs: {
-      HeaderBar: { template: '<header data-testid="header-bar" />' },
+      HeaderBar: {
+        name: 'HeaderBar',
+        props: ['appName', 'phaseLabel', 'mobilePhaseLabel', 'phaseButtons'],
+        emits: ['open-options'],
+        template: '<header data-testid="header-bar" />',
+      },
       FooterBar: { template: '<footer data-testid="footer-bar" />' },
       BudgetForm: { template: '<div data-testid="budget-form" />' },
       InstrumentForm: { template: '<div data-testid="instrument-form" />' },
@@ -146,5 +151,31 @@ describe('AppreciateView Component', () => {
     expect(history.value.length).toBeGreaterThan(0);
     expect(history.value[0].summary).toContain('1 instrument');
     vi.useRealTimers();
+  });
+
+  it('wires HeaderBar phase controls and options action to the Appreciate store', async () => {
+    const store = useAppreciateCoreStore();
+    const wrapper = mount(AppreciateView, { global: globalConfig });
+    const header = wrapper.findComponent({ name: 'HeaderBar' });
+
+    expect(header.props('appName')).toBe(constants.NAME_APPRECIATE);
+    expect(header.props('phaseLabel')).toBe(constants.PT_CAREER);
+    expect(header.props('mobilePhaseLabel')).toBe('Career');
+
+    const phaseButtons = header.props('phaseButtons') as Array<{ text: string; onClick: () => void }>;
+    phaseButtons.find((b) => b.text === constants.PT_RETIREMENT)?.onClick();
+    await wrapper.vm.$nextTick();
+
+    expect(store.viewPhase).toBe(constants.PHASE_RETIREMENT);
+    expect(header.props('phaseLabel')).toBe(constants.PT_RETIREMENT);
+    expect(header.props('mobilePhaseLabel')).toBe('Retire');
+
+    phaseButtons.find((b) => b.text === constants.PT_CAREER)?.onClick();
+    await wrapper.vm.$nextTick();
+    expect(store.viewPhase).toBe(constants.PHASE_CAREER);
+
+    header.vm.$emit('open-options');
+    await wrapper.vm.$nextTick();
+    expect(store.optionsFormActive).toBe(true);
   });
 });

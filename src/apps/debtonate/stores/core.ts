@@ -1,4 +1,4 @@
-import * as d3 from 'd3';
+import { scaleLinear, scaleTime, type ScaleLinear, type ScaleTime } from 'd3-scale';
 import { inflation, loan, payments, paymentTypes, sorting } from 'moneyfunx';
 import { acceptHMRUpdate, defineStore } from 'pinia';
 import { computed, ref, Ref, ComputedRef } from 'vue';
@@ -53,7 +53,7 @@ export interface DebtonateCoreGetters {
   cardGraphs: ComputedRef<Record<string, Record<string, Arc[]>>>;
   debtonateTabularAnalysis: ComputedRef<Record<string, Record<string, any>>>;
   graphs: ComputedRef<Record<string, GraphConfig>>;
-  graphXScale: ComputedRef<() => d3.ScaleTime<number, number, any> | d3.ScaleLinear<number, number, any>>;
+  graphXScale: ComputedRef<() => ScaleTime<number, number, any> | ScaleLinear<number, number, any>>;
   interestPaidGraphs: ComputedRef<GraphConfig<LineGraphContent>>;
   interestSavedGraphs: ComputedRef<GraphConfig<LineGraphContent>>;
   loanCardGraphConfig: ComputedRef<GraphConfig<DonutGraphContent>>;
@@ -703,8 +703,8 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   );
 
   // Graphing
-  const graphXScale: ComputedRef<() => d3.ScaleTime<number, number, any> | d3.ScaleLinear<number, number, any>> = computed(() =>
-    globalOptions.periodsAsDates ? d3.scaleTime : d3.scaleLinear
+  const graphXScale: ComputedRef<() => ScaleTime<number, number, any> | ScaleLinear<number, number, any>> = computed(() =>
+    globalOptions.periodsAsDates ? scaleTime : scaleLinear
   );
 
   const isInflationHoverActive: ComputedRef<boolean> = computed(
@@ -787,7 +787,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         y: (y: number) => y,
         yFormat: globalOptions.Money,
         yLabel: () => `Balance${globalOptions.cymSuffix}`,
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     }
   );
@@ -810,7 +810,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => 'Amount',
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     })
   );
 
@@ -833,7 +833,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => 'Amount',
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     })
   );
 
@@ -1010,7 +1010,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
           return `${globalOptions.Money(y)} | ${globalOptions.Money(paid)}`;
         },
         yLabel: () => `Interest Saved${globalOptions.cymSuffix}`,
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     });
 
@@ -1113,7 +1113,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Cumulative Interest Paid${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1169,7 +1169,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yLabel: () => 'Percent of Payment to Principal',
       yFormat: globalOptions.Percent,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1292,7 +1292,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
         y: (y: number) => y,
         yFormat: globalOptions.Money,
         yLabel: () => `Balance${globalOptions.cymSuffix}`,
-        yScale: d3.scaleLinear,
+        yScale: scaleLinear,
       };
     }
   );
@@ -1391,7 +1391,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1456,7 +1456,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 
@@ -1538,7 +1538,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       y: (y: number) => y,
       yFormat: globalOptions.Money,
       yLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
-      yScale: d3.scaleLinear,
+      yScale: scaleLinear,
     };
   });
 

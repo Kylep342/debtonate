@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import * as d3 from 'd3';
+import { axisBottom, axisLeft } from 'd3-axis';
+import { pointer, select, type BaseType } from 'd3-selection';
+import { line } from 'd3-shape';
 import {
   computed,
   onMounted,
@@ -174,10 +176,10 @@ const initializeChart = () => {
 
   const margin = { top: 20, right: 50, bottom: 40, left: 70 };
 
-  const svgNode: d3.BaseType = svgRef.value || document.getElementById(`graph-${props.anchorId}`);
+  const svgNode: BaseType = svgRef.value || document.getElementById(`graph-${props.anchorId}`);
   if (!svgNode) return;
 
-  const svg = d3.select(svgNode)
+  const svg = select(svgNode)
     .attr('width', totalWidth)
     .attr('height', totalHeight);
   svg.selectAll('*').remove();
@@ -190,7 +192,7 @@ const initializeChart = () => {
   const tempAxis = svg.append('g')
     .attr('class', 'temp-axis')
     .style('opacity', '0')
-    .call(d3.axisLeft(tempY).tickFormat(chart.yFormat as any));
+    .call(axisLeft(tempY).tickFormat(chart.yFormat as any));
 
   let maxLabelWidth = 0;
   tempAxis.selectAll('text').each(function() {
@@ -215,18 +217,18 @@ const initializeChart = () => {
     .domain([chart.y(graph.config.minY !== undefined ? graph.config.minY : 0), chart.y(graph.config.maxY * 1.1)])
     .range([innerHeight, 0]);
 
-  const draw: any = d3.line<Point>()
+  const draw: any = line<Point>()
     .x((point: Point) => x(chart.x(point.x)))
     .y((point: Point) => y(chart.y(point.y)));
 
   // X Axis
   g.append('g')
     .attr('transform', `translate(0, ${innerHeight})`)
-    .call(d3.axisBottom(x).ticks(innerWidth / 80).tickSizeOuter(0).tickFormat(chart.xFormat as any));
+    .call(axisBottom(x).ticks(innerWidth / 80).tickSizeOuter(0).tickFormat(chart.xFormat as any));
 
   // Y Axis & horizontal grid lines
   g.append('g')
-    .call(d3.axisLeft(y).ticks(innerHeight / 40).tickFormat(chart.yFormat as any))
+    .call(axisLeft(y).ticks(innerHeight / 40).tickFormat(chart.yFormat as any))
     .call((axis) => axis.select('.domain').remove())
     .call((axis) => axis.selectAll('.tick line').clone()
       .attr('x2', innerWidth)
@@ -340,7 +342,7 @@ const initializeChart = () => {
     })
     .on('pointermove', (event: PointerEvent) => {
       if (isPinned.value) return;
-      const [mouseX] = d3.pointer(event, g.node());
+      const [mouseX] = pointer(event, g.node());
       const period = getClosestPeriod(mouseX);
       updateFocus(period);
 
@@ -358,7 +360,7 @@ const initializeChart = () => {
       }
     })
     .on('click', (event: PointerEvent) => {
-      const [mouseX] = d3.pointer(event, g.node());
+      const [mouseX] = pointer(event, g.node());
       const period = getClosestPeriod(mouseX);
       updateFocus(period);
       isPinned.value = !isPinned.value;

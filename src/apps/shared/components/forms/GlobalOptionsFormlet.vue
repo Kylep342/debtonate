@@ -8,15 +8,6 @@ import { Locale } from '@/apps/shared/types/app';
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 
-const collapseAll = () => {};
-const expandAll = () => {};
-
-defineExpose({
-  collapseAll,
-  expandAll,
-});
-
-
 type Option = {
   option: string,
   label: string

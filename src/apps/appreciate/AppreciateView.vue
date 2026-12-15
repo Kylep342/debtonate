@@ -8,7 +8,7 @@ import BudgetsPanel from '@/apps/appreciate/components/BudgetsPanel.vue';
 import BudgetForm from '@/apps/appreciate/components/forms/BudgetForm.vue';
 import constants from '@/apps/appreciate/constants/constants';
 import FooterBar from '@/apps/shared/components/FooterBar.vue';
-import HeaderBar from '@/apps/appreciate/components/HeaderBar.vue';
+import HeaderBar from '@/apps/shared/components/HeaderBar.vue';
 import InstrumentDetailsPanel from '@/apps/appreciate/components/InstrumentDetailsPanel.vue';
 import InstrumentForm from '@/apps/appreciate/components/forms/InstrumentForm.vue';
 import InstrumentsPanel from '@/apps/appreciate/components/InstrumentsPanel.vue';
@@ -25,6 +25,7 @@ import { useAutoSave } from '@/apps/shared/composables/useAutoSave';
 import appreciateKeys from '@/apps/appreciate/constants/keys';
 import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
+import { Button } from '@/apps/shared/types/app';
 
 const state: AppreciateCoreStore = useAppreciateCoreStore();
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
@@ -91,6 +92,19 @@ const totalInvestedFormatted = computed<string>(() => {
 });
 
 const isRetirementPhase = computed<boolean>(() => state.viewPhase === constants.PHASE_RETIREMENT);
+
+const headerPhaseButtons: Button[] = [
+  { text: constants.PT_CAREER, onClick: () => state.setPhase(constants.PHASE_CAREER) },
+  { text: constants.PT_RETIREMENT, onClick: () => state.setPhase(constants.PHASE_RETIREMENT) },
+];
+
+const headerPhaseLabel = computed<string>(() => (
+  isRetirementPhase.value ? constants.PT_RETIREMENT : constants.PT_CAREER
+));
+
+const headerMobilePhaseLabel = computed<string>(() => (
+  isRetirementPhase.value ? 'Retire' : 'Career'
+));
 const budgetsTabLabel = computed(() => isRetirementPhase.value ? 'Withdrawals' : 'Budgets');
 
 const portfolioSummary = computed<{ badge: string; metric: string; detail: string } | null>(() => {
@@ -136,7 +150,13 @@ const tabClass = (tab: string) => [
   <div
     :class="['h-screen', 'flex', 'flex-col']"
   >
-    <HeaderBar />
+    <HeaderBar
+      :app-name="constants.NAME_APPRECIATE"
+      :phase-label="headerPhaseLabel"
+      :mobile-phase-label="headerMobilePhaseLabel"
+      :phase-buttons="headerPhaseButtons"
+      @open-options="state.openOptionsForm"
+    />
     <BudgetForm :id="constants.BUDGET_FORM_ID" />
     <InstrumentForm :id="constants.INSTRUMENT_FORM_ID" />
     <OptionsForm :id="constants.OPTIONS_FORM_ID" />

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import * as d3 from 'd3';
+import { scaleOrdinal } from 'd3-scale';
+import { schemeCategory10 } from 'd3-scale-chromatic';
+import { select } from 'd3-selection';
+import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape';
 import { onMounted, shallowReactive, watch } from 'vue';
 
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
@@ -42,24 +45,24 @@ const initializeChart = () => {
   const margin = 12;
   const radius = Math.min(width, height) / 2 - margin;
 
-  const svg = d3.select(`#${elId}`)
+  const svg = select(`#${elId}`)
     .html('')
     .attr('viewBox', `0 0 ${width} ${height}`)
     .attr('preserveAspectRatio', 'xMidYMid meet')
     .append('g')
     .attr('transform', `translate(${width / 2}, ${height / 2})`);
 
-  const color = d3.scaleOrdinal()
+  const color = scaleOrdinal()
     .domain(props.graph.map(d => d.label))
-    .range(d3.schemeCategory10);
+    .range(schemeCategory10);
 
-  const pie = d3.pie<Arc>()
+  const pie = d3Pie<Arc>()
     .sort(null)
     .value(d => Math.max(0, Number(d.value) || 0));
 
   const positiveSlices = props.graph.filter(d => Number(d.value) > 0).length;
 
-  const arc = d3.arc<d3.PieArcDatum<Arc>>()
+  const arc = d3Arc<PieArcDatum<Arc>>()
     .innerRadius(radius * 0.62)
     .outerRadius(radius)
     .cornerRadius(positiveSlices > 1 ? 3 : 0)

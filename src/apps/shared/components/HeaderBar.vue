@@ -2,32 +2,32 @@
 import { computed, ComputedRef } from 'vue';
 import { useRouter, Router } from 'vue-router';
 
-import constants from '@/apps/appreciate/constants/constants';
-import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
-import { Button } from '@/apps/shared/types/app';
+import constants from '@/apps/shared/constants/constants';
 import routes from '@/apps/shared/constants/routes';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
+import { Button } from '@/apps/shared/types/app';
+
+const props = defineProps<{
+  appName: string;
+  phaseLabel: string;
+  mobilePhaseLabel?: string;
+  phaseButtons: Button[];
+}>();
+
+const emit = defineEmits<{
+  (e: 'open-options'): void;
+}>();
 
 const router: Router = useRouter();
-const state: AppreciateCoreStore = useAppreciateCoreStore();
 const { isMobile } = useBreakpoint();
-
-const isRetirement = computed(() => state.viewPhase === constants.PHASE_RETIREMENT);
 
 const appButtons: Button[] = [
   { text: constants.NAME_APPRECIATE, onClick: () => router.push(routes.ROUTE_APPRECIATE) },
   { text: constants.NAME_DEBTONATE, onClick: () => router.push(routes.ROUTE_DEBTONATE) },
 ];
 
-const phaseButtons: Button[] = [
-  { text: constants.PT_CAREER, onClick: () => state.setPhase(constants.PHASE_CAREER) },
-  { text: constants.PT_RETIREMENT, onClick: () => state.setPhase(constants.PHASE_RETIREMENT) },
-];
-
 const activePhaseLabel: ComputedRef<string> = computed(() =>
-  isRetirement.value
-    ? (isMobile.value ? 'Retire' : constants.PT_RETIREMENT)
-    : (isMobile.value ? 'Career' : constants.PT_CAREER)
+  isMobile.value && props.mobilePhaseLabel ? props.mobilePhaseLabel : props.phaseLabel
 );
 </script>
 
@@ -39,12 +39,12 @@ const activePhaseLabel: ComputedRef<string> = computed(() =>
     <div :class="['flex-1', 'flex', 'items-center', 'min-w-0', 'gap-2', 'md:gap-3']">
       <img
         src="/icon.png"
-        alt="Appreciate logo"
+        :alt="`${appName} logo`"
         class="shrink-0"
       >
       <div :class="['flex', 'items-center', 'min-w-0', 'gap-1.5', 'md:gap-2.5']">
         <base-menu
-          :text="isMobile ? 'Appreciate' : constants.NAME_APPRECIATE"
+          :text="appName"
           :buttons="appButtons"
           :classes="['btn-secondary', 'btn-sm', 'px-2.5', 'brightness-90']"
           align="start"
@@ -64,7 +64,7 @@ const activePhaseLabel: ComputedRef<string> = computed(() =>
     </div>
     <base-button
       :class="['btn-sm', 'shrink-0']"
-      @click="state.openOptionsForm"
+      @click="emit('open-options')"
     >
       {{ isMobile ? 'Opts' : constants.BTN_OPTIONS }}
     </base-button>
