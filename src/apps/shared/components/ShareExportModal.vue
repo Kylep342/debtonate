@@ -8,6 +8,7 @@ import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useAppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import { buildShareUrl } from '@/apps/shared/functions/planSharing';
+import { triggerPrintReport } from '@/apps/shared/functions/printReport';
 import { exportToJson, computeStateHash } from '@/apps/shared/functions/export';
 
 const props = withDefaults(
@@ -148,6 +149,12 @@ const handleFileUpload = (event: Event): void => {
 
   reader.readAsText(file);
   input.value = '';
+};
+
+const handlePrintReport = (): void => {
+  triggerPrintReport(() => {
+    globalOptions.closeShareExport();
+  });
 };
 </script>
 
@@ -362,6 +369,13 @@ const handleFileUpload = (event: Event): void => {
     </template>
 
     <template #actions>
+      <base-button
+        :id="elementIds.BTN_PRINT_REPORT"
+        class="btn-sm btn-outline"
+        @click="handlePrintReport"
+      >
+        Print / Save as PDF
+      </base-button>
       <base-button
         :id="elementIds.BTN_SHARE_EXPORT_DONE"
         class="btn-sm btn-primary"

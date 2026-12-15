@@ -213,3 +213,51 @@ dialog.modal .modal-box .card-body {
 .dropdown .dropdown-content {
   z-index: 60;
 }
+
+/* Executive print / Save-as-PDF report layout */
+@media print {
+  @page {
+    margin: 0.6in;
+    size: auto;
+  }
+
+  html,
+  body,
+  #app {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .screen-only,
+  dialog,
+  #header-bar,
+  #footer-bar {
+    display: none !important;
+  }
+
+  .print-report {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-report .print-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-report thead {
+    display: table-header-group;
+  }
+
+  .print-report tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

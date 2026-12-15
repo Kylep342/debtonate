@@ -8,6 +8,8 @@ import GlobalOptionsFormlet from '@/apps/shared/components/forms/GlobalOptionsFo
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
+import elementIds from '@/apps/shared/constants/elementIds';
+import { triggerPrintReport } from '@/apps/shared/functions/printReport';
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 const state: DebtonateCoreStore = useDebtonateCoreStore();
@@ -36,6 +38,12 @@ const {
 const handleSaveState = (): void => {
   state.saveState();
   pushSnapshot();
+};
+
+const handlePrintReport = (): void => {
+  triggerPrintReport(() => {
+    state.exitOptionsForm();
+  });
 };
 
 const tabs = [
@@ -455,6 +463,24 @@ const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constan
                 @click="globalOptions.openShareExport"
               >
                 {{ constants.BTN_SHARE_EXPORT }}
+              </base-button>
+            </div>
+          </div>
+
+          <div class="bg-base-200/50 rounded-xl p-4 border border-base-content/10 shadow-sm flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="font-bold text-sm text-base-content">Executive Report (Print / PDF)</span>
+                <p class="text-xs text-base-content/70 mt-1">
+                  Print or save a clean, presentation-ready PDF summary of your loans, budgets, and annual payoff milestones.
+                </p>
+              </div>
+              <base-button
+                :id="elementIds.BTN_OPTIONS_PRINT"
+                class="btn-xs sm:btn-sm btn-primary shrink-0"
+                @click="handlePrintReport"
+              >
+                Print / PDF
               </base-button>
             </div>
           </div>

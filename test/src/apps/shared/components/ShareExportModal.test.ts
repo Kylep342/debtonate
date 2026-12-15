@@ -302,4 +302,23 @@ describe('ShareExportModal Component', () => {
     expect(freshDebtonate.loans[0].principal).toBe(35000);
     expect(freshDebtonate.budgets).toHaveLength(2);
   });
+
+  it('closes modal and invokes window.print when Print / Save as PDF is clicked', async () => {
+    const globalOptions = useGlobalOptionsStore();
+    globalOptions.openShareExport();
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    const wrapper = mount(ShareExportModal, {
+      props: { appType: 'debtonate' },
+      global: globalConfig,
+    });
+
+    const printBtn = wrapper.find(`#${elementIds.BTN_PRINT_REPORT}`);
+    expect(printBtn.exists()).toBe(true);
+    await printBtn.trigger('click');
+
+    expect(globalOptions.isShareExportActive).toBe(false);
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+  });
 });

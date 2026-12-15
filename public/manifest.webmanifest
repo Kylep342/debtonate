@@ -1,0 +1,40 @@
+{
+  "name": "Debtonate & Appreciate",
+  "short_name": "Debtonate",
+  "description": "Visual, data-dense financial calculator for debt payoff, refinancing, career investing, and retirement drawdown planning.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ece3ca",
+  "theme_color": "#ef9995",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Debtonate (Debt Payoff)",
+      "short_name": "Debtonate",
+      "url": "/",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Appreciate (Investments)",
+      "short_name": "Appreciate",
+      "url": "/appreciate",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

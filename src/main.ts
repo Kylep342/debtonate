@@ -3,6 +3,7 @@ import { createPinia } from 'pinia';
 
 import App from '@/App.vue';
 import router from '@/apps/router';
+import { registerServiceWorker } from '@/apps/shared/functions/pwa';
 import DataTable from '@/apps/shared/components/DataTable.vue';
 import BaseAlert from '@/apps/shared/components/ui/BaseAlert.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -37,3 +38,5 @@ app.component('OverflowTooltip', OverflowTooltip);
 app.use(pinia);
 app.use(router);
 app.mount('#app');
+
+void registerServiceWorker();

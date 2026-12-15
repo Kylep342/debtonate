@@ -282,4 +282,26 @@ describe('Appreciate OptionsForm Component', () => {
 
     vi.useRealTimers();
   });
+
+  it('triggers Print / PDF from the Data section and exits options modal', async () => {
+    const { useAppreciateCoreStore } = await import('@/apps/appreciate/stores/core');
+    const store = useAppreciateCoreStore();
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    const wrapper = mount(OptionsForm, {
+      global: globalConfig,
+    });
+
+    const dataTab = wrapper.findAll('button').find((b) => b.text() === 'Data');
+    await dataTab?.trigger('click');
+
+    const printBtn = wrapper.find('#btn-options-print');
+    expect(printBtn.exists()).toBe(true);
+    expect(printBtn.text()).toBe('Print / PDF');
+
+    await printBtn.trigger('click');
+    expect(store.exitOptionsForm).toHaveBeenCalledTimes(1);
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+  });
 });

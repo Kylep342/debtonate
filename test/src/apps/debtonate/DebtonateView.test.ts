@@ -26,6 +26,7 @@ describe('DebtonateView Component', () => {
         template: '<header data-testid="header-bar" />',
       },
       FooterBar: { template: '<footer data-testid="footer-bar" />' },
+      PrintableReport: { template: '<article data-testid="printable-report" />' },
       BudgetForm: { template: '<div data-testid="budget-form" />' },
       LoanForm: { template: '<div data-testid="loan-form" />' },
       OptionsForm: { template: '<div data-testid="options-form" />' },

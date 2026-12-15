@@ -14,6 +14,7 @@ import LoansPanel from '@/apps/debtonate/components/LoansPanel.vue';
 import OptionsForm from '@/apps/debtonate/components/forms/OptionsForm.vue';
 import RefinancingForm from '@/apps/debtonate/components/forms/RefinancingForm.vue';
 import GlossaryModal from '@/apps/shared/components/GlossaryModal.vue';
+import PrintableReport from '@/apps/shared/components/PrintableReport.vue';
 import ShareExportModal from '@/apps/shared/components/ShareExportModal.vue';
 import SiteIntro from '@/apps/shared/components/SiteIntro.vue';
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
@@ -133,133 +134,136 @@ const tabClass = (tab: string) => [
 </script>
 
 <template>
-  <div
-    :class="['h-screen', 'flex', 'flex-col']"
-  >
-    <HeaderBar
-      :app-name="constants.NAME_DEBTONATE"
-      :phase-label="headerPhaseLabel"
-      :mobile-phase-label="headerMobilePhaseLabel"
-      :phase-buttons="headerPhaseButtons"
-      :class="['flex-none']"
-      @open-options="state.openOptionsForm"
-    />
-    <BudgetForm :id="constants.BUDGET_FORM_ID" />
-    <LoanForm :id="constants.LOAN_FORM_ID" />
-    <OptionsForm :id="constants.OPTIONS_FORM_ID" />
-    <RefinancingForm :id="constants.REFINANCING_FORM_ID" />
-    <GlossaryModal :id="constants.GLOSSARY_MODAL_ID" />
-    <ShareExportModal
-      :id="constants.SHARE_EXPORT_MODAL_ID"
-      app-type="debtonate"
-    />
-
-    <!-- Shared Plan Notification Alert -->
+  <div>
     <div
-      v-if="isPlanLoadedFromUrl"
-      class="fixed top-14 right-4 z-50 max-w-sm cursor-pointer"
-      @click="dismissPlanAlert"
+      :class="['screen-only', 'h-screen', 'flex', 'flex-col', 'print:hidden']"
     >
-      <base-alert
-        id="url-plan-alert"
-        :message="planLoadedMessage"
-        class="alert-success shadow-lg"
+      <HeaderBar
+        :app-name="constants.NAME_DEBTONATE"
+        :phase-label="headerPhaseLabel"
+        :mobile-phase-label="headerMobilePhaseLabel"
+        :phase-buttons="headerPhaseButtons"
+        :class="['flex-none']"
+        @open-options="state.openOptionsForm"
       />
-    </div>
+      <BudgetForm :id="constants.BUDGET_FORM_ID" />
+      <LoanForm :id="constants.LOAN_FORM_ID" />
+      <OptionsForm :id="constants.OPTIONS_FORM_ID" />
+      <RefinancingForm :id="constants.REFINANCING_FORM_ID" />
+      <GlossaryModal :id="constants.GLOSSARY_MODAL_ID" />
+      <ShareExportModal
+        :id="constants.SHARE_EXPORT_MODAL_ID"
+        app-type="debtonate"
+      />
 
-    <!-- Mobile/Tablet Tabs -->
-    <div
-      v-if="!isDesktop"
-      class="tabs tabs-boxed bg-base-100 flex-none rounded-none border-b"
-    >
-      <a
-        :class="tabClass('loans')"
-        @click="activeTab = 'loans'"
-      >Loans</a>
-      <a
-        :class="tabClass('budgets')"
-        @click="activeTab = 'budgets'"
-      >Budgets</a>
-      <a
-        :class="tabClass('analysis')"
-        @click="activeTab = 'analysis'"
-      >Analysis</a>
-    </div>
-
-    <div :class="['flex-1', 'flex', 'bg-base-100', 'overflow-hidden', 'w-full', 'max-w-full', 'min-w-0', 'min-h-0', { 'flex-col': !isDesktop }]">
-      <template v-if="isDesktop">
-        <LoansPanel />
-        <BudgetsPanel />
-      </template>
-      <template v-else>
-        <LoansPanel
-          v-if="activeTab === 'loans'"
-          :class="['!w-full', '!min-w-0']"
-          :active-tab="ref(activeTab)"
-        />
-        <BudgetsPanel
-          v-if="activeTab === 'budgets'"
-          :class="['!w-full', '!min-w-0']"
-          :active-tab="ref(activeTab)"
-        />
-      </template>
-
+      <!-- Shared Plan Notification Alert -->
       <div
-        v-if="isDesktop || activeTab === 'analysis'"
-        :class="['flex-1', 'flex', 'flex-col', 'items-center', 'overflow-y-auto', 'overflow-x-hidden', 'min-w-0', 'min-h-0', 'h-full']"
-        style="-webkit-overflow-scrolling: touch;"
+        v-if="isPlanLoadedFromUrl"
+        class="fixed top-14 right-4 z-50 max-w-sm cursor-pointer"
+        @click="dismissPlanAlert"
       >
-        <div
-          v-if="!state.loans.length"
-          :class="['m-4', 'text-wrap', 'text-pretty', 'w-full', 'max-w-xl', 'mx-auto']"
-        >
-          <SiteIntro
-            app-name="Debtonate"
-            app-description="analyzing debt"
-            item-type="loans"
-            budget-action="payments"
-          />
-        </div>
-        <div
-          v-else
-          :class="['w-full']"
-        >
-          <RepatriateApplet v-if="isRepatriatePhase" />
-          <DebtonateApplet v-else />
-        </div>
+        <base-alert
+          id="url-plan-alert"
+          :message="planLoadedMessage"
+          class="alert-success shadow-lg"
+        />
       </div>
 
-      <BudgetDetailsPanel :id="constants.BUDGET_DETAILS_ID" />
-      <LoanDetailsPanel :id="constants.LOAN_DETAILS_ID" />
-    </div>
-
-    <!-- Floating Mobile Summary Pill -->
-    <div
-      v-if="!isDesktop && activeTab !== 'analysis' && state.loans.length && payoffSummary"
-      class="fixed bottom-9 left-0 right-0 z-20 flex justify-center px-4 pointer-events-none"
-    >
-      <button
-        type="button"
-        class="pointer-events-auto btn btn-sm h-auto py-2 px-3.5 shadow-xl border border-primary/30 bg-base-100/95 backdrop-blur text-xs flex items-center justify-between gap-2.5 rounded-full max-w-sm w-full transition-transform active:scale-95"
-        @click="activeTab = 'analysis'"
+      <!-- Mobile/Tablet Tabs -->
+      <div
+        v-if="!isDesktop"
+        class="tabs tabs-boxed bg-base-100 flex-none rounded-none border-b"
       >
-        <div class="flex items-center gap-1.5 truncate">
-          <span class="badge badge-primary badge-xs py-2 px-2 font-semibold">Payoff</span>
-          <OverflowTooltip
-            tag="span"
-            :text="String(payoffSummary.debtFree)"
-            class="font-medium truncate"
-          >
-            {{ payoffSummary.debtFree }}
-          </OverflowTooltip>
-        </div>
-        <div class="flex items-center gap-1.5 text-base-content/70 font-mono text-[11px] shrink-0">
-          <span>{{ totalDebtFormatted }}</span>
-          <span class="text-primary font-bold text-xs">&rarr;</span>
-        </div>
-      </button>
-    </div>
+        <a
+          :class="tabClass('loans')"
+          @click="activeTab = 'loans'"
+        >Loans</a>
+        <a
+          :class="tabClass('budgets')"
+          @click="activeTab = 'budgets'"
+        >Budgets</a>
+        <a
+          :class="tabClass('analysis')"
+          @click="activeTab = 'analysis'"
+        >Analysis</a>
+      </div>
 
-    <FooterBar :class="['flex-none']" />
+      <div :class="['flex-1', 'flex', 'bg-base-100', 'overflow-hidden', 'w-full', 'max-w-full', 'min-w-0', 'min-h-0', { 'flex-col': !isDesktop }]">
+        <template v-if="isDesktop">
+          <LoansPanel />
+          <BudgetsPanel />
+        </template>
+        <template v-else>
+          <LoansPanel
+            v-if="activeTab === 'loans'"
+            :class="['!w-full', '!min-w-0']"
+            :active-tab="ref(activeTab)"
+          />
+          <BudgetsPanel
+            v-if="activeTab === 'budgets'"
+            :class="['!w-full', '!min-w-0']"
+            :active-tab="ref(activeTab)"
+          />
+        </template>
+
+        <div
+          v-if="isDesktop || activeTab === 'analysis'"
+          :class="['flex-1', 'flex', 'flex-col', 'items-center', 'overflow-y-auto', 'overflow-x-hidden', 'min-w-0', 'min-h-0', 'h-full']"
+          style="-webkit-overflow-scrolling: touch;"
+        >
+          <div
+            v-if="!state.loans.length"
+            :class="['m-4', 'text-wrap', 'text-pretty', 'w-full', 'max-w-xl', 'mx-auto']"
+          >
+            <SiteIntro
+              app-name="Debtonate"
+              app-description="analyzing debt"
+              item-type="loans"
+              budget-action="payments"
+            />
+          </div>
+          <div
+            v-else
+            :class="['w-full']"
+          >
+            <RepatriateApplet v-if="isRepatriatePhase" />
+            <DebtonateApplet v-else />
+          </div>
+        </div>
+
+        <BudgetDetailsPanel :id="constants.BUDGET_DETAILS_ID" />
+        <LoanDetailsPanel :id="constants.LOAN_DETAILS_ID" />
+      </div>
+
+      <!-- Floating Mobile Summary Pill -->
+      <div
+        v-if="!isDesktop && activeTab !== 'analysis' && state.loans.length && payoffSummary"
+        class="fixed bottom-9 left-0 right-0 z-20 flex justify-center px-4 pointer-events-none"
+      >
+        <button
+          type="button"
+          class="pointer-events-auto btn btn-sm h-auto py-2 px-3.5 shadow-xl border border-primary/30 bg-base-100/95 backdrop-blur text-xs flex items-center justify-between gap-2.5 rounded-full max-w-sm w-full transition-transform active:scale-95"
+          @click="activeTab = 'analysis'"
+        >
+          <div class="flex items-center gap-1.5 truncate">
+            <span class="badge badge-primary badge-xs py-2 px-2 font-semibold">Payoff</span>
+            <OverflowTooltip
+              tag="span"
+              :text="String(payoffSummary.debtFree)"
+              class="font-medium truncate"
+            >
+              {{ payoffSummary.debtFree }}
+            </OverflowTooltip>
+          </div>
+          <div class="flex items-center gap-1.5 text-base-content/70 font-mono text-[11px] shrink-0">
+            <span>{{ totalDebtFormatted }}</span>
+            <span class="text-primary font-bold text-xs">&rarr;</span>
+          </div>
+        </button>
+      </div>
+
+      <FooterBar :class="['flex-none']" />
+    </div>
+    <PrintableReport app-type="debtonate" />
   </div>
 </template>

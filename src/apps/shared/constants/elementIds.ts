@@ -14,6 +14,9 @@ const BTN_GLOSSARY_DONE = 'btn-glossary-done';
 const INPUT_GLOSSARY_SEARCH = 'input-glossary-search';
 const INPUT_BASE_DATE = 'input-base-date';
 const BTN_RESET_BASE_DATE = 'btn-reset-base-date';
+const BTN_OPTIONS_PRINT = 'btn-options-print';
+const BTN_PRINT_REPORT = 'btn-print-report';
+const PRINT_REPORT_ROOT = 'print-report-root';
 const BTN_CARD_COLLAPSE_PREFIX = 'btn-card-collapse';
 const BTN_DELETE_SCENARIO_PREFIX = 'btn-delete-scenario';
 const BAR_REFINANCE_PROMPT = 'bar-refinance-prompt';
@@ -39,6 +42,9 @@ export default Object.freeze({
   INPUT_GLOSSARY_SEARCH,
   INPUT_BASE_DATE,
   BTN_RESET_BASE_DATE,
+  BTN_OPTIONS_PRINT,
+  BTN_PRINT_REPORT,
+  PRINT_REPORT_ROOT,
   INPUT_SHARE_URL,
   TAB_SHARE_LINK,
   TAB_BACKUP_RESTORE,
