@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import constants from '@/apps/debtonate/constants/constants';
 import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import GraphsFrame from '@/apps/shared/components/GraphsFrame.vue';
@@ -11,6 +11,7 @@ import {
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 defineProps<{
+  title?: string;
   extraViewIds?: string[];
 }>();
 
@@ -35,8 +36,6 @@ const scrubbedPeriod = computed<number | null>({
     }
   },
 });
-const selectedScrubberBudgetId = ref<string>(constants.DEFAULT);
-
 const scrubberSeriesOptions = computed<TimeTravelSeriesOption[]>(() =>
   state.monthlyBudgets.map((b) => ({
     id: b.id,
@@ -44,15 +43,22 @@ const scrubberSeriesOptions = computed<TimeTravelSeriesOption[]>(() =>
   }))
 );
 
-watch(
-  scrubberSeriesOptions,
-  (opts) => {
-    if (!opts.some((o) => o.id === selectedScrubberBudgetId.value)) {
-      selectedScrubberBudgetId.value = opts[0]?.id || constants.DEFAULT;
+const selectedScrubberBudgetId = computed<string>({
+  get: () => {
+    const candidate = state.selectedBudgetId || constants.DEFAULT;
+    if (scrubberSeriesOptions.value.some((o) => o.id === candidate)) {
+      return candidate;
+    }
+    return scrubberSeriesOptions.value[0]?.id || constants.DEFAULT;
+  },
+  set: (val: string) => {
+    if (typeof state.setSelectedBudgetId === 'function') {
+      state.setSelectedBudgetId(val);
+    } else {
+      state.selectedBudgetId = val;
     }
   },
-  { immediate: true }
-);
+});
 
 watch(
   () => state.viewPhase,
@@ -104,6 +110,7 @@ const scrubberStats = computed<TimeTravelStat[]>(() => {
     :key="state.viewPhase"
     v-model:scrubbed-period="scrubbedPeriod"
     v-model:scrubber-series-id="selectedScrubberBudgetId"
+    :title="title"
     :graphs="state.graphs"
     :extra-view-ids="extraViewIds"
     :pivot-items="pivotItems"

@@ -9,7 +9,6 @@ import ListPanel from '@/apps/shared/components/ListPanel.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import ManagementPanel from '@/apps/shared/components/ManagementPanel.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
-import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import constants from '@/apps/debtonate/constants/constants';
 
 describe('LoansPanel Component (Debtonate)', () => {
@@ -24,32 +23,40 @@ describe('LoansPanel Component (Debtonate)', () => {
       BaseCard,
       ManagementPanel,
       BaseButton,
-      BaseMenu
     },
     stubs: {
-      LoanCard: true
-    }
+      LoanCard: {
+        name: 'LoanCard',
+        template: '<div class="loan-card-stub" />',
+        props: ['loan', 'viewedBudgetId'],
+      },
+    },
   };
 
-  it('renders ListPanel with loans and title, and handles pivot selection and creation', async () => {
+  it('renders ListPanel without a Pivot button, syncs viewedBudgetId with store selection, and handles creation', async () => {
     const store = useDebtonateCoreStore();
     (store as any).loansWithTotals = [{ id: 'loan-1', name: 'Loan 1' }];
-    (store as any).monthlyBudgets = [{ id: 'b-1', absolute: 500 }];
-    (store as any).getBudgetName = vi.fn().mockReturnValue('Budget 1');
+    (store as any).monthlyBudgets = [
+      { id: constants.DEFAULT, absolute: 500 },
+      { id: 'b-1', absolute: 800 },
+    ];
+    store.selectedBudgetId = 'b-1';
 
     const wrapper = mount(LoansPanel, { global: globalConfig });
     expect(wrapper.text()).toContain(constants.LOANS);
+    expect(wrapper.text()).not.toContain('Pivot');
 
-    // Verify LoanCard stub rendered for the loan item
-    expect(wrapper.findComponent({ name: 'LoanCard' }).exists()).toBe(true);
+    const loanCard = wrapper.findComponent({ name: 'LoanCard' });
+    expect(loanCard.exists()).toBe(true);
+    expect(loanCard.props('viewedBudgetId')).toBe('b-1');
 
-    // Call pivot button onClick
-    const listPanel = wrapper.findComponent(ListPanel);
-    const pivotMenu = listPanel.props('pivotMenu');
-    expect(pivotMenu.buttons.length).toBe(1);
-    pivotMenu.buttons[0].onClick();
+    // Falls back to DEFAULT if selectedBudgetId is removed or invalid
+    store.selectedBudgetId = 'deleted-budget';
+    await wrapper.vm.$nextTick();
+    expect(loanCard.props('viewedBudgetId')).toBe(constants.DEFAULT);
 
     // Verify createItem calls openLoanForm
+    const listPanel = wrapper.findComponent(ListPanel);
     listPanel.props('createItem')();
     expect(store.openLoanForm).toHaveBeenCalled();
   });

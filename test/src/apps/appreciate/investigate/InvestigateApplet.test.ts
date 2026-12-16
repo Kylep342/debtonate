@@ -24,8 +24,8 @@ describe('InvestigateApplet Component (Appreciate)', () => {
     stubs: {
       GraphsPanel: {
         name: 'GraphsPanel',
-        template: '<div class="graphs-panel-stub"><slot name="extraPivot" /></div>',
-        props: ['extraViewIds'],
+        template: '<div class="graphs-panel-stub"><h2>{{ title }}</h2><slot name="extraPivot" /></div>',
+        props: ['title', 'extraViewIds'],
       },
     },
   };
@@ -49,8 +49,11 @@ describe('InvestigateApplet Component (Appreciate)', () => {
     const graphsPanel = wrapper.findComponent(GraphsPanel);
     expect(graphsPanel.props('extraViewIds')).toBeUndefined();
 
-    // Verify career pivot dropdown in extraPivot slot
+    // Verify career pivot dropdown in extraPivot slot and selecting an option updates store
     expect(wrapper.text()).toContain('From Career: Minimum Budget');
+    const budgetOption = wrapper.findAll('li').find((li) => li.text() === 'Budget 1');
+    budgetOption?.trigger('click');
+    expect(store.setSelectedCareerBudgetId).toHaveBeenCalledWith('b1');
 
     // Verify no retirement summary table is rendered
     expect(wrapper.text()).not.toContain('Retirement Comparison (by Career Budget)');

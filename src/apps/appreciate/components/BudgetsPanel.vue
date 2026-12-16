@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ComputedRef, Reactive } from 'vue';
+import { computed, ComputedRef, Ref } from 'vue';
 
 import BudgetCard from '@/apps/appreciate/components/BudgetCard.vue';
 import constants from '@/apps/appreciate/constants/constants';
 import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import ListPanel from '@/apps/shared/components/ListPanel.vue';
-import { usePivot } from '@/apps/shared/composables/usePivot';
-import { Button, Menu } from '@/apps/shared/types/app';
 import { MonthlyBudget } from '@/apps/shared/types/core';
-import { Ref } from 'vue';
 
 defineProps<{
   activeTab?: Ref<string>;
@@ -16,22 +13,11 @@ defineProps<{
 
 const state: AppreciateCoreStore = useAppreciateCoreStore();
 
-const {
-  viewedItemId: viewedInstrumentId,
-  setViewedItemId: setViewedInstrumentId
-} = usePivot(constants.TOTALS);
-
-const instrumentSelectors: ComputedRef<Button[]> = computed(
-  () => (state.instrumentsWithTotals.map((instrument: any) => ({
-    text: state.getInstrumentName(instrument.id),
-    onClick: () => setViewedInstrumentId(instrument.id),
-  })))
-);
-
-const pivotMenu: Reactive<Menu> = reactive({
-  text: constants.BTN_PIVOT,
-  buttons: instrumentSelectors,
-  classes: ['btn-sm']
+const viewedInstrumentId: ComputedRef<string> = computed(() => {
+  const candidate = state.selectedInstrumentId || constants.TOTALS;
+  return state.instrumentsWithTotals.some((i) => i.id === candidate)
+    ? candidate
+    : constants.TOTALS;
 });
 
 const isCareerPhase = computed(() => state.viewPhase === constants.PHASE_CAREER);
@@ -58,14 +44,13 @@ const createBudgetAction = () => state.openBudgetForm();
     :title="panelTitle"
     :items="orderedBudgets"
     :create-item="createBudgetAction"
-    :pivot-menu="pivotMenu"
     :create-text="constants.BTN_CREATE"
     :active-tab="activeTab"
   >
     <template #item="{ item }">
       <BudgetCard
         :budget="item"
-        :viewed-instrument-id="viewedInstrumentId || constants.TOTALS"
+        :viewed-instrument-id="viewedInstrumentId"
       />
     </template>
   </ListPanel>

@@ -9,7 +9,6 @@ import ListPanel from '@/apps/shared/components/ListPanel.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import ManagementPanel from '@/apps/shared/components/ManagementPanel.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
-import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import constants from '@/apps/appreciate/constants/constants';
 
 describe('BudgetsPanel Component (Appreciate)', () => {
@@ -24,16 +23,22 @@ describe('BudgetsPanel Component (Appreciate)', () => {
       BaseCard,
       ManagementPanel,
       BaseButton,
-      BaseMenu
     },
     stubs: {
-      BudgetCard: true
-    }
+      BudgetCard: {
+        name: 'BudgetCard',
+        template: '<div class="budget-card-stub" />',
+        props: ['budget', 'viewedInstrumentId'],
+      },
+    },
   };
 
-  it('renders correctly with career budgets', async () => {
+  it('renders career budgets without Pivot button and syncs viewedInstrumentId with store selection', async () => {
     const store = useAppreciateCoreStore();
-    (store as any).instrumentsWithTotals = [];
+    (store as any).instrumentsWithTotals = [
+      { id: constants.TOTALS, name: 'Totals' },
+      { id: 'inst-1', name: '401(k)' },
+    ];
     (store as any).monthlyBudgets = [
       { id: constants.DEFAULT, relative: 500, absolute: 500 },
       { id: 'b1', relative: 1000, absolute: 1500 }
@@ -42,9 +47,18 @@ describe('BudgetsPanel Component (Appreciate)', () => {
       { id: constants.DEFAULT, relative: 2000, absolute: 2000 }
     ];
     store.viewPhase = constants.PHASE_CAREER as any;
+    store.selectedInstrumentId = 'inst-1';
 
     const wrapper = mount(BudgetsPanel, { global: globalConfig });
     expect(wrapper.text()).toContain(constants.BUDGETS);
+    expect(wrapper.text()).not.toContain('Pivot');
+
+    const card = wrapper.findComponent({ name: 'BudgetCard' });
+    expect(card.props('viewedInstrumentId')).toBe('inst-1');
+
+    store.selectedInstrumentId = 'missing-inst';
+    await wrapper.vm.$nextTick();
+    expect(card.props('viewedInstrumentId')).toBe(constants.TOTALS);
   });
 
   it('renders correctly with withdrawal budgets in retirement phase', async () => {
@@ -61,5 +75,6 @@ describe('BudgetsPanel Component (Appreciate)', () => {
 
     const wrapper = mount(BudgetsPanel, { global: globalConfig });
     expect(wrapper.text()).toContain(constants.WITHDRAWALS);
+    expect(wrapper.text()).not.toContain('Pivot');
   });
 });

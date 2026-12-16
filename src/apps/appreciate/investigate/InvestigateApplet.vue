@@ -3,10 +3,13 @@ import { computed } from 'vue';
 import GraphsPanel from '@/apps/appreciate/components/GraphsPanel.vue';
 import { useAppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import constants from '@/apps/appreciate/constants/constants';
+import elementIds from '@/apps/shared/constants/elementIds';
+import { useBreakpoint } from '@/apps/shared/functions/viewport';
 import { Button } from '@/apps/shared/types/app';
 import { MonthlyBudget } from '@/apps/shared/types/core';
 
 const state = useAppreciateCoreStore();
+const { isMobile } = useBreakpoint();
 
 const investmentAnalysisPivotText = computed<string>(() => (
   `From Career: ${state.getBudgetName(state.selectedCareerBudgetId || constants.DEFAULT)}`
@@ -21,18 +24,16 @@ const careerBudgetSelectors = computed<Button[]>(
 </script>
 
 <template>
-  <div :class="['px-4', 'py-2', 'flex-1', 'flex', 'flex-col', 'items-center', 'min-h-0']">
+  <div :class="['px-3', 'sm:px-4', 'pb-2', 'flex-1', 'flex', 'flex-col', 'items-center', 'min-h-0']">
     <div :class="['w-full', 'max-w-6xl', 'flex-1', 'flex', 'flex-col', 'min-h-0']">
-      <div :class="['header', 'flex', 'justify-between', 'items-center', 'pr-4', 'shrink-0']">
-        <h2>Retirement Analysis</h2>
-      </div>
-      <GraphsPanel>
+      <GraphsPanel title="Retirement Analysis">
         <template #extraPivot>
           <base-menu
+            :id="elementIds.MENU_ANALYSIS_CAREER_BUDGET"
             :text="investmentAnalysisPivotText"
             :buttons="careerBudgetSelectors"
             :classes="['btn-outline', 'btn-sm']"
-            align="start"
+            :align="isMobile ? 'start' : 'end'"
           />
         </template>
       </GraphsPanel>

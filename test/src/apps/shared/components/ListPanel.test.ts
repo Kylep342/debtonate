@@ -4,26 +4,19 @@ import ListPanel from '@/apps/shared/components/ListPanel.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import ManagementPanel from '@/apps/shared/components/ManagementPanel.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
-import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 
 describe('ListPanel Component', () => {
   const mockItems = [{ id: '1' }, { id: '2' }];
-  const mockPivotMenu = {
-    text: 'Pivot',
-    buttons: [],
-    classes: [] // Provided classes prop
-  };
 
   const globalConfig = {
     components: {
       BaseCard,
       ManagementPanel,
       BaseButton,
-      BaseMenu
     }
   };
 
-  it('renders correctly with items and slots', () => {
+  it('renders correctly with items, slots, and only the Create action button (no Pivot button)', () => {
     const createItem = vi.fn();
     const wrapper = mount(ListPanel, {
       props: {
@@ -31,7 +24,6 @@ describe('ListPanel Component', () => {
         title: 'My Panel',
         items: mockItems,
         createItem,
-        pivotMenu: mockPivotMenu,
         createText: 'Create New'
       },
       slots: {
@@ -40,7 +32,10 @@ describe('ListPanel Component', () => {
       global: globalConfig
     });
 
-    expect(wrapper.find('h2').text()).toBe('My Panel');
+    const heading = wrapper.find('h2');
+    expect(heading.text()).toBe('My Panel');
+    expect(heading.classes()).toContain('font-semibold');
+    expect(heading.classes()).toContain('text-lg');
     expect(wrapper.classes()).toContain('w-90');
     expect(wrapper.classes()).toContain('min-w-90');
     expect(wrapper.classes()).toContain('shrink-0');
@@ -61,10 +56,11 @@ describe('ListPanel Component', () => {
     expect(scrollContainer.classes()).not.toContain('border-r');
     expect(scrollContainer.classes()).not.toContain('pr-1');
 
-    // Check buttons
+    // Only the Create button is rendered (no Pivot button)
     const buttons = wrapper.findAll('button');
-    expect(buttons[0].text()).toBe('Pivot');
-    expect(buttons[1].text()).toBe('Create New');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].text()).toBe('Create New');
+    expect(wrapper.text()).not.toContain('Pivot');
 
     // Check items slot
     const renderedItems = wrapper.findAll('.item');
@@ -81,7 +77,6 @@ describe('ListPanel Component', () => {
         title: 'My Panel',
         items: mockItems,
         createItem,
-        pivotMenu: mockPivotMenu,
         createText: 'Create New'
       },
       global: globalConfig

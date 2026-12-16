@@ -3,19 +3,23 @@ import { computed, ref, watch, ComputedRef, Ref } from 'vue';
 
 import BaseGraph from '@/apps/shared/components/ui/BaseGraph.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
+import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import TimeTravelScrubber from '@/apps/shared/components/TimeTravelScrubber.vue';
 import { usePivot } from '@/apps/shared/composables/usePivot';
+import elementIds from '@/apps/shared/constants/elementIds';
 import {
   formatScrubberPeriod,
   TimeTravelSeriesOption,
   TimeTravelStat,
 } from '@/apps/shared/functions/timeTravel';
+import { useBreakpoint } from '@/apps/shared/functions/viewport';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { Button } from '@/apps/shared/types/app';
 import { GraphConfig, LineGraphContent, Point } from '@/apps/shared/types/graph';
 
 const props = withDefaults(
   defineProps<{
+    title?: string;
     graphs: Record<string, GraphConfig<LineGraphContent>>;
     extraViewIds?: string[];
     pivotItems: any[];
@@ -32,6 +36,7 @@ const props = withDefaults(
     scrubberSeriesLabel?: string;
   }>(),
   {
+    title: '',
     extraViewIds: () => [],
     pivotLabel: 'Item',
     showScrubber: true,
@@ -50,11 +55,22 @@ const emit = defineEmits<{
 }>();
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+const { isMobile } = useBreakpoint();
+const menuAlign = computed<'start' | 'end'>(() => (isMobile.value ? 'start' : 'end'));
 
 const {
   viewedItemId,
   setViewedItemId
 } = usePivot(props.initialItemId);
+
+watch(
+  () => props.initialItemId,
+  (nextId) => {
+    if (nextId && nextId !== viewedItemId.value) {
+      setViewedItemId(nextId);
+    }
+  }
+);
 
 watch(viewedItemId, (newId) => {
   if (newId) {
@@ -86,6 +102,18 @@ const pivotButtons: ComputedRef<Button[]> = computed(() =>
   props.pivotItems.map((item) => ({
     text: props.getItemName(item.id),
     onClick: () => setViewedItemId(item.id),
+  }))
+);
+
+const selectedSeriesLabel = computed<string>(() => {
+  const match = props.scrubberSeriesOptions.find((opt) => opt.id === props.scrubberSeriesId);
+  return match?.label || props.scrubberSeriesOptions[0]?.label || '';
+});
+
+const seriesButtons: ComputedRef<Button[]> = computed(() =>
+  props.scrubberSeriesOptions.map((opt) => ({
+    text: opt.label,
+    onClick: () => emit('update:scrubber-series-id', opt.id),
   }))
 );
 
@@ -165,27 +193,49 @@ watch(() => props.graphs, (newGraphs) => {
 
 <template>
   <div class="flex-1 flex flex-col min-h-0">
-    <div class="card-actions px-3 py-1.5 sm:px-4 sm:py-2 border-b border-base-content/10 relative z-20 shrink-0">
+    <div class="card-actions px-3 py-2 sm:px-4 border-b border-base-content/15 relative z-20 shrink-0">
       <div class="flex flex-wrap items-center justify-between w-full min-w-0 gap-2">
-        <!-- Controls Group: Graph selector, Entity pivot selector, Extra pivots -->
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <h2 class="cardHeaderTitle font-bold text-base sm:text-lg tracking-tight sr-only">
-            {{ viewedGraphId }}
-          </h2>
+        <OverflowTooltip
+          v-if="title"
+          tag="h2"
+          :text="title"
+          class="truncate font-semibold text-lg min-w-0"
+        >
+          {{ title }}
+        </OverflowTooltip>
+        <h2
+          v-else
+          class="cardHeaderTitle font-bold text-base sm:text-lg tracking-tight sr-only"
+        >
+          {{ viewedGraphId }}
+        </h2>
+        <!-- Hoisted Controls Group: Graph selector, Entity pivot selector, Budget/Withdrawal selector, Extra pivots -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           <!-- Graph Selection Dropdown Button -->
           <base-menu
+            :id="elementIds.MENU_ANALYSIS_GRAPH"
             :text="`Graph: ${viewedGraphId}`"
             :buttons="graphButtons"
             :classes="['btn-secondary', 'btn-sm', 'brightness-90']"
-            align="start"
+            :align="menuAlign"
           />
-          <!-- Pivot Entity Dropdown Button (e.g. Loan / Instrument / Budget) -->
+          <!-- Pivot Entity Dropdown Button (e.g. Loan / Instrument) -->
           <base-menu
             v-if="!isExtraView && pivotItems && pivotItems.length > 0 && viewedItemId"
+            :id="elementIds.MENU_ANALYSIS_ENTITY"
             :text="`${pivotLabel}: ${getItemName(viewedItemId)}`"
             :buttons="pivotButtons"
             :classes="['btn-outline', 'btn-sm']"
-            align="start"
+            :align="menuAlign"
+          />
+          <!-- Budget / Withdrawal Selector Dropdown Button -->
+          <base-menu
+            v-if="!isExtraView && scrubberSeriesOptions.length > 0"
+            :id="elementIds.MENU_ANALYSIS_SERIES"
+            :text="`${scrubberSeriesLabel}: ${selectedSeriesLabel}`"
+            :buttons="seriesButtons"
+            :classes="['btn-outline', 'btn-sm']"
+            :align="menuAlign"
           />
           <!-- Additional Pivot Slot (e.g. Career Budget in Investigate) -->
           <slot name="extraPivot" />
@@ -201,10 +251,6 @@ watch(() => props.graphs, (newGraphs) => {
       :max-period="scrubberBounds.max"
       :period-label="scrubberPeriodLabel"
       :stats="scrubberStats"
-      :series-options="scrubberSeriesOptions"
-      :selected-series-id="scrubberSeriesId"
-      :series-label="scrubberSeriesLabel"
-      @update:selected-series-id="emit('update:scrubber-series-id', $event)"
     />
 
     <!-- Content: Extra View or Base Graph -->

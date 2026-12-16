@@ -35,7 +35,10 @@ const INPUT_SCRUBBER_RANGE = 'input-scrubber-range';
 const BTN_SCRUBBER_PREV = 'btn-scrubber-prev';
 const BTN_SCRUBBER_NEXT = 'btn-scrubber-next';
 const BTN_SCRUBBER_RESET = 'btn-scrubber-reset';
-const SELECT_SCRUBBER_SERIES = 'select-scrubber-series';
+const MENU_ANALYSIS_GRAPH = 'menu-analysis-graph';
+const MENU_ANALYSIS_ENTITY = 'menu-analysis-entity';
+const MENU_ANALYSIS_SERIES = 'menu-analysis-series';
+const MENU_ANALYSIS_CAREER_BUDGET = 'menu-analysis-career-budget';
 
 export default Object.freeze({
   GLOBAL_OPTIONS_ID,
@@ -50,7 +53,10 @@ export default Object.freeze({
   BTN_SCRUBBER_PREV,
   BTN_SCRUBBER_NEXT,
   BTN_SCRUBBER_RESET,
-  SELECT_SCRUBBER_SERIES,
+  MENU_ANALYSIS_GRAPH,
+  MENU_ANALYSIS_ENTITY,
+  MENU_ANALYSIS_SERIES,
+  MENU_ANALYSIS_CAREER_BUDGET,
   BTN_COPY_SHARE_LINK,
   BTN_EXPORT_SCHEDULE_CSV,
   BTN_EXPORT_SCHEDULE_JSON,

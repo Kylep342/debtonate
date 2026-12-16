@@ -44,8 +44,10 @@ export interface AppreciateCoreState {
   instruments: Ref<UIInstrument[]>;
   minimumBudget: Budget;
   optionsFormActive: Ref<boolean>;
+  selectedBudgetId: Ref<string | null>;
   selectedCareerBudgetId: Ref<string | null>;
   selectedInstrumentId: Ref<string | null>;
+  selectedWithdrawalBudgetId: Ref<string | null>;
   timeTravelPeriod: Ref<number | null>;
   viewPhase: Ref<string>;
   withdrawalBudgets: Ref<Budget[]>;
@@ -205,8 +207,10 @@ export interface AppreciateCoreActions {
   openInstrumentForm: () => void;
   openOptionsForm: () => void;
   saveState: () => void;
+  setSelectedBudgetId: (id: string | null) => void;
   setSelectedCareerBudgetId: (id: string) => void;
   setSelectedInstrumentId: (id: string | null) => void;
+  setSelectedWithdrawalBudgetId: (id: string | null) => void;
   setTimeTravelPeriod: (period: number | null) => void;
   setDesiredNetIncome: (newIncome: number) => void;
   setRetirementTaxRate: (newRate: number) => void;

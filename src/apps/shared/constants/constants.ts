@@ -23,7 +23,6 @@ const BTN_MENU = 'Menu';
 const BTN_OFF = 'Off';
 const BTN_ON = 'On';
 const BTN_OPTIONS = 'Options';
-const BTN_PIVOT = 'Pivot';
 const BTN_REFINANCE = 'Refinancing';
 const BTN_RESTORE = 'Restore';
 const BTN_SAVE = 'Save';
@@ -204,7 +203,6 @@ export default Object.freeze({
   BTN_OFF,
   BTN_ON,
   BTN_OPTIONS,
-  BTN_PIVOT,
   BTN_REFINANCE,
   BTN_RESTORE,
   BTN_SAVE,

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import elementIds from '@/apps/shared/constants/elementIds';
-import { TimeTravelSeriesOption, TimeTravelStat, TimeTravelTone } from '@/apps/shared/functions/timeTravel';
+import { TimeTravelStat, TimeTravelTone } from '@/apps/shared/functions/timeTravel';
 
 const props = withDefaults(
   defineProps<{
@@ -12,21 +12,14 @@ const props = withDefaults(
     modelValue: number | null;
     periodLabel: (period: number) => string;
     stats?: TimeTravelStat[];
-    seriesOptions?: TimeTravelSeriesOption[];
-    selectedSeriesId?: string;
-    seriesLabel?: string;
   }>(),
   {
     stats: () => [],
-    seriesOptions: () => [],
-    selectedSeriesId: '',
-    seriesLabel: 'Budget',
   }
 );
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: number | null): void;
-  (e: 'update:selectedSeriesId', id: string): void;
 }>();
 
 const isActive = computed<boolean>(() => props.modelValue !== null);
@@ -72,13 +65,6 @@ const resetTimeTravel = (): void => {
   emit('update:modelValue', null);
 };
 
-const onSeriesChange = (event: Event): void => {
-  const nextId = (event.target as HTMLSelectElement).value;
-  if (nextId) {
-    emit('update:selectedSeriesId', nextId);
-  }
-};
-
 const toneClass = (tone?: TimeTravelTone): string => {
   switch (tone) {
     case 'primary':
@@ -99,7 +85,7 @@ const toneClass = (tone?: TimeTravelTone): string => {
     :id="elementIds.TIME_TRAVEL_SCRUBBER"
     class="px-3 sm:px-4 py-1.5 bg-base-200/35 border-b border-base-content/10 flex flex-col gap-1.5 shrink-0"
   >
-    <!-- Row 1: Header, Active Period Badge, Series Selector, and Step Controls -->
+    <!-- Row 1: Header, Active Period Badge, and Step Controls -->
     <div class="flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/65 shrink-0">
@@ -114,32 +100,6 @@ const toneClass = (tone?: TimeTravelTone): string => {
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-        <div
-          v-if="seriesOptions.length > 1"
-          class="flex items-center gap-1.5 mr-1"
-        >
-          <label
-            :for="elementIds.SELECT_SCRUBBER_SERIES"
-            class="text-[11px] text-base-content/60 font-medium shrink-0"
-          >
-            {{ seriesLabel }}:
-          </label>
-          <select
-            :id="elementIds.SELECT_SCRUBBER_SERIES"
-            :value="selectedSeriesId"
-            class="select select-xs bg-base-100 border border-base-content/20 font-mono text-[11px] max-w-[155px]"
-            @change="onSeriesChange"
-          >
-            <option
-              v-for="opt in seriesOptions"
-              :key="opt.id"
-              :value="opt.id"
-            >
-              {{ opt.label }}
-            </option>
-          </select>
-        </div>
-
         <button
           :id="elementIds.BTN_SCRUBBER_PREV"
           type="button"

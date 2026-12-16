@@ -10,16 +10,21 @@ describe('DebtonateApplet Component', () => {
     setActivePinia(pinia);
   });
 
-  it('renders Repayment Analysis header and GraphsPanel', () => {
+  it('passes Repayment Analysis title to GraphsPanel', () => {
     const wrapper = mount(DebtonateApplet, {
       global: {
         stubs: {
-          GraphsPanel: true,
+          GraphsPanel: {
+            name: 'GraphsPanel',
+            props: ['title'],
+            template: '<div class="graphs-panel-stub"><h2>{{ title }}</h2></div>',
+          },
         },
       },
     });
 
-    expect(wrapper.text()).toContain('Repayment Analysis');
+    const panel = wrapper.findComponent({ name: 'GraphsPanel' });
+    expect(panel.props('title')).toBe('Repayment Analysis');
     expect(wrapper.find('h2').text()).toBe('Repayment Analysis');
   });
 });

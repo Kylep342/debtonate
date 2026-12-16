@@ -899,15 +899,43 @@ describe('Appreciate Core Store', () => {
     expect(swrHighRisk.badgeClass).toBe('badge-error');
   });
 
-  it('manages selectedInstrumentId state and reset correctly', () => {
+  it('manages selectedInstrumentId, selectedBudgetId, and selectedWithdrawalBudgetId state and reset correctly', () => {
     const state: AppreciateCoreStore = useAppreciateCoreStore();
     expect(state.selectedInstrumentId).toBe(constants.TOTALS);
+    expect(state.selectedBudgetId).toBe(constants.DEFAULT);
+    expect(state.selectedWithdrawalBudgetId).toBe(constants.DEFAULT);
 
     state.setSelectedInstrumentId('inst-test-123');
+    state.setSelectedBudgetId('budget-test-123');
+    state.setSelectedWithdrawalBudgetId('withdraw-test-123');
     expect(state.selectedInstrumentId).toBe('inst-test-123');
+    expect(state.selectedBudgetId).toBe('budget-test-123');
+    expect(state.selectedWithdrawalBudgetId).toBe('withdraw-test-123');
 
+    const instId = state.createInstrument(10000, 7, 'Temp IRA', 0);
+    state.setSelectedInstrumentId(instId);
+    state.deleteInstrument(instId);
+    expect(state.selectedInstrumentId).toBe(constants.TOTALS);
+
+    const budgetId = state.createBudget(500);
+    state.setSelectedBudgetId(budgetId);
+    state.setSelectedCareerBudgetId(budgetId);
+    state.deleteBudget(budgetId);
+    expect(state.selectedBudgetId).toBe(constants.DEFAULT);
+    expect(state.selectedCareerBudgetId).toBe(constants.DEFAULT);
+
+    const withdrawalId = state.createWithdrawalBudget(4000);
+    state.setSelectedWithdrawalBudgetId(withdrawalId);
+    state.deleteWithdrawalBudget(withdrawalId);
+    expect(state.selectedWithdrawalBudgetId).toBe(constants.DEFAULT);
+
+    state.setSelectedInstrumentId('inst-test-123');
+    state.setSelectedBudgetId('budget-test-123');
+    state.setSelectedWithdrawalBudgetId('withdraw-test-123');
     state.clearState();
     expect(state.selectedInstrumentId).toBe(constants.TOTALS);
+    expect(state.selectedBudgetId).toBe(constants.DEFAULT);
+    expect(state.selectedWithdrawalBudgetId).toBe(constants.DEFAULT);
   });
 
   describe('Appreciate Store Actions', () => {

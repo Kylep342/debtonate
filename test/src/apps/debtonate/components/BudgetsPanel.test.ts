@@ -9,7 +9,6 @@ import ListPanel from '@/apps/shared/components/ListPanel.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import ManagementPanel from '@/apps/shared/components/ManagementPanel.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
-import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import constants from '@/apps/debtonate/constants/constants';
 
 describe('BudgetsPanel Component (Debtonate)', () => {
@@ -24,14 +23,17 @@ describe('BudgetsPanel Component (Debtonate)', () => {
       BaseCard,
       ManagementPanel,
       BaseButton,
-      BaseMenu
     },
     stubs: {
-      BudgetCard: true
-    }
+      BudgetCard: {
+        name: 'BudgetCard',
+        template: '<div class="budget-card-stub" />',
+        props: ['budget', 'viewedLoanId'],
+      },
+    },
   };
 
-  it('renders correctly with budgets', async () => {
+  it('renders correctly with budgets and no Pivot button', async () => {
     const store = useDebtonateCoreStore();
     (store as any).loansWithTotals = [];
     (store as any).monthlyBudgets = [
@@ -41,9 +43,10 @@ describe('BudgetsPanel Component (Debtonate)', () => {
 
     const wrapper = mount(BudgetsPanel, { global: globalConfig });
     expect(wrapper.text()).toContain(constants.BUDGETS);
+    expect(wrapper.text()).not.toContain('Pivot');
   });
 
-  it('includes refinancing scenarios in pivot menu during Repatriate phase and resets when phase changes', async () => {
+  it('syncs viewedLoanId with store selectedLoanId and falls back to TOTALS when switching phases', async () => {
     const store = useDebtonateCoreStore();
     const loanItem = { id: 'loan-1', name: 'Auto Loan' };
     const scenItem = { id: 'scen-1', name: 'Refi 1' };
@@ -53,24 +56,20 @@ describe('BudgetsPanel Component (Debtonate)', () => {
       { id: constants.DEFAULT, relative: 0, absolute: 500 },
     ];
     store.viewPhase = constants.PHASE_REPATRIATE;
-    vi.mocked(store.getLoanName).mockImplementation((id: string) => {
-      if (id === 'scen-1') return 'Refi 1';
-      if (id === 'loan-1') return 'Auto Loan';
-      return 'All Loans';
-    });
+    store.selectedLoanId = 'scen-1';
 
     const wrapper = mount(BudgetsPanel, { global: globalConfig });
-    const menu = wrapper.findComponent(BaseMenu);
-    const buttons = menu.props('buttons');
-    expect(buttons.length).toBe(3);
+    const budgetCard = wrapper.findComponent({ name: 'BudgetCard' });
+    expect(budgetCard.props('viewedLoanId')).toBe('scen-1');
 
-    // Select scenario
-    buttons[2].onClick();
-    await wrapper.vm.$nextTick();
-
-    // Switch back to Debtonate phase
+    // Switch back to Debtonate phase where scen-1 is not in loansWithTotals -> falls back to TOTALS
     store.viewPhase = constants.PHASE_DEBTONATE;
     await wrapper.vm.$nextTick();
-    expect(menu.props('buttons').length).toBe(2);
+    expect(budgetCard.props('viewedLoanId')).toBe(constants.TOTALS);
+
+    // Selecting a valid loan syncs to BudgetCard
+    store.selectedLoanId = 'loan-1';
+    await wrapper.vm.$nextTick();
+    expect(budgetCard.props('viewedLoanId')).toBe('loan-1');
   });
 });

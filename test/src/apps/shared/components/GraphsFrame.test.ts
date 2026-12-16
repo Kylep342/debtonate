@@ -56,6 +56,58 @@ describe('GraphsFrame Component', () => {
     }
   };
 
+  it('renders hoisted analysis title matching panel font and budget menu button justified space-between', async () => {
+    const wrapper = mount(GraphsFrame, {
+      props: {
+        title: 'Repayment Analysis',
+        graphs: mockGraphs,
+        pivotItems: mockPivotItems,
+        watchedItems: mockWatchedItems,
+        getItemName: mockGetItemName,
+        initialItemId: 'item1',
+        initialGraphId: 'Graph 1',
+        pivotLabel: 'Loan',
+        scrubberSeriesLabel: 'Budget',
+        scrubberSeriesId: 'default',
+        scrubberSeriesOptions: [
+          { id: 'default', label: 'Minimum' },
+          { id: 'b1', label: '+$500/mo' },
+        ],
+      },
+      global: globalConfig
+    });
+
+    const heading = wrapper.find('h2');
+    expect(heading.text()).toBe('Repayment Analysis');
+    expect(heading.classes()).toContain('font-semibold');
+    expect(heading.classes()).toContain('text-lg');
+    expect(heading.classes()).not.toContain('sr-only');
+
+    const headerRow = wrapper.find('.card-actions > div');
+    expect(headerRow.classes()).toContain('justify-between');
+
+    const graphMenu = wrapper.find(`#${elementIds.MENU_ANALYSIS_GRAPH}`);
+    const entityMenu = wrapper.find(`#${elementIds.MENU_ANALYSIS_ENTITY}`);
+    const seriesMenu = wrapper.find(`#${elementIds.MENU_ANALYSIS_SERIES}`);
+    expect(graphMenu.exists()).toBe(true);
+    expect(entityMenu.exists()).toBe(true);
+    expect(seriesMenu.exists()).toBe(true);
+    expect(seriesMenu.find('button').text()).toBe('Budget: Minimum');
+
+    // Clicking an option in the budget menu emits update:scrubber-series-id
+    const budgetOption = seriesMenu.findAll('li').find((li) => li.text() === '+$500/mo');
+    await budgetOption?.trigger('click');
+    expect(wrapper.emitted('update:scrubber-series-id')![0]).toEqual(['b1']);
+
+    // Updating prop updates button text
+    await wrapper.setProps({ scrubberSeriesId: 'b1' });
+    expect(seriesMenu.find('button').text()).toBe('Budget: +$500/mo');
+
+    // External initialItemId change syncs entity menu label
+    await wrapper.setProps({ initialItemId: 'item2' });
+    expect(entityMenu.find('button').text()).toBe('Loan: Name item2');
+  });
+
   it('renders initial graph correctly', () => {
     const wrapper = mount(GraphsFrame, {
       props: {

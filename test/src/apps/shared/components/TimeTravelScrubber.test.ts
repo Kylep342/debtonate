@@ -7,7 +7,7 @@ import elementIds from '@/apps/shared/constants/elementIds';
 describe('TimeTravelScrubber Component', () => {
   const periodLabel = (p: number) => `Month ${p}`;
 
-  it('renders inactive scrubber bar, steps forward/backward, scrubs via range input, and resets', async () => {
+  it('renders inactive scrubber bar without a select dropdown, steps forward/backward, scrubs via range input, and resets', async () => {
     const wrapper = mount(TimeTravelScrubber, {
       props: {
         minPeriod: 0,
@@ -20,19 +20,14 @@ describe('TimeTravelScrubber Component', () => {
           { label: 'Alert', value: '$0', tone: 'warning' },
           { label: 'Other', value: '12 mo', tone: 'default' },
         ],
-        seriesOptions: [
-          { id: 'b1', label: 'Budget 1' },
-          { id: 'default', label: 'Minimum' },
-        ],
-        selectedSeriesId: 'b1',
       },
     });
 
     expect(wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).exists()).toBe(true);
     expect(wrapper.text()).toContain('Full Timeline');
     expect(wrapper.text().toLowerCase()).not.toContain('scrub');
-    // Series selector stays mounted when inactive so the range track never shifts geometry
-    expect(wrapper.find(`#${elementIds.SELECT_SCRUBBER_SERIES}`).exists()).toBe(true);
+    // Budget/series selector has been hoisted out of the scrubber into the analysis header
+    expect(wrapper.find('select').exists()).toBe(false);
     // Reset and -1 disabled while inactive; stat ribbon hidden
     expect(wrapper.find(`#${elementIds.BTN_SCRUBBER_PREV}`).attributes('disabled')).toBeDefined();
     expect(wrapper.find(`#${elementIds.BTN_SCRUBBER_RESET}`).attributes('disabled')).toBeDefined();
@@ -56,11 +51,6 @@ describe('TimeTravelScrubber Component', () => {
     const range = wrapper.find(`#${elementIds.INPUT_SCRUBBER_RANGE}`);
     await range.setValue('20');
     expect(wrapper.emitted('update:modelValue')![2]).toEqual([20]);
-
-    // Change series option
-    const select = wrapper.find(`#${elementIds.SELECT_SCRUBBER_SERIES}`);
-    await select.setValue('default');
-    expect(wrapper.emitted('update:selectedSeriesId')![0]).toEqual(['default']);
 
     // Reset returns null
     await wrapper.find(`#${elementIds.BTN_SCRUBBER_RESET}`).trigger('click');

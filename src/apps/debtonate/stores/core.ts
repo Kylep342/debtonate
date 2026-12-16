@@ -47,6 +47,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   const refinancingUseHighestPayment: Ref<boolean> = ref(false);
   const roundingEnabled: Ref<boolean> = ref(false);
   const roundingScale: Ref<number> = ref(100);
+  const selectedBudgetId: Ref<string | null> = ref(constants.DEFAULT);
   const selectedLoanId: Ref<string | null> = ref(constants.TOTALS);
   const snowballSort: Ref<boolean> = ref(false);
   const timeTravelPeriod: Ref<number | null> = ref(null);
@@ -69,6 +70,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     refinancingUseHighestPayment,
     roundingEnabled,
     roundingScale,
+    selectedBudgetId,
     selectedLoanId,
     snowballSort,
     timeTravelPeriod,
@@ -159,6 +161,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     budgetDetailsPanelActive.value = true;
   };
 
+  const setSelectedBudgetId = (id: string | null): void => {
+    selectedBudgetId.value = id;
+  };
   const setSelectedLoanId = (id: string | null): void => {
     selectedLoanId.value = id;
   };
@@ -254,6 +259,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   // Entity CRUD
   const deleteLoan = (id: string): void => {
     loans.value = loans.value.filter((loanItem) => loanItem.id !== id);
+    if (selectedLoanId.value === id) {
+      selectedLoanId.value = constants.TOTALS;
+    }
   };
   const editLoan = (id: string): void => {
     currentLoanId.value = id;
@@ -263,6 +271,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     budgets.value = budgets.value.filter(
       (budget: Budget) => budget.id !== id && budget.id !== constants.DEFAULT
     );
+    if (selectedBudgetId.value === id) {
+      selectedBudgetId.value = constants.DEFAULT;
+    }
   };
   const editBudget = (id: string): void => {
     currentBudgetId.value = id;
@@ -433,6 +444,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     refinancingScenarioName,
     refinancingScenarioPayment: schedules.refinancingScenarioPayment,
     saveState: persistence.saveState,
+    setSelectedBudgetId,
     setSelectedLoanId,
     setTimeTravelPeriod,
     setPhase,

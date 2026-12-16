@@ -28,6 +28,7 @@ export interface DebtonateCoreState {
   refinancingUseHighestPayment: Ref<boolean>;
   roundingEnabled: Ref<boolean>;
   roundingScale: Ref<number>;
+  selectedBudgetId: Ref<string | null>;
   selectedLoanId: Ref<string | null>;
   snowballSort: Ref<boolean>;
   timeTravelPeriod: Ref<number | null>;
@@ -170,6 +171,7 @@ export interface DebtonateCoreActions {
     loan: UIDebtLoan
   ) => number;
   saveState: () => void;
+  setSelectedBudgetId: (id: string | null) => void;
   setSelectedLoanId: (id: string | null) => void;
   setTimeTravelPeriod: (period: number | null) => void;
   setPhase: (phase: string) => void;

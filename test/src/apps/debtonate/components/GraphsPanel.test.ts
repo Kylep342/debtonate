@@ -114,6 +114,12 @@ describe('GraphsPanel Component (Debtonate)', () => {
     expect(graphsFrame.props('scrubberStats')).toEqual([]);
     expect(graphsFrame.props('scrubberSeriesOptions').length).toBe(2);
 
+    // Updating scrubber series syncs selectedBudgetId in store
+    const customBudgetId = store.budgets[0].id;
+    graphsFrame.vm.$emit('update:scrubber-series-id', customBudgetId);
+    await wrapper.vm.$nextTick();
+    expect(store.selectedBudgetId).toBe(customBudgetId);
+
     // Scrub to month 12
     graphsFrame.vm.$emit('update:scrubbed-period', 12);
     await wrapper.vm.$nextTick();

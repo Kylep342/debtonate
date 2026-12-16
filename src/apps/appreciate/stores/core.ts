@@ -64,8 +64,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const instruments: Ref<UIInstrument[]> = ref([]);
   const minimumBudget: Budget = { id: constants.DEFAULT, relative: 0 };
   const optionsFormActive: Ref<boolean> = ref(false);
+  const selectedBudgetId: Ref<string | null> = ref(constants.DEFAULT);
   const selectedCareerBudgetId: Ref<string | null> = ref(constants.DEFAULT);
   const selectedInstrumentId: Ref<string | null> = ref(constants.TOTALS);
+  const selectedWithdrawalBudgetId: Ref<string | null> = ref(constants.DEFAULT);
   const timeTravelPeriod: Ref<number | null> = ref(null);
   const viewPhase: Ref<string> = ref(constants.PHASE_CAREER);
   const withdrawalBudgets: Ref<Budget[]> = ref([]);
@@ -91,8 +93,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     instruments,
     minimumBudget,
     optionsFormActive,
+    selectedBudgetId,
     selectedCareerBudgetId,
     selectedInstrumentId,
+    selectedWithdrawalBudgetId,
     timeTravelPeriod,
     viewPhase,
     withdrawalBudgets,
@@ -195,12 +199,18 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
       persistence.saveState();
     }
   };
+  const setSelectedBudgetId = (id: string | null): void => {
+    selectedBudgetId.value = id;
+  };
   const setSelectedCareerBudgetId = (id: string): void => {
     selectedCareerBudgetId.value = id;
     persistence.saveState();
   };
   const setSelectedInstrumentId = (id: string | null): void => {
     selectedInstrumentId.value = id;
+  };
+  const setSelectedWithdrawalBudgetId = (id: string | null): void => {
+    selectedWithdrawalBudgetId.value = id;
   };
   const setYearsToContribute = (newYears: number): void => {
     if (!Number.isNaN(newYears && newYears > 0 && newYears < constants.MAX_DURATION_YEARS)) {
@@ -289,6 +299,9 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     instruments.value = instruments.value.filter(
       (inst: UIInstrument) => inst.id !== id
     );
+    if (selectedInstrumentId.value === id) {
+      selectedInstrumentId.value = constants.TOTALS;
+    }
   };
   const editInstrument = (id: string): void => {
     currentInstrumentId.value = id;
@@ -298,6 +311,12 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     budgets.value = budgets.value.filter(
       (budget: Budget) => budget.id !== id && budget.id !== constants.DEFAULT
     );
+    if (selectedBudgetId.value === id) {
+      selectedBudgetId.value = constants.DEFAULT;
+    }
+    if (selectedCareerBudgetId.value === id) {
+      selectedCareerBudgetId.value = constants.DEFAULT;
+    }
   };
   const editBudget = (id: string): void => {
     currentBudgetId.value = id;
@@ -307,6 +326,9 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     withdrawalBudgets.value = withdrawalBudgets.value.filter(
       (budget: Budget) => budget.id !== id && budget.id !== constants.DEFAULT
     );
+    if (selectedWithdrawalBudgetId.value === id) {
+      selectedWithdrawalBudgetId.value = constants.DEFAULT;
+    }
   };
   const editWithdrawalBudget = (id: string): void => {
     currentBudgetId.value = id;
@@ -458,8 +480,10 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     openInstrumentForm,
     openOptionsForm,
     saveState: persistence.saveState,
+    setSelectedBudgetId,
     setSelectedCareerBudgetId,
     setSelectedInstrumentId,
+    setSelectedWithdrawalBudgetId,
     setTimeTravelPeriod,
     setDesiredNetIncome,
     setRetirementTaxRate,

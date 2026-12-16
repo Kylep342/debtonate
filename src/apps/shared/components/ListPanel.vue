@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ComputedRef, Ref } from 'vue';
-import { Button, Menu } from '@/apps/shared/types/app';
+import { Button } from '@/apps/shared/types/app';
 import ManagementPanel from '@/apps/shared/components/ManagementPanel.vue';
 
 const props = defineProps<{
@@ -8,7 +8,6 @@ const props = defineProps<{
   title: string;
   items: any[];
   createItem: () => void;
-  pivotMenu: Menu;
   createText: string;
   activeTab?: Ref<string>;
 }>();
@@ -29,7 +28,6 @@ const createButton: ComputedRef<Button> = computed(() => ({
     <template #cardTitle>
       <ManagementPanel
         :button="createButton"
-        :menu="pivotMenu"
         :title="title"
         :class="['border-b', 'border-base-content/15', 'flex-none']"
       />

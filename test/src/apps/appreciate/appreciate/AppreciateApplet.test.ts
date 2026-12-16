@@ -10,16 +10,21 @@ describe('AppreciateApplet Component', () => {
     setActivePinia(pinia);
   });
 
-  it('renders Investment Analysis header and GraphsPanel', () => {
+  it('passes Investment Analysis title to GraphsPanel', () => {
     const wrapper = mount(AppreciateApplet, {
       global: {
         stubs: {
-          GraphsPanel: true,
+          GraphsPanel: {
+            name: 'GraphsPanel',
+            props: ['title'],
+            template: '<div class="graphs-panel-stub"><h2>{{ title }}</h2></div>',
+          },
         },
       },
     });
 
-    expect(wrapper.text()).toContain('Investment Analysis');
+    const panel = wrapper.findComponent({ name: 'GraphsPanel' });
+    expect(panel.props('title')).toBe('Investment Analysis');
     expect(wrapper.find('h2').text()).toBe('Investment Analysis');
   });
 });

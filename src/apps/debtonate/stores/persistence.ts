@@ -30,6 +30,7 @@ export const useDebtonatePersistence = (
     state.refinancingUseHighestPayment.value = false;
     state.roundingEnabled.value = false;
     state.roundingScale.value = 100;
+    state.selectedBudgetId.value = constants.DEFAULT;
     state.selectedLoanId.value = constants.TOTALS;
     state.snowballSort.value = true;
     state.timeTravelPeriod.value = null;

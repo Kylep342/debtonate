@@ -114,6 +114,12 @@ describe('GraphsPanel Component (Appreciate)', () => {
     let graphsFrame = wrapper.findComponent({ name: 'GraphsFrame' });
     expect(graphsFrame.props('scrubberSeriesLabel')).toBe('Budget');
 
+    // Selecting a budget series updates selectedBudgetId in store
+    const customBudgetId = store.budgets[0].id;
+    graphsFrame.vm.$emit('update:scrubber-series-id', customBudgetId);
+    await wrapper.vm.$nextTick();
+    expect(store.selectedBudgetId).toBe(customBudgetId);
+
     // Scrub in Career phase to month 60
     graphsFrame.vm.$emit('update:scrubbed-period', 60);
     await wrapper.vm.$nextTick();
@@ -125,11 +131,16 @@ describe('GraphsPanel Component (Appreciate)', () => {
     expect(careerStats[3].label).toContain('Passive Income');
 
     // Switch to Retirement phase -> resets scrubber and computes drawdown stats
+    const customWithdrawalId = store.createWithdrawalBudget(5000);
     store.setPhase(constants.PHASE_RETIREMENT);
     await wrapper.vm.$nextTick();
     graphsFrame = wrapper.findComponent({ name: 'GraphsFrame' });
     expect(graphsFrame.props('scrubbedPeriod')).toBeNull();
     expect(graphsFrame.props('scrubberSeriesLabel')).toBe('Withdrawal');
+
+    graphsFrame.vm.$emit('update:scrubber-series-id', customWithdrawalId);
+    await wrapper.vm.$nextTick();
+    expect(store.selectedWithdrawalBudgetId).toBe(customWithdrawalId);
 
     graphsFrame.vm.$emit('update:scrubbed-period', 132);
     await wrapper.vm.$nextTick();

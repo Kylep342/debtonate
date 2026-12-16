@@ -942,6 +942,19 @@ describe('Debtonate Core Store', () => {
       state.setSelectedLoanId('custom-id');
       expect(state.selectedLoanId).toBe('custom-id');
 
+      state.setSelectedBudgetId('budget-custom');
+      expect(state.selectedBudgetId).toBe('budget-custom');
+
+      const tempLoanId = state.createLoan(10000, 5, 3, 'Temp Loan', 10000, 0);
+      state.setSelectedLoanId(tempLoanId);
+      state.deleteLoan(tempLoanId);
+      expect(state.selectedLoanId).toBe(constants.TOTALS);
+
+      const tempBudgetId = state.createBudget(200);
+      state.setSelectedBudgetId(tempBudgetId);
+      state.deleteBudget(tempBudgetId);
+      expect(state.selectedBudgetId).toBe(constants.DEFAULT);
+
       state.setPhase(constants.PHASE_REPATRIATE);
       expect(state.viewPhase).toBe(constants.PHASE_REPATRIATE);
 

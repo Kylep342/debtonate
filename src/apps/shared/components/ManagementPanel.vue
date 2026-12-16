@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
-import { Button, Menu } from '@/apps/shared/types/app';
+import { Button } from '@/apps/shared/types/app';
 
 const props = defineProps<{
   button: Button,
   title: string,
-  menu: Menu,
 }>();
 </script>
 
@@ -21,11 +20,6 @@ const props = defineProps<{
       </OverflowTooltip>
     </div>
     <div :class="['flex-none', 'flex', 'gap-1', 'items-center']">
-      <base-menu
-        :text="menu.text"
-        :buttons="menu.buttons"
-        :classes="menu.classes"
-      />
       <base-button
         :class="button.classes"
         @click="button.onClick"

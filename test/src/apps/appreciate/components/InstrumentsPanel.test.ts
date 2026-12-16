@@ -9,7 +9,6 @@ import ListPanel from '@/apps/shared/components/ListPanel.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import ManagementPanel from '@/apps/shared/components/ManagementPanel.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
-import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import constants from '@/apps/appreciate/constants/constants';
 
 describe('InstrumentsPanel Component (Appreciate)', () => {
@@ -24,53 +23,57 @@ describe('InstrumentsPanel Component (Appreciate)', () => {
       BaseCard,
       ManagementPanel,
       BaseButton,
-      BaseMenu
     },
     stubs: {
-      InstrumentCard: true
-    }
+      InstrumentCard: {
+        name: 'InstrumentCard',
+        template: '<div class="instrument-card-stub" />',
+        props: ['instrument', 'viewedBudgetId'],
+      },
+    },
   };
 
-  it('renders ListPanel with instruments and handles pivot selection and creation in career phase', async () => {
+  it('renders ListPanel without a Pivot button, syncs viewedBudgetId in career phase, and handles creation', async () => {
     const store = useAppreciateCoreStore();
     (store as any).instrumentsWithTotals = [{ id: 'inst-1', name: 'IRA' }];
-    (store as any).monthlyBudgets = [{ id: 'b-1', absolute: 500 }];
-    (store as any).getBudgetName = vi.fn().mockReturnValue('Career Budget 1');
+    (store as any).monthlyBudgets = [
+      { id: constants.DEFAULT, absolute: 0 },
+      { id: 'b-1', absolute: 500 },
+    ];
     store.viewPhase = constants.PHASE_CAREER as any;
+    store.selectedBudgetId = 'b-1';
 
     const wrapper = mount(InstrumentsPanel, { global: globalConfig });
     expect(wrapper.text()).toContain(constants.INSTRUMENTS);
+    expect(wrapper.text()).not.toContain('Pivot');
 
-    // Verify InstrumentCard stub rendered
-    expect(wrapper.findComponent({ name: 'InstrumentCard' }).exists()).toBe(true);
+    const card = wrapper.findComponent({ name: 'InstrumentCard' });
+    expect(card.exists()).toBe(true);
+    expect(card.props('viewedBudgetId')).toBe('b-1');
 
     const listPanel = wrapper.findComponent(ListPanel);
-    const pivotMenu = listPanel.props('pivotMenu');
-    expect(pivotMenu.buttons.length).toBe(1);
-    expect(pivotMenu.buttons[0].text).toBe('Career Budget 1');
-    pivotMenu.buttons[0].onClick();
-
     listPanel.props('createItem')();
     expect(store.openInstrumentForm).toHaveBeenCalled();
   });
 
-  it('switches to withdrawal budgets in retirement phase and resets viewedItemId on phase change', async () => {
+  it('syncs viewedBudgetId with selectedWithdrawalBudgetId in retirement phase and falls back to DEFAULT', async () => {
     const store = useAppreciateCoreStore();
     (store as any).instrumentsWithTotals = [{ id: 'inst-1', name: 'IRA' }];
-    (store as any).monthlyWithdrawalBudgets = [{ id: 'w-1', absolute: 3000 }];
-    (store as any).getWithdrawalBudgetName = vi.fn().mockReturnValue('Withdrawal 1');
+    (store as any).monthlyBudgets = [{ id: constants.DEFAULT, absolute: 0 }];
+    (store as any).monthlyWithdrawalBudgets = [
+      { id: constants.DEFAULT, absolute: 2000 },
+      { id: 'w-1', absolute: 3000 },
+    ];
     store.viewPhase = constants.PHASE_RETIREMENT as any;
+    store.selectedWithdrawalBudgetId = 'w-1';
 
     const wrapper = mount(InstrumentsPanel, { global: globalConfig });
+    const card = wrapper.findComponent({ name: 'InstrumentCard' });
+    expect(card.props('viewedBudgetId')).toBe('w-1');
 
-    const listPanel = wrapper.findComponent(ListPanel);
-    const pivotMenu = listPanel.props('pivotMenu');
-    expect(pivotMenu.buttons.length).toBe(1);
-    expect(pivotMenu.buttons[0].text).toBe('Withdrawal 1');
-    pivotMenu.buttons[0].onClick();
-
-    // Trigger watcher by changing viewPhase
+    // Switching back to career phase uses selectedBudgetId (falls back to DEFAULT)
     store.viewPhase = constants.PHASE_CAREER as any;
     await wrapper.vm.$nextTick();
+    expect(card.props('viewedBudgetId')).toBe(constants.DEFAULT);
   });
 });
