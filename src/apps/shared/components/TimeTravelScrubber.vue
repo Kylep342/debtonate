@@ -97,10 +97,10 @@ const toneClass = (tone?: TimeTravelTone): string => {
   <div
     v-if="maxPeriod > minPeriod"
     :id="elementIds.TIME_TRAVEL_SCRUBBER"
-    class="px-3 sm:px-4 py-2.5 bg-base-200/35 border-b border-base-content/10 flex flex-col gap-2"
+    class="px-3 sm:px-4 py-1.5 bg-base-200/35 border-b border-base-content/10 flex flex-col gap-1.5 shrink-0"
   >
     <!-- Row 1: Header, Active Period Badge, Series Selector, and Step Controls -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/65 shrink-0">
           Time-Travel
@@ -174,7 +174,7 @@ const toneClass = (tone?: TimeTravelTone): string => {
     </div>
 
     <!-- Row 2: Dedicated Full-Width Range Track (Fixed Geometry — Never Shifts While Dragging) -->
-    <div class="flex items-center gap-2.5 w-full">
+    <div class="flex items-center gap-2 w-full">
       <span class="text-[10px] font-mono text-base-content/55 shrink-0 hidden sm:inline">
         {{ startLabel }}
       </span>
@@ -197,18 +197,18 @@ const toneClass = (tone?: TimeTravelTone): string => {
     <!-- Row 3: Dynamic Milestone Stat Ribbon (Expands cleanly below slider when active) -->
     <div
       v-if="isActive && stats.length > 0"
-      class="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-0.5"
+      class="grid grid-cols-2 lg:grid-cols-4 gap-1.5"
     >
       <div
         v-for="stat in stats"
         :key="stat.label"
-        class="bg-base-100 rounded-xl px-3 py-2 border border-base-content/10 flex flex-col gap-0.5 min-w-0"
+        class="bg-base-100 rounded-lg px-2.5 py-1 border border-base-content/10 flex flex-col min-w-0"
       >
-        <span class="text-[11px] text-base-content/60 leading-tight truncate">
+        <span class="text-[10px] text-base-content/60 leading-tight truncate">
           {{ stat.label }}
         </span>
         <span
-          class="font-mono font-bold text-xs sm:text-sm leading-snug truncate"
+          class="font-mono font-bold text-xs sm:text-[13px] leading-snug truncate"
           :class="toneClass(stat.tone)"
         >
           {{ stat.value }}
@@ -217,7 +217,7 @@ const toneClass = (tone?: TimeTravelTone): string => {
           v-if="stat.sub"
           tag="span"
           :text="stat.sub"
-          class="text-[11px] font-mono text-base-content/60 leading-tight truncate"
+          class="text-[10px] font-mono text-base-content/60 leading-tight truncate"
         >
           {{ stat.sub }}
         </OverflowTooltip>

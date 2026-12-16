@@ -42,17 +42,17 @@ const formatMetric = (metric: StarterScenarioMetric): string => {
 
 <template>
   <div class="w-full text-pretty">
-    <div class="card bg-base-200/50 border border-base-content/10 shadow-sm p-5 sm:p-6 rounded-2xl">
-      <h2 class="text-xl font-bold tracking-tight mb-3 text-base-content">
+    <div class="card bg-base-200/50 border border-base-content/10 shadow-sm p-4 sm:p-5 rounded-2xl">
+      <h2 class="text-lg sm:text-xl font-bold tracking-tight mb-2 text-base-content">
         Welcome to {{ appName }}!
       </h2>
-      <p class="leading-relaxed mb-3 text-base-content/85">
+      <p class="text-sm leading-relaxed mb-2 text-base-content/85">
         {{ appName }} is a financial calculator for {{ appDescription }}.
         Specifically, it lives to answer the question:
         <em>What if I could put an extra {{ globalOptions.Money(50) }}/month towards my {{ budgetAction === 'contributions' ? 'retirement' : 'debt' }}? Or {{ globalOptions.Money(100) }}...?</em>
         {{ appName }} empowers you to plan your finances with data-rich analysis.
       </p>
-      <p class="leading-relaxed text-base-content/85">
+      <p class="text-sm leading-relaxed text-base-content/85">
         To get started, add some {{ itemType }}.
         From there, add a few budgets, which represent additional {{ budgetAction }}
         per month over your minimum {{ budgetAction === 'contributions' ? 'contribution' : 'payment' }}.
@@ -60,9 +60,9 @@ const formatMetric = (metric: StarterScenarioMetric): string => {
 
       <div
         v-if="scenarios.length > 0"
-        class="mt-5 pt-4 border-t border-base-content/10"
+        class="mt-3.5 pt-3 border-t border-base-content/10"
       >
-        <div class="flex items-baseline justify-between gap-2 mb-3">
+        <div class="flex items-baseline justify-between gap-2 mb-2">
           <h3 class="text-sm font-bold tracking-tight text-base-content">
             Or try a starter scenario
           </h3>
@@ -70,13 +70,13 @@ const formatMetric = (metric: StarterScenarioMetric): string => {
             One-click demo data
           </span>
         </div>
-        <div class="grid grid-cols-1 gap-2.5">
+        <div class="grid grid-cols-1 gap-2">
           <button
             v-for="scenario in scenarios"
             :id="`${elementIds.BTN_STARTER_SCENARIO_PREFIX}-${scenario.id}`"
             :key="scenario.id"
             type="button"
-            class="group w-full text-left rounded-xl bg-base-100 border border-base-content/10 hover:border-primary/50 hover:shadow-sm p-3.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
+            class="group w-full text-left rounded-xl bg-base-100 border border-base-content/10 hover:border-primary/50 hover:shadow-sm px-3 py-2.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
             @click="emit('selectScenario', scenario)"
           >
             <div class="flex items-start justify-between gap-2">
@@ -92,10 +92,10 @@ const formatMetric = (metric: StarterScenarioMetric): string => {
                 Load &rarr;
               </span>
             </div>
-            <p class="text-xs text-base-content/70 mt-1 leading-snug">
+            <p class="text-xs text-base-content/70 mt-0.5 leading-snug">
               {{ scenario.description }}
             </p>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 pt-2 border-t border-base-content/5 text-[11px] font-mono text-base-content/75">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 pt-1.5 border-t border-base-content/5 text-[11px] font-mono text-base-content/75">
               <span
                 v-for="metric in scenario.metrics"
                 :key="metric.label"

@@ -164,8 +164,8 @@ watch(() => props.graphs, (newGraphs) => {
 </script>
 
 <template>
-  <div>
-    <div class="card-actions p-2 sm:p-4 border-b border-base-content/10 relative z-20">
+  <div class="flex-1 flex flex-col min-h-0">
+    <div class="card-actions px-3 py-1.5 sm:px-4 sm:py-2 border-b border-base-content/10 relative z-20 shrink-0">
       <div class="flex flex-wrap items-center justify-between w-full min-w-0 gap-2">
         <!-- Controls Group: Graph selector, Entity pivot selector, Extra pivots -->
         <div class="flex flex-wrap items-center gap-2 min-w-0">
@@ -208,10 +208,10 @@ watch(() => props.graphs, (newGraphs) => {
     />
 
     <!-- Content: Extra View or Base Graph -->
-    <div class="tabframe w-full">
+    <div class="tabframe w-full flex-1 flex flex-col min-h-0">
       <div
         v-if="isExtraView"
-        class="p-4"
+        class="p-3 sm:p-4"
       >
         <slot
           :name="`view-${viewedGraphId}`"
@@ -220,7 +220,7 @@ watch(() => props.graphs, (newGraphs) => {
       </div>
       <div
         v-else
-        class="p-2 sm:p-4"
+        class="px-2 sm:px-3 pt-2 pb-1 flex-1 flex flex-col min-h-0"
       >
         <base-graph
           v-if="activeGraph && viewedItemId"

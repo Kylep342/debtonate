@@ -37,8 +37,10 @@ const isHovering: Ref<boolean> = ref(false);
 const isPinned: Ref<boolean> = ref(false);
 
 const containerRef = ref<HTMLDivElement | null>(null);
+const svgContainerRef = ref<HTMLDivElement | null>(null);
 const svgRef = ref<SVGSVGElement | null>(null);
 const containerWidth = ref(0);
+const containerHeight = ref(0);
 let resizeObserver: ResizeObserver | null = null;
 let updateScrubberOverlay: ((period: number | null) => void) | null = null;
 
@@ -180,10 +182,14 @@ const initializeChart = () => {
   const graph = chart.graphs?.[props.anchorId];
   if (!graph) return;
 
-  const totalWidth = Math.max(containerWidth.value, 800);
-  const totalHeight = isMobile.value ? 300 : 500;
+  const totalWidth = Math.max(containerWidth.value, isMobile.value ? 600 : 480);
+  const totalHeight = isMobile.value
+    ? 300
+    : (containerHeight.value > 0
+        ? Math.min(500, Math.max(240, containerHeight.value))
+        : 500);
 
-  const margin = { top: 20, right: 50, bottom: 40, left: 70 };
+  const margin = { top: 14, right: 32, bottom: 32, left: 70 };
 
   const svgNode: BaseType = svgRef.value || document.getElementById(`graph-${props.anchorId}`);
   if (!svgNode) return;
@@ -439,13 +445,21 @@ const initializeChart = () => {
 };
 
 onMounted(() => {
-  if (containerRef.value) {
+  const observeTarget = svgContainerRef.value || containerRef.value;
+  if (observeTarget) {
     resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        containerWidth.value = entry.contentRect.width;
+        const nextWidth = Math.floor(entry.contentRect.width);
+        const nextHeight = Math.floor(entry.contentRect.height);
+        if (nextWidth !== containerWidth.value) {
+          containerWidth.value = nextWidth;
+        }
+        if (nextHeight !== containerHeight.value) {
+          containerHeight.value = nextHeight;
+        }
       }
     });
-    resizeObserver.observe(containerRef.value);
+    resizeObserver.observe(observeTarget);
   }
 
   if (props.graph) {
@@ -454,12 +468,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (resizeObserver && containerRef.value) {
-    resizeObserver.unobserve(containerRef.value);
-  }
+  resizeObserver?.disconnect();
 });
 
-watch(containerWidth, () => {
+watch([containerWidth, containerHeight, isMobile], () => {
   if (props.graph) initializeChart();
 });
 
@@ -504,30 +516,35 @@ watch(
 <template>
   <div
     ref="containerRef"
-    class="chartWrapper relative"
+    class="chartWrapper relative flex-1 flex flex-col min-h-0"
   >
-    <div class="mb-3 text-center">
+    <div class="mb-1.5 text-center shrink-0">
       <h2
         v-if="chart.header"
-        class="font-bold text-base sm:text-lg text-base-content tracking-tight"
+        class="font-bold text-sm sm:text-base text-base-content tracking-tight"
       >
         {{ chart.header(anchorId) }}
       </h2>
       <h3
         v-if="chart.subheader"
-        class="text-xs text-base-content/70 mt-1 max-w-2xl mx-auto leading-relaxed"
+        class="text-xs text-base-content/70 mt-0.5 max-w-2xl mx-auto leading-snug"
       >
         {{ chart.subheader(anchorId) }}
       </h3>
     </div>
 
     <!-- SVG Graph Container -->
-    <div class="overflow-x-auto w-full">
-      <svg
-        :id="`graph-${anchorId}`"
-        ref="svgRef"
-        class="block mx-auto"
-      />
+    <div
+      ref="svgContainerRef"
+      :class="isMobile ? 'overflow-x-auto w-full' : 'relative w-full flex-1 min-h-[240px] max-h-[500px]'"
+    >
+      <div :class="isMobile ? 'w-full' : 'absolute inset-0 overflow-x-auto overflow-y-hidden'">
+        <svg
+          :id="`graph-${anchorId}`"
+          ref="svgRef"
+          class="block mx-auto"
+        />
+      </div>
     </div>
 
     <!-- Floating Hover Tooltip (Active when hovering or pinned) -->

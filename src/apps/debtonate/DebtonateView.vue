@@ -218,7 +218,7 @@ const tabClass = (tab: string) => [
         >
           <div
             v-if="!state.loans.length"
-            :class="['my-4', 'px-4', 'text-wrap', 'text-pretty', 'w-full', 'max-w-2xl', 'mx-auto']"
+            :class="['my-2.5', 'px-4', 'text-wrap', 'text-pretty', 'w-full', 'max-w-2xl', 'mx-auto']"
           >
             <SiteIntro
               app-name="Debtonate"
@@ -231,7 +231,7 @@ const tabClass = (tab: string) => [
           </div>
           <div
             v-else
-            :class="['w-full']"
+            :class="['w-full', 'flex-1', 'flex', 'flex-col', 'min-h-0']"
           >
             <RepatriateApplet v-if="isRepatriatePhase" />
             <DebtonateApplet v-else />

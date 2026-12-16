@@ -406,5 +406,42 @@ describe('BaseGraph Component', () => {
 
     wrapper.unmount();
   });
+
+  it('adapts SVG width and height to compact laptop viewports without horizontal overflow', async () => {
+    const wrapper = mount(BaseGraph, {
+      props: {
+        graph: mockGraphConfig,
+        anchorId: 'test-anchor',
+      },
+      attachTo: document.body,
+    });
+
+    // Simulate a 14-inch laptop center column (680px wide, 370px remaining height)
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 680.8, height: 370.4 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+
+    const svg = wrapper.find('svg');
+    expect(svg.attributes('width')).toBe('680');
+    expect(svg.attributes('height')).toBe('370');
+
+    // Clamp height at floor (240px) when viewport is very short
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 680, height: 180 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+    expect(svg.attributes('height')).toBe('240');
+
+    // Cap height at 500px on large external displays
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 1000, height: 720 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+    expect(svg.attributes('width')).toBe('1000');
+    expect(svg.attributes('height')).toBe('500');
+
+    wrapper.unmount();
+  });
 });
 
