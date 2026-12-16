@@ -476,5 +476,62 @@ describe('BudgetCard Component (Appreciate)', () => {
     expect(careerWrapper.text()).toContain('Effective Growth Rate (CYM)');
     expect(careerWrapper.text()).toContain('4.12%');
   });
+
+  it('anchors appreciate budget card at state.timeTravelPeriod across Career and Retirement phases', async () => {
+    const store = useAppreciateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    vi.mocked(globalOptions.Money).mockImplementation(
+      (v: any) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    );
+    vi.mocked(globalOptions.Percent).mockImplementation((v: any) => `${Number(v).toFixed(2)}%`);
+    store.instruments = [{ id: mockInstrumentId, currentBalance: 10000 }] as any;
+    store.viewPhase = constants.PHASE_CAREER;
+    (store as any).budgetCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockInstrumentId]: { [mockBudget.id]: [] } };
+    vi.mocked(store.getInstrument).mockReturnValue({ id: mockInstrumentId, currentBalance: 10000 } as any);
+    vi.mocked(store.getBudgetName).mockReturnValue('Career Budget 1');
+    vi.mocked(store.getWithdrawalBudgetName).mockReturnValue('Withdrawal 1');
+    vi.mocked(store.getContributionSchedule).mockImplementation((_id, budgetId) => (
+      budgetId === constants.DEFAULT
+        ? {
+            lifetimeContribution: 0,
+            lifetimeGrowth: 1000,
+            amortizationSchedule: [{ period: 1, contribution: 0, growth: 1000, currentBalance: 11000 }],
+          }
+        : {
+            lifetimeContribution: 1000,
+            lifetimeGrowth: 1500,
+            amortizationSchedule: [{ period: 1, contribution: 1000, growth: 1500, currentBalance: 12500 }],
+          }
+    ) as any);
+    vi.mocked(store.getWithdrawalSchedule).mockReturnValue({
+      lifetimeGrowth: 300,
+      lifetimeWithdrawal: 2000,
+      amortizationSchedule: [{ period: 2, withdrawal: 2000, netAmount: 1700, growth: 300, currentBalance: 9300 }],
+    } as any);
+
+    store.timeTravelPeriod = 1;
+
+    const wrapper = mount(BudgetCard, {
+      props: {
+        budget: mockBudget as any,
+        viewedInstrumentId: mockInstrumentId,
+      },
+      global: getGlobalConfig(),
+    });
+
+    expect(wrapper.text()).toContain('$12,500.00');
+    expect(wrapper.text()).toContain('Ahead of Base');
+    expect(wrapper.text()).toContain('+$1,500.00');
+
+    // Retirement phase at period 2
+    store.viewPhase = constants.PHASE_RETIREMENT;
+    store.timeTravelPeriod = 2;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('$9,300.00');
+    expect(wrapper.text()).toContain('Withdrawn');
+    expect(wrapper.text()).toContain('$1,700.00/mo');
+  });
 });
 

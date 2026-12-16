@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import * as d3 from 'd3';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import GraphsFrame from '@/apps/shared/components/GraphsFrame.vue';
+import elementIds from '@/apps/shared/constants/elementIds';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
 import BaseTabs from '@/apps/shared/components/ui/BaseTabs.vue';
 import BaseGraph from '@/apps/shared/components/ui/BaseGraph.vue';
@@ -305,6 +306,99 @@ describe('GraphsFrame Component', () => {
     expect(wrapper.find('#tooltip').exists()).toBe(true);
     expect(wrapper.find('#tooltip').text()).toContain('Pinned');
     expect(wrapper.find('#tooltip').text()).toContain('$75');
+
+    wrapper.unmount();
+  });
+
+  it('renders Time-Travel scrubber, updates D3 vertical cursor on scrub, and hides scrubber on extra views', async () => {
+    let resizeCb: ((entries: any[], observer: any) => void) | null = null;
+    if (!(SVGElement.prototype as any).getBBox) {
+      (SVGElement.prototype as any).getBBox = vi.fn().mockReturnValue({ x: 0, y: 0, width: 20, height: 20 });
+    }
+    (globalThis as any).ResizeObserver = class ResizeObserver {
+      constructor(cb: (entries: any[], observer: any) => void) {
+        resizeCb = cb;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    };
+
+    const scrubGraph = {
+      'Balance Graph': {
+        id: 'g1',
+        type: 'line' as const,
+        header: (anchor: string) => `Balances ${anchor}`,
+        subheader: () => '',
+        xScale: d3.scaleLinear,
+        yScale: d3.scaleLinear,
+        x: (v: any) => v,
+        y: (v: any) => v,
+        xLabel: () => 'Month',
+        yLabel: () => 'Balance',
+        xFormat: (x: any) => `M${x}`,
+        yFormat: (y: any) => `$${y}`,
+        color: () => '#3b82f6',
+        lineName: () => 'Budget 1',
+        graphs: {
+          item1: {
+            config: { minX: 1, maxX: 12, maxY: 1000 },
+            lines: {
+              s1: [
+                { x: 1, y: 900 },
+                { x: 6, y: 500 },
+                { x: 12, y: 0 },
+              ],
+            },
+          },
+        },
+      },
+    };
+
+    const wrapper = mount(GraphsFrame, {
+      props: {
+        graphs: scrubGraph as any,
+        extraViewIds: ['Table View'],
+        pivotItems: mockPivotItems,
+        watchedItems: mockWatchedItems,
+        getItemName: mockGetItemName,
+        initialItemId: 'item1',
+        initialGraphId: 'Balance Graph',
+      },
+      slots: {
+        'view-Table View': '<div class="extra">Table</div>',
+      },
+      global: globalConfig,
+      attachTo: document.body,
+    });
+
+    if (resizeCb) {
+      (resizeCb as any)([{ contentRect: { width: 800, height: 500 } }], {});
+    }
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).exists()).toBe(true);
+    const scrubberLine = wrapper.find('.scrubber-line');
+    expect(scrubberLine.exists()).toBe(true);
+    expect(scrubberLine.attributes('style')).toContain('display: none');
+
+    // Scrub to period 6 -> vertical cursor becomes visible and update:scrubbed-period emitted
+    await wrapper.find(`#${elementIds.INPUT_SCRUBBER_RANGE}`).setValue('6');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted('update:scrubbed-period')![0]).toEqual([6]);
+    expect(wrapper.find('.scrubber-line').attributes('style') || '').not.toContain('display: none');
+    expect(wrapper.find('.scrubber-dot').attributes('style') || '').not.toContain('display: none');
+
+    // Reset hides vertical cursor
+    await wrapper.find(`#${elementIds.BTN_SCRUBBER_RESET}`).trigger('click');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.scrubber-line').attributes('style')).toContain('display: none');
+
+    // Switching to extra view hides scrubber
+    const tableMenuItem = wrapper.findAll('li').find((li) => li.text() === 'Table View');
+    await tableMenuItem?.trigger('click');
+    expect(wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).exists()).toBe(false);
 
     wrapper.unmount();
   });

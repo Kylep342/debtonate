@@ -256,5 +256,46 @@ describe('LoanCard Component (Debtonate)', () => {
       'Term',
     ]);
   });
+
+  it('anchors card donut, badge, and metrics at state.timeTravelPeriod when active', async () => {
+    pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useDebtonateCoreStore();
+    store.loans = [mockLoan] as any;
+    vi.spyOn(store, 'getLoanName').mockReturnValue('Car Loan');
+    vi.spyOn(store, 'getPaymentSchedule').mockReturnValue({
+      lifetimePrincipal: 18000,
+      lifetimeInterest: 2000,
+      amortizationSchedule: [
+        { period: 1, principal: 9000, interest: 1000, principalRemaining: 9000 },
+        { period: 2, principal: 9000, interest: 1000, principalRemaining: 0 },
+      ],
+    } as any);
+    (store as any).loanCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockLoan.id]: { [mockBudgetId]: [] } };
+
+    store.setTimeTravelPeriod(1);
+
+    const wrapper = mount(LoanCard, {
+      props: {
+        loan: mockLoan as any,
+        viewedBudgetId: mockBudgetId,
+      },
+      global: getGlobalConfig(),
+    });
+
+    expect(wrapper.text()).toContain('50% Paid');
+    expect(wrapper.text()).toContain('Remaining');
+    expect(wrapper.text()).toContain('$9,000.00');
+    expect(wrapper.text()).toContain('1 mo left');
+
+    // Advance past payoff period -> Paid Off state
+    store.setTimeTravelPeriod(2);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Paid Off');
+    expect(wrapper.text()).toContain('$0.00');
+  });
 });
 

@@ -363,5 +363,10 @@ describe('TabularAnalysis Component', () => {
     const headerBar = wrapper.find('.details-card > div');
     expect(headerBar.classes()).toContain('sm:items-start');
     expect(headerBar.classes()).not.toContain('sm:items-center');
+
+    const scrollContainer = wrapper.find('.details-table-scroll');
+    expect(scrollContainer.exists()).toBe(true);
+    expect(scrollContainer.classes()).toContain('overflow-x-auto');
+    expect(scrollContainer.classes()).toContain('overflow-y-auto');
   });
 });

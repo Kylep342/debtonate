@@ -88,4 +88,44 @@ describe('GraphsPanel Component (Debtonate)', () => {
     expect(wrapper.find('[data-testid="extra-pivot-content"]').text()).toBe('Pivot Slot');
     expect(wrapper.find('[data-testid="custom-view-content"]').text()).toBe('test-item-id');
   });
+
+  it('computes live Debtonate Time-Travel milestone stats and resets scrubber on phase switch', async () => {
+    const { createPinia } = await import('pinia');
+    setActivePinia(createPinia());
+    const store = useDebtonateCoreStore();
+    store.createLoan(10000, 12, 3, 'Credit Card', 10000, 0);
+    store.createLoan(20000, 5, 5, 'Auto Loan', 20000, 0);
+    store.createBudget(300);
+
+    const wrapper = mount(GraphsPanel, {
+      global: {
+        stubs: {
+          GraphsFrame: {
+            name: 'GraphsFrame',
+            template: '<div class="graphs-frame" />',
+            props: ['scrubbedPeriod', 'scrubberStats', 'scrubberSeriesOptions', 'scrubberSeriesId'],
+            emits: ['update:scrubbed-period', 'update:scrubber-series-id'],
+          },
+        },
+      },
+    });
+
+    const graphsFrame = wrapper.findComponent({ name: 'GraphsFrame' });
+    expect(graphsFrame.props('scrubberStats')).toEqual([]);
+    expect(graphsFrame.props('scrubberSeriesOptions').length).toBe(2);
+
+    // Scrub to month 12
+    graphsFrame.vm.$emit('update:scrubbed-period', 12);
+    await wrapper.vm.$nextTick();
+
+    const stats = graphsFrame.props('scrubberStats') as Array<{ label: string; value: string }>;
+    expect(stats.length).toBe(4);
+    expect(stats[0].label).toContain('Remaining Balance');
+    expect(stats[3].label).toBe('Loans Eliminated');
+
+    // Switching phase resets scrubbedPeriod to null
+    store.viewPhase = constants.PHASE_REPATRIATE;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findComponent({ name: 'GraphsFrame' }).props('scrubbedPeriod')).toBeNull();
+  });
 });

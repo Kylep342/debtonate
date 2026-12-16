@@ -6,6 +6,7 @@ import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { getAppHistoryRef, resetAllStateHistory } from '@/apps/shared/composables/useStateHistory';
 import constants from '@/apps/debtonate/constants/constants';
+import { DEBTONATE_STARTER_SCENARIOS } from '@/apps/shared/constants/starterScenarios';
 
 describe('DebtonateView Component', () => {
   beforeEach(() => {
@@ -37,7 +38,12 @@ describe('DebtonateView Component', () => {
       LoanDetailsPanel: { template: '<div data-testid="loan-details" />' },
       LoansPanel: { template: '<div data-testid="loans-panel" />' },
       BudgetsPanel: { template: '<div data-testid="budgets-panel" />' },
-      SiteIntro: { template: '<div data-testid="site-intro" />' },
+      SiteIntro: {
+        name: 'SiteIntro',
+        props: ['appName', 'appDescription', 'itemType', 'budgetAction', 'scenarios'],
+        emits: ['selectScenario'],
+        template: '<div data-testid="site-intro" />',
+      },
       DebtonateApplet: { template: '<div data-testid="debtonate-applet" />' },
       RepatriateApplet: { template: '<div data-testid="repatriate-applet" />' },
       BaseAlert: { template: '<div data-testid="base-alert">{{ message }}</div>', props: ['message'] },
@@ -160,5 +166,24 @@ describe('DebtonateView Component', () => {
     header.vm.$emit('open-options');
     await wrapper.vm.$nextTick();
     expect(store.optionsFormActive).toBe(true);
+  });
+
+  it('hydrates state, switches out of SiteIntro, and records history when a starter scenario is selected', async () => {
+    const store = useDebtonateCoreStore();
+    const wrapper = mount(DebtonateView, { global: globalConfig });
+
+    const siteIntro = wrapper.findComponent({ name: 'SiteIntro' });
+    expect(siteIntro.exists()).toBe(true);
+    expect(siteIntro.props('scenarios')).toEqual(DEBTONATE_STARTER_SCENARIOS);
+
+    const refiScenario = DEBTONATE_STARTER_SCENARIOS.find((s) => s.id === 'debtonate-refinance')!;
+    siteIntro.vm.$emit('selectScenario', refiScenario);
+    await wrapper.vm.$nextTick();
+
+    expect(store.loans.length).toBe(1);
+    expect(store.viewPhase).toBe(constants.PHASE_REPATRIATE);
+    expect(wrapper.find('[data-testid="site-intro"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="repatriate-applet"]').exists()).toBe(true);
+    expect(getAppHistoryRef('debtonate').value.length).toBeGreaterThan(0);
   });
 });

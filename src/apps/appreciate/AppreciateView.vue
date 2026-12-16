@@ -24,6 +24,7 @@ import { useModal } from '@/apps/shared/composables/useModal';
 import { usePlanSharing } from '@/apps/shared/composables/usePlanSharing';
 import { useAutoSave } from '@/apps/shared/composables/useAutoSave';
 import appreciateKeys from '@/apps/appreciate/constants/keys';
+import { APPRECIATE_STARTER_SCENARIOS, StarterScenario } from '@/apps/shared/constants/starterScenarios';
 import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
 import { Button } from '@/apps/shared/types/app';
@@ -140,6 +141,11 @@ useModal(computed<boolean>(() => state.optionsFormActive), constants.OPTIONS_FOR
 useModal(computed<boolean>(() => globalOptions.isGlossaryActive), constants.GLOSSARY_MODAL_ID);
 useModal(computed<boolean>(() => globalOptions.isShareExportActive), constants.SHARE_EXPORT_MODAL_ID);
 
+const handleSelectScenario = (scenario: StarterScenario): void => {
+  state.importState(scenario.state);
+  pushSnapshot();
+};
+
 const tabClass = (tab: string) => [
   'tab',
   'flex-1',
@@ -225,13 +231,15 @@ const tabClass = (tab: string) => [
         >
           <div
             v-if="!state.instruments.length"
-            :class="['m-4', 'text-wrap', 'text-pretty', 'w-full', 'max-w-xl', 'mx-auto']"
+            :class="['my-4', 'px-4', 'text-wrap', 'text-pretty', 'w-full', 'max-w-2xl', 'mx-auto']"
           >
             <SiteIntro
               app-name="Appreciate"
               app-description="analyzing investments"
               item-type="instruments (investments)"
               budget-action="contributions"
+              :scenarios="APPRECIATE_STARTER_SCENARIOS"
+              @select-scenario="handleSelectScenario"
             />
           </div>
           <div

@@ -8,6 +8,7 @@ import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/
 import { Button, CardBadge, CardMetricRow } from '@/apps/shared/types/app';
 import { Arc } from '@/apps/shared/types/graph';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
+import { getDebtonatePeriodSnapshot, DebtonatePeriodSnapshot } from '@/apps/shared/functions/timeTravel';
 import { UIDebtLoan } from '@/apps/debtonate/types/core';
 
 const props = defineProps<{
@@ -20,6 +21,19 @@ const state: DebtonateCoreStore = useDebtonateCoreStore();
 const { isMobile } = useBreakpoint();
 
 const isTotals: ComputedRef<boolean> = computed(() => props.loan.id === constants.TOTALS);
+const activePeriod: ComputedRef<number | null> = computed(() =>
+  typeof state.timeTravelPeriod === 'number' ? state.timeTravelPeriod : null
+);
+const periodSnapshot: ComputedRef<DebtonatePeriodSnapshot | null> = computed(() => {
+  if (activePeriod.value === null || !state.loans.length || typeof state.getPaymentSchedule !== 'function') {
+    return null;
+  }
+  return getDebtonatePeriodSnapshot(
+    Number(props.loan.currentBalance || 0),
+    state.getPaymentSchedule(props.loan.id, props.viewedBudgetId),
+    activePeriod.value
+  );
+});
 
 const loanInterestRate: ComputedRef<string> = computed(() => `${globalOptions.Percent(Number(props.loan.annualRate) * 100)}`);
 const loanMinPayment: ComputedRef<string> = computed(() => `${globalOptions.Money(props.loan.minPayment)}/month`);
@@ -56,7 +70,28 @@ const loanFees: ComputedRef<string | null> = computed(() => props.loan.fees ? `$
 const header: ComputedRef<string> = computed(() => state.loanCardGraphConfig.header(props.viewedBudgetId));
 const loanName: ComputedRef<string> = computed(() => state.getLoanName(props.loan.id));
 
-const graphContent: ComputedRef<Arc[]> = computed(() => state.cardGraphs[props.loan.id]?.[props.viewedBudgetId] || []);
+const graphContent: ComputedRef<Arc[]> = computed(() => {
+  if (periodSnapshot.value) {
+    const snap = periodSnapshot.value;
+    const palette = globalOptions.colorPalette || [];
+    return [
+      { label: 'Remaining', value: snap.remainingBalance, color: palette[0] },
+      { label: 'Principal Paid', value: snap.cumulativePrincipal, color: palette[1] },
+      { label: 'Interest Paid', value: snap.cumulativeInterest, color: palette[2] },
+    ];
+  }
+  return state.cardGraphs[props.loan.id]?.[props.viewedBudgetId] || [];
+});
+
+const donutCenterLabel: ComputedRef<string> = computed(() => {
+  if (!periodSnapshot.value) return '';
+  return periodSnapshot.value.isPaidOff ? 'Paid Off' : 'Remaining';
+});
+
+const donutCenterValue: ComputedRef<string> = computed(() => {
+  if (!periodSnapshot.value) return '';
+  return globalOptions.Money(periodSnapshot.value.remainingBalance);
+});
 
 const loanTotalPaid: ComputedRef<string> = computed(() => {
   if (graphContent.value.length > 0) {
@@ -75,11 +110,44 @@ const subtitle: ComputedRef<string> = computed(() => {
   return `${loanInterestRate.value} APR · ${loanMinPayment.value}`;
 });
 
-const cardBadge: ComputedRef<CardBadge | null> = computed(() =>
-  isTotals.value ? { text: 'Aggregate', badgeClass: 'badge-primary badge-outline' } : null
-);
+const cardBadge: ComputedRef<CardBadge | null> = computed(() => {
+  if (periodSnapshot.value) {
+    return periodSnapshot.value.isPaidOff
+      ? { text: 'Paid Off', badgeClass: 'badge-success' }
+      : { text: `${globalOptions.Percent(periodSnapshot.value.eradicatedPct)} Paid`, badgeClass: 'badge-primary badge-outline' };
+  }
+  return isTotals.value ? { text: 'Aggregate', badgeClass: 'badge-primary badge-outline' } : null;
+});
 
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
+  if (periodSnapshot.value) {
+    const snap = periodSnapshot.value;
+    const cym = globalOptions.cymSuffix || '';
+    return [
+      {
+        label: `Remaining${cym}`,
+        value: globalOptions.Money(snap.remainingBalance),
+      },
+      {
+        label: `Paid to Date${cym}`,
+        value: globalOptions.Money(snap.totalPaid),
+      },
+      {
+        label: `Principal Paid${cym}`,
+        value: globalOptions.Money(snap.cumulativePrincipal),
+      },
+      {
+        label: `Interest Paid${cym}`,
+        value: globalOptions.Money(snap.cumulativeInterest),
+      },
+      {
+        label: 'Status',
+        value: snap.isPaidOff ? 'Paid Off' : `${snap.remainingMonths} mo left`,
+        ...(snap.isPaidOff ? { valueClass: 'text-success font-semibold' } : {}),
+      },
+    ];
+  }
+
   const rows: CardMetricRow[] = [
     {
       label: `Total Paid${globalOptions.cymSuffix}`,
@@ -171,6 +239,8 @@ const buttons: ComputedRef<Button[]> = computed(() => isTotals.value ? baseButto
     :graph-header="header"
     :graph-config="state.loanCardGraphConfig"
     :graph-content="graphContent"
+    :donut-center-label="donutCenterLabel"
+    :donut-center-value="donutCenterValue"
     :metrics="metrics"
   />
 </template>

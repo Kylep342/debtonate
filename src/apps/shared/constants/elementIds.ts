@@ -29,6 +29,13 @@ const BTN_DELETE_SCENARIO_PREFIX = 'btn-delete-scenario';
 const BAR_REFINANCE_PROMPT = 'bar-refinance-prompt';
 const BTN_DETAILS_REFINANCE = 'btn-details-refinance';
 const BTN_TOGGLE_HIGHLIGHTS = 'btn-toggle-highlights';
+const BTN_STARTER_SCENARIO_PREFIX = 'btn-starter-scenario';
+const TIME_TRAVEL_SCRUBBER = 'time-travel-scrubber';
+const INPUT_SCRUBBER_RANGE = 'input-scrubber-range';
+const BTN_SCRUBBER_PREV = 'btn-scrubber-prev';
+const BTN_SCRUBBER_NEXT = 'btn-scrubber-next';
+const BTN_SCRUBBER_RESET = 'btn-scrubber-reset';
+const SELECT_SCRUBBER_SERIES = 'select-scrubber-series';
 
 export default Object.freeze({
   GLOBAL_OPTIONS_ID,
@@ -37,6 +44,13 @@ export default Object.freeze({
   BTN_DELETE_SCENARIO_PREFIX,
   BTN_DETAILS_REFINANCE,
   BTN_TOGGLE_HIGHLIGHTS,
+  BTN_STARTER_SCENARIO_PREFIX,
+  TIME_TRAVEL_SCRUBBER,
+  INPUT_SCRUBBER_RANGE,
+  BTN_SCRUBBER_PREV,
+  BTN_SCRUBBER_NEXT,
+  BTN_SCRUBBER_RESET,
+  SELECT_SCRUBBER_SERIES,
   BTN_COPY_SHARE_LINK,
   BTN_EXPORT_SCHEDULE_CSV,
   BTN_EXPORT_SCHEDULE_JSON,

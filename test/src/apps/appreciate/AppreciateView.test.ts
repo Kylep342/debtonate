@@ -6,6 +6,7 @@ import { useAppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { getAppHistoryRef, resetAllStateHistory } from '@/apps/shared/composables/useStateHistory';
 import constants from '@/apps/appreciate/constants/constants';
+import { APPRECIATE_STARTER_SCENARIOS } from '@/apps/shared/constants/starterScenarios';
 
 describe('AppreciateView Component', () => {
   beforeEach(() => {
@@ -36,7 +37,12 @@ describe('AppreciateView Component', () => {
       InstrumentDetailsPanel: { template: '<div data-testid="instrument-details" />' },
       InstrumentsPanel: { template: '<div data-testid="instruments-panel" />' },
       BudgetsPanel: { template: '<div data-testid="budgets-panel" />' },
-      SiteIntro: { template: '<div data-testid="site-intro" />' },
+      SiteIntro: {
+        name: 'SiteIntro',
+        props: ['appName', 'appDescription', 'itemType', 'budgetAction', 'scenarios'],
+        emits: ['selectScenario'],
+        template: '<div data-testid="site-intro" />',
+      },
       AppreciateApplet: { template: '<div data-testid="appreciate-applet" />' },
       InvestigateApplet: { template: '<div data-testid="investigate-applet" />' },
       BaseAlert: { template: '<div data-testid="base-alert">{{ message }}</div>', props: ['message'] },
@@ -178,5 +184,24 @@ describe('AppreciateView Component', () => {
     header.vm.$emit('open-options');
     await wrapper.vm.$nextTick();
     expect(store.optionsFormActive).toBe(true);
+  });
+
+  it('hydrates state, switches out of SiteIntro, and records history when a starter scenario is selected', async () => {
+    const store = useAppreciateCoreStore();
+    const wrapper = mount(AppreciateView, { global: globalConfig });
+
+    const siteIntro = wrapper.findComponent({ name: 'SiteIntro' });
+    expect(siteIntro.exists()).toBe(true);
+    expect(siteIntro.props('scenarios')).toEqual(APPRECIATE_STARTER_SCENARIOS);
+
+    const drawdownScenario = APPRECIATE_STARTER_SCENARIOS.find((s) => s.id === 'appreciate-retirement-drawdown')!;
+    siteIntro.vm.$emit('selectScenario', drawdownScenario);
+    await wrapper.vm.$nextTick();
+
+    expect(store.instruments.length).toBe(3);
+    expect(store.viewPhase).toBe(constants.PHASE_RETIREMENT);
+    expect(wrapper.find('[data-testid="site-intro"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="investigate-applet"]').exists()).toBe(true);
+    expect(getAppHistoryRef('appreciate').value.length).toBeGreaterThan(0);
   });
 });

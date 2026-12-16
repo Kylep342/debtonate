@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch, ComputedRef, Ref } from 'vue';
 
-import { Button } from '@/apps/shared/types/app';
-import { GraphConfig, LineGraphContent } from '@/apps/shared/types/graph';
-import { usePivot } from '@/apps/shared/composables/usePivot';
 import BaseGraph from '@/apps/shared/components/ui/BaseGraph.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
+import TimeTravelScrubber from '@/apps/shared/components/TimeTravelScrubber.vue';
+import { usePivot } from '@/apps/shared/composables/usePivot';
+import {
+  formatScrubberPeriod,
+  TimeTravelSeriesOption,
+  TimeTravelStat,
+} from '@/apps/shared/functions/timeTravel';
+import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import { Button } from '@/apps/shared/types/app';
+import { GraphConfig, LineGraphContent, Point } from '@/apps/shared/types/graph';
 
 const props = withDefaults(
   defineProps<{
@@ -17,16 +24,32 @@ const props = withDefaults(
     initialItemId: string;
     initialGraphId: string;
     pivotLabel?: string;
+    showScrubber?: boolean;
+    scrubbedPeriod?: number | null;
+    scrubberStats?: TimeTravelStat[];
+    scrubberSeriesOptions?: TimeTravelSeriesOption[];
+    scrubberSeriesId?: string;
+    scrubberSeriesLabel?: string;
   }>(),
   {
     extraViewIds: () => [],
     pivotLabel: 'Item',
+    showScrubber: true,
+    scrubbedPeriod: undefined,
+    scrubberStats: () => [],
+    scrubberSeriesOptions: () => [],
+    scrubberSeriesId: '',
+    scrubberSeriesLabel: 'Budget',
   }
 );
 
 const emit = defineEmits<{
   (e: 'update:viewed-item-id', id: string): void;
+  (e: 'update:scrubbed-period', period: number | null): void;
+  (e: 'update:scrubber-series-id', id: string): void;
 }>();
+
+const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 
 const {
   viewedItemId,
@@ -65,6 +88,66 @@ const pivotButtons: ComputedRef<Button[]> = computed(() =>
     onClick: () => setViewedItemId(item.id),
   }))
 );
+
+const scrubberBounds = computed<{ min: number; max: number }>(() => {
+  const graphData = viewedItemId.value ? activeGraph.value?.graphs?.[viewedItemId.value] : undefined;
+  if (!graphData) return { min: 0, max: 0 };
+
+  let minX = typeof graphData.config?.minX === 'number' ? graphData.config.minX : Infinity;
+  let maxX = typeof graphData.config?.maxX === 'number' ? graphData.config.maxX : 0;
+
+  if (!Number.isFinite(minX) || maxX <= 0) {
+    Object.values(graphData.lines || {}).forEach((pts: any) => {
+      if (Array.isArray(pts)) {
+        pts.forEach((pt: Point) => {
+          if (pt.x < minX) minX = pt.x;
+          if (pt.x > maxX) maxX = pt.x;
+        });
+      }
+    });
+  }
+
+  if (!Number.isFinite(minX)) minX = 0;
+  const effectiveMin = minX > 1 ? minX : 0;
+  return {
+    min: effectiveMin,
+    max: Math.max(effectiveMin, Math.round(maxX)),
+  };
+});
+
+const internalScrubbedPeriod: Ref<number | null> = ref(
+  props.scrubbedPeriod !== undefined ? props.scrubbedPeriod : null
+);
+
+watch(
+  () => props.scrubbedPeriod,
+  (next) => {
+    if (next !== undefined) {
+      internalScrubbedPeriod.value = next;
+    }
+  }
+);
+
+const activeScrubbedPeriod = computed<number | null>({
+  get: () => (props.scrubbedPeriod !== undefined ? props.scrubbedPeriod : internalScrubbedPeriod.value),
+  set: (val: number | null) => {
+    internalScrubbedPeriod.value = val;
+    emit('update:scrubbed-period', val);
+  },
+});
+
+watch(scrubberBounds, ({ min, max }) => {
+  const current = activeScrubbedPeriod.value;
+  if (current === null) return;
+  if (max <= min) {
+    activeScrubbedPeriod.value = null;
+  } else if (current < min || current > max) {
+    activeScrubbedPeriod.value = Math.min(max, Math.max(min, current));
+  }
+});
+
+const scrubberPeriodLabel = (period: number): string =>
+  formatScrubberPeriod(period, globalOptions.periodsAsDates, globalOptions.Period);
 
 watch(() => props.watchedItems, (newItems) => {
   if (!newItems.map((item) => item.id).includes(viewedItemId.value)) {
@@ -110,6 +193,20 @@ watch(() => props.graphs, (newGraphs) => {
       </div>
     </div>
 
+    <!-- Time-Travel Period Scrubber & Dynamic Milestone Ribbon -->
+    <TimeTravelScrubber
+      v-if="showScrubber && !isExtraView && scrubberBounds.max > scrubberBounds.min"
+      v-model="activeScrubbedPeriod"
+      :min-period="scrubberBounds.min"
+      :max-period="scrubberBounds.max"
+      :period-label="scrubberPeriodLabel"
+      :stats="scrubberStats"
+      :series-options="scrubberSeriesOptions"
+      :selected-series-id="scrubberSeriesId"
+      :series-label="scrubberSeriesLabel"
+      @update:selected-series-id="emit('update:scrubber-series-id', $event)"
+    />
+
     <!-- Content: Extra View or Base Graph -->
     <div class="tabframe w-full">
       <div
@@ -129,6 +226,7 @@ watch(() => props.graphs, (newGraphs) => {
           v-if="activeGraph && viewedItemId"
           :graph="activeGraph"
           :anchor-id="viewedItemId"
+          :scrubbed-period="activeScrubbedPeriod"
         />
       </div>
     </div>

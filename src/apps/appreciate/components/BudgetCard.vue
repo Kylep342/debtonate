@@ -6,6 +6,12 @@ import constants from '@/apps/appreciate/constants/constants';
 import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import SummaryCard from '@/apps/shared/components/SummaryCard.vue';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import {
+  getAppreciateCareerPeriodSnapshot,
+  getAppreciateRetirementPeriodSnapshot,
+  AppreciateCareerPeriodSnapshot,
+  AppreciateRetirementPeriodSnapshot,
+} from '@/apps/shared/functions/timeTravel';
 import { Button, CardBadge, CardMetricRow } from '@/apps/shared/types/app';
 import { MonthlyBudget } from '@/apps/shared/types/core';
 import { Arc } from '@/apps/shared/types/graph';
@@ -20,6 +26,9 @@ const state: AppreciateCoreStore = useAppreciateCoreStore();
 
 const isCareerPhase: ComputedRef<boolean> = computed(() => state.viewPhase === constants.PHASE_CAREER);
 const isDefault: ComputedRef<boolean> = computed(() => props.budget.id === constants.DEFAULT);
+const activePeriod: ComputedRef<number | null> = computed(() =>
+  typeof state.timeTravelPeriod === 'number' ? state.timeTravelPeriod : null
+);
 
 const viewedContributionSummary: ComputedRef<contributionTypes.ContributionSchedule | null> = computed(() => {
   if (!isCareerPhase.value) return null;
@@ -164,7 +173,71 @@ const budgetName: ComputedRef<string> = computed(() => isCareerPhase.value
 
 const header: ComputedRef<string> = computed(() => state.budgetCardGraphConfig.header(props.viewedInstrumentId));
 
+const startingInstrumentBalance: ComputedRef<number> = computed(() => {
+  if (props.viewedInstrumentId === constants.TOTALS) {
+    return Number(state.totalCurrentBalance || 0);
+  }
+  const inst = typeof state.getInstrument === 'function' ? state.getInstrument(props.viewedInstrumentId) : undefined;
+  return Number(inst?.currentBalance || 0);
+});
+
+const periodCareerSnapshot: ComputedRef<AppreciateCareerPeriodSnapshot | null> = computed(() => {
+  if (activePeriod.value === null || !isCareerPhase.value || !state.instruments.length) return null;
+  return getAppreciateCareerPeriodSnapshot(
+    startingInstrumentBalance.value,
+    viewedContributionSummary.value,
+    activePeriod.value
+  );
+});
+
+const extraNetWorthAtPeriod: ComputedRef<number> = computed(() => {
+  if (isDefault.value || !periodCareerSnapshot.value || !defaultContributionSummary.value || activePeriod.value === null) {
+    return 0;
+  }
+  const baseSnap = getAppreciateCareerPeriodSnapshot(
+    startingInstrumentBalance.value,
+    defaultContributionSummary.value,
+    activePeriod.value
+  );
+  return Math.max(0, Math.round((periodCareerSnapshot.value.balance - baseSnap.balance) * 100) / 100);
+});
+
+const periodRetirementSnapshot: ComputedRef<AppreciateRetirementPeriodSnapshot | null> = computed(() => {
+  if (activePeriod.value === null || isCareerPhase.value || !state.instruments.length) return null;
+  const careerSchedule = typeof state.getContributionSchedule === 'function'
+    ? state.getContributionSchedule(props.viewedInstrumentId, state.selectedCareerBudgetId || constants.DEFAULT)
+    : undefined;
+  const startPeriod = careerSchedule?.amortizationSchedule?.length || 0;
+  const startBal = startPeriod > 0
+    ? Number(careerSchedule!.amortizationSchedule[startPeriod - 1].currentBalance || 0)
+    : startingInstrumentBalance.value;
+  return getAppreciateRetirementPeriodSnapshot(
+    startPeriod,
+    startBal,
+    viewedWithdrawalSummary.value,
+    activePeriod.value
+  );
+});
+
 const graphContent: ComputedRef<Arc[]> = computed(() => {
+  if (periodCareerSnapshot.value) {
+    const snap = periodCareerSnapshot.value;
+    const palette = globalOptions.colorPalette || [];
+    return [
+      { label: 'Starting', value: startingInstrumentBalance.value, color: palette[1] },
+      { label: 'Contributions', value: snap.cumulativeContributions, color: palette[2] },
+      { label: 'Growth', value: snap.cumulativeGrowth, color: palette[0] },
+    ];
+  }
+  if (periodRetirementSnapshot.value) {
+    const snap = periodRetirementSnapshot.value;
+    const palette = globalOptions.colorPalette || [];
+    return [
+      { label: 'Remaining', value: snap.balance, color: palette[1] },
+      { label: 'Growth', value: snap.cumulativeGrowth, color: palette[0] },
+      { label: 'Withdrawn', value: snap.cumulativeWithdrawals, color: palette[2] },
+    ];
+  }
   if (isCareerPhase.value) {
     return state.cardGraphs[props.viewedInstrumentId]?.[props.budget.id] || [];
   } else {
@@ -175,6 +248,20 @@ const graphContent: ComputedRef<Arc[]> = computed(() => {
       { label: 'Withdrawals', value: Number(summary.lifetimeWithdrawal), color: globalOptions.colorPalette[2] },
     ];
   }
+});
+
+const donutCenterLabel: ComputedRef<string> = computed(() => {
+  if (periodCareerSnapshot.value) return 'Balance';
+  if (periodRetirementSnapshot.value) {
+    return periodRetirementSnapshot.value.isDepleted ? 'Depleted' : 'Balance';
+  }
+  return '';
+});
+
+const donutCenterValue: ComputedRef<string> = computed(() => {
+  if (periodCareerSnapshot.value) return globalOptions.Money(periodCareerSnapshot.value.balance);
+  if (periodRetirementSnapshot.value) return globalOptions.Money(periodRetirementSnapshot.value.balance);
+  return '';
 });
 
 const alertButtonIsDisabled = (): void => alert('Create an instrument to use this action');
@@ -210,6 +297,21 @@ const appreciationDelta = computed(() => {
 });
 
 const cardHeaderBadge = computed<CardBadge | null>(() => {
+  if (periodCareerSnapshot.value) {
+    if (!isDefault.value && extraNetWorthAtPeriod.value > 0) {
+      return { text: `+${globalOptions.Money(extraNetWorthAtPeriod.value)}`, badgeClass: 'badge-success' };
+    }
+    return isDefault.value ? { text: 'Baseline', badgeClass: 'badge-primary badge-outline' } : null;
+  }
+  if (periodRetirementSnapshot.value) {
+    if (periodRetirementSnapshot.value.isDepleted) {
+      return { text: 'Depleted', badgeClass: 'badge-warning' };
+    }
+    return {
+      text: `${globalOptions.Percent(periodRetirementSnapshot.value.remainingPct)} left`,
+      badgeClass: 'badge-primary badge-outline',
+    };
+  }
   if (isCareerPhase.value) {
     if (!appreciationDelta.value) return null;
     return {
@@ -237,6 +339,72 @@ const subtitle: ComputedRef<string> = computed(() =>
 );
 
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
+  if (periodCareerSnapshot.value) {
+    const snap = periodCareerSnapshot.value;
+    const rows: CardMetricRow[] = [
+      {
+        label: `Balance${cymSuffix.value}`,
+        value: globalOptions.Money(snap.balance),
+      },
+      {
+        label: `Contributions${cymSuffix.value}`,
+        value: globalOptions.Money(snap.cumulativeContributions),
+      },
+      {
+        label: `Compound Growth${cymSuffix.value}`,
+        value: globalOptions.Money(snap.cumulativeGrowth),
+        ...(snap.cumulativeGrowth > 0 ? { valueClass: 'text-success font-semibold' } : {}),
+      },
+    ];
+    if (!isDefault.value && extraNetWorthAtPeriod.value > 0) {
+      rows.push({
+        label: `Ahead of Base${cymSuffix.value}`,
+        value: `+${globalOptions.Money(extraNetWorthAtPeriod.value)}`,
+        rowClass: 'bg-success/10',
+        labelClass: 'text-success font-semibold',
+        valueClass: 'text-success',
+      });
+    }
+    rows.push(
+      {
+        label: `Passive (4% SWR)${cymSuffix.value}`,
+        value: `${globalOptions.Money(snap.monthlyPassive)}/mo`,
+      },
+      {
+        label: 'Amount',
+        value: budgetAmount.value,
+      }
+    );
+    return rows;
+  }
+
+  if (periodRetirementSnapshot.value) {
+    const snap = periodRetirementSnapshot.value;
+    return [
+      {
+        label: `Balance${cymSuffix.value}`,
+        value: globalOptions.Money(snap.balance),
+      },
+      {
+        label: `Withdrawn${cymSuffix.value}`,
+        value: globalOptions.Money(snap.cumulativeWithdrawals),
+      },
+      {
+        label: `Retirement Growth${cymSuffix.value}`,
+        value: globalOptions.Money(snap.cumulativeGrowth),
+        ...(snap.cumulativeGrowth > 0 ? { valueClass: 'text-success font-semibold' } : {}),
+      },
+      {
+        label: `Monthly Net${cymSuffix.value}`,
+        value: `${globalOptions.Money(snap.isDepleted ? 0 : snap.monthlyNet)}/mo`,
+      },
+      {
+        label: 'Amount',
+        value: budgetAmount.value,
+      },
+    ];
+  }
+
   const rows: CardMetricRow[] = [
     {
       label: netWorthLabel.value,
@@ -371,6 +539,8 @@ const buttons: ComputedRef<Button[]> = computed(() => isDefault.value ? baseButt
     :graph-header="header"
     :graph-config="state.budgetCardGraphConfig"
     :graph-content="graphContent"
+    :donut-center-label="donutCenterLabel"
+    :donut-center-value="donutCenterValue"
     :metrics="metrics"
   />
 </template>

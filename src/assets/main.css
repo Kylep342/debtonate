@@ -59,6 +59,35 @@
     white-space: normal;
     color: inherit;
   }
+
+  /* Show subtle, theme-aware scrollbars on data tables so horizontal/vertical scrollability stays discoverable */
+  .details-table-scroll {
+    -ms-overflow-style: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-base-content) 25%, transparent) transparent;
+  }
+
+  .details-table-scroll::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+    height: 6px;
+  }
+
+  .details-table-scroll::-webkit-scrollbar-track,
+  .details-table-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .details-table-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--color-base-300);
+    background-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+    border-radius: 9999px;
+  }
+
+  .details-table-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-base-content);
+    background-color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+  }
 }
 
 /* Ensure DaisyUI modal-box respects max-width classes on desktop */

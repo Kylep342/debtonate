@@ -40,6 +40,7 @@ export interface DebtonateCoreState {
   roundingScale: Ref<number>;
   selectedLoanId: Ref<string | null>;
   snowballSort: Ref<boolean>;
+  timeTravelPeriod: Ref<number | null>;
   viewPhase: Ref<string>;
 }
 
@@ -180,6 +181,7 @@ export interface DebtonateCoreActions {
   ) => number;
   saveState: () => void;
   setSelectedLoanId: (id: string | null) => void;
+  setTimeTravelPeriod: (period: number | null) => void;
   setPhase: (phase: string) => void;
   setRoundingScale: (newScale: number) => void;
   snowball: () => UIDebtLoan[];
@@ -285,6 +287,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   const roundingScale: Ref<number> = ref(100);
   const selectedLoanId: Ref<string | null> = ref(constants.TOTALS);
   const snowballSort: Ref<boolean> = ref(false);
+  const timeTravelPeriod: Ref<number | null> = ref(null);
   const viewPhase: Ref<string> = ref(constants.PHASE_DEBTONATE);
 
   /** GETTERS */
@@ -1590,6 +1593,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     roundingScale.value = 100;
     selectedLoanId.value = constants.TOTALS;
     snowballSort.value = true;
+    timeTravelPeriod.value = null;
     viewPhase.value = constants.PHASE_DEBTONATE;
   };
 
@@ -1804,8 +1808,13 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     if (viewPhase.value !== phase) {
       unviewBudget();
       unviewLoan();
+      timeTravelPeriod.value = null;
       viewPhase.value = phase;
     }
+  };
+
+  const setTimeTravelPeriod = (period: number | null): void => {
+    timeTravelPeriod.value = period;
   };
 
   const setRoundingScale = (newScale: number): void => {
@@ -2303,6 +2312,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     roundingScale,
     selectedLoanId,
     snowballSort,
+    timeTravelPeriod,
     viewPhase,
 
     // GETTERS
@@ -2388,6 +2398,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     refinancingScenarioPayment,
     saveState,
     setSelectedLoanId,
+    setTimeTravelPeriod,
     setPhase,
     setRoundingScale,
     snowball,

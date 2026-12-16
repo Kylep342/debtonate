@@ -88,4 +88,54 @@ describe('GraphsPanel Component (Appreciate)', () => {
     expect(wrapper.find('[data-testid="extra-pivot-content"]').text()).toBe('Pivot Slot');
     expect(wrapper.find('[data-testid="custom-view-content"]').text()).toBe('test-item-id');
   });
+
+  it('computes live Appreciate Time-Travel milestone stats in both Career and Retirement phases', async () => {
+    const { createPinia } = await import('pinia');
+    setActivePinia(createPinia());
+    const store = useAppreciateCoreStore();
+    store.createInstrument(50000, 7, '401(k)', 23500);
+    store.createBudget(1000);
+    store.yearsToContribute = 10;
+    store.yearsToSpend = 20;
+
+    const wrapper = mount(GraphsPanel, {
+      global: {
+        stubs: {
+          GraphsFrame: {
+            name: 'GraphsFrame',
+            template: '<div class="graphs-frame" />',
+            props: ['scrubbedPeriod', 'scrubberStats', 'scrubberSeriesOptions', 'scrubberSeriesLabel'],
+            emits: ['update:scrubbed-period', 'update:scrubber-series-id'],
+          },
+        },
+      },
+    });
+
+    let graphsFrame = wrapper.findComponent({ name: 'GraphsFrame' });
+    expect(graphsFrame.props('scrubberSeriesLabel')).toBe('Budget');
+
+    // Scrub in Career phase to month 60
+    graphsFrame.vm.$emit('update:scrubbed-period', 60);
+    await wrapper.vm.$nextTick();
+
+    const careerStats = graphsFrame.props('scrubberStats') as Array<{ label: string; value: string }>;
+    expect(careerStats.length).toBe(4);
+    expect(careerStats[0].label).toContain('Portfolio Balance');
+    expect(careerStats[2].label).toContain('Compound Growth');
+    expect(careerStats[3].label).toContain('Passive Income');
+
+    // Switch to Retirement phase -> resets scrubber and computes drawdown stats
+    store.setPhase(constants.PHASE_RETIREMENT);
+    await wrapper.vm.$nextTick();
+    graphsFrame = wrapper.findComponent({ name: 'GraphsFrame' });
+    expect(graphsFrame.props('scrubbedPeriod')).toBeNull();
+    expect(graphsFrame.props('scrubberSeriesLabel')).toBe('Withdrawal');
+
+    graphsFrame.vm.$emit('update:scrubbed-period', 132);
+    await wrapper.vm.$nextTick();
+    const retirementStats = graphsFrame.props('scrubberStats') as Array<{ label: string; value: string }>;
+    expect(retirementStats.length).toBe(4);
+    expect(retirementStats[1].label).toContain('Cumulative Drawn');
+    expect(retirementStats[3].label).toContain('Monthly Net Income');
+  });
 });

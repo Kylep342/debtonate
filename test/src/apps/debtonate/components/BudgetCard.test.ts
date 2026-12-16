@@ -5,6 +5,7 @@ import { setActivePinia } from 'pinia';
 
 import BudgetCard from '@/apps/debtonate/components/BudgetCard.vue';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
+import constants from '@/apps/shared/constants/constants';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
@@ -298,6 +299,76 @@ describe('BudgetCard Component (Debtonate)', () => {
 
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth });
     window.dispatchEvent(new Event('resize'));
+    wrapper.unmount();
+  });
+
+  it('anchors budget card metrics and ahead-of-minimum delta at state.timeTravelPeriod', async () => {
+    const store = useDebtonateCoreStore();
+    const globalOptions = useGlobalOptionsStore();
+    vi.mocked(globalOptions.Money).mockImplementation(
+      (v: any) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    );
+    store.loans = [{ id: mockLoanId, currentBalance: 10000 }] as any;
+    (store as any).budgetCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockLoanId]: { [mockBudget.id]: [] } };
+    vi.mocked(store.getBudgetName).mockReturnValue('Accelerated');
+    vi.mocked(store.getLoan).mockReturnValue({ id: mockLoanId, currentBalance: 10000 } as any);
+    vi.mocked(store.getPaymentSchedule).mockImplementation((_loanId, budgetId) => (
+      budgetId === constants.DEFAULT
+        ? {
+            lifetimePrincipal: 10000,
+            lifetimeInterest: 1500,
+            amortizationSchedule: [
+              { period: 1, principal: 150, interest: 50, principalRemaining: 9850 },
+              { period: 2, principal: 151, interest: 49, principalRemaining: 9699 },
+            ],
+          }
+        : {
+            lifetimePrincipal: 10000,
+            lifetimeInterest: 800,
+            amortizationSchedule: [
+              { period: 1, principal: 350, interest: 50, principalRemaining: 9650 },
+              { period: 2, principal: 9650, interest: 48, principalRemaining: 0 },
+            ],
+          }
+    ) as any);
+
+    const wrapper = mount(BudgetCard, {
+      props: {
+        budget: mockBudget as any,
+        viewedLoanId: mockLoanId,
+      },
+      global: getGlobalConfig(),
+    });
+
+    // Baseline (full timeline) displays Total Paid & Payments
+    expect(wrapper.text()).toContain('Total Paid');
+    expect(wrapper.text()).toContain('Payments');
+
+    // Anchor at Month 1
+    store.timeTravelPeriod = 1;
+    await wrapper.vm.$nextTick();
+
+    const labels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(labels).toContain('Remaining');
+    expect(labels).toContain('Paid to Date');
+    expect(labels).toContain('Interest Paid');
+    expect(labels).toContain('Ahead of Min');
+    expect(labels).toContain('Status');
+    expect(wrapper.text()).toContain('$9,650.00');
+    expect(wrapper.text()).toContain('$200.00 less debt');
+    expect(wrapper.text()).toContain('1 mo left');
+
+    // Anchor at Month 2 (paid off) -> Debt-Free status
+    store.timeTravelPeriod = 2;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('Debt-Free');
+
+    // Reset back to full timeline
+    store.timeTravelPeriod = null;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('Total Paid');
+
     wrapper.unmount();
   });
 });

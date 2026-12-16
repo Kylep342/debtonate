@@ -17,10 +17,16 @@ import { clampTooltipPosition, useBreakpoint } from '@/apps/shared/functions/vie
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { GraphConfig, Point, TooltipConfig, TooltipPosition, TooltipSize } from '@/apps/shared/types/graph';
 
-const props = defineProps<{
-  graph: GraphConfig<any>;
-  anchorId: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    graph: GraphConfig<any>;
+    anchorId: string;
+    scrubbedPeriod?: number | null;
+  }>(),
+  {
+    scrubbedPeriod: null,
+  }
+);
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 const chart = shallowReactive<Record<string, any>>({});
@@ -34,6 +40,7 @@ const containerRef = ref<HTMLDivElement | null>(null);
 const svgRef = ref<SVGSVGElement | null>(null);
 const containerWidth = ref(0);
 let resizeObserver: ResizeObserver | null = null;
+let updateScrubberOverlay: ((period: number | null) => void) | null = null;
 
 const syncChart = (nextGraph?: GraphConfig<any>): void => {
   Object.keys(chart).forEach((key) => {
@@ -319,6 +326,62 @@ const initializeChart = () => {
     });
   };
 
+  // Time-Travel scrubber vertical cursor & series markers
+  const scrubberLine = g.append('line')
+    .attr('class', 'scrubber-line')
+    .attr('y1', 0)
+    .attr('y2', innerHeight)
+    .attr('stroke', 'var(--color-primary, currentColor)')
+    .attr('stroke-opacity', 0.85)
+    .attr('stroke-width', 2)
+    .style('display', 'none')
+    .style('pointer-events', 'none');
+
+  const scrubberDots: Record<string, any> = {};
+  Object.keys(graph.lines).forEach((id) => {
+    scrubberDots[id] = g.append('circle')
+      .attr('class', 'scrubber-dot')
+      .attr('r', 5)
+      .attr('fill', chart.color(id))
+      .attr('stroke', 'var(--color-base-100, #ffffff)')
+      .attr('stroke-width', 2)
+      .style('display', 'none')
+      .style('pointer-events', 'none');
+  });
+
+  updateScrubberOverlay = (period: number | null) => {
+    if (period === null || period === undefined) {
+      scrubberLine.style('display', 'none');
+      Object.values(scrubberDots).forEach((dot) => dot.style('display', 'none'));
+      return;
+    }
+
+    const rawX = x(chart.x(period));
+    const px = Number.isFinite(rawX) ? Math.max(0, Math.min(innerWidth, rawX)) : 0;
+    scrubberLine
+      .attr('x1', px)
+      .attr('x2', px)
+      .style('display', null);
+
+    Object.entries(graph.lines).forEach(([id, linePts]: [string, any]) => {
+      if (!Array.isArray(linePts) || linePts.length === 0) {
+        scrubberDots[id]?.style('display', 'none');
+        return;
+      }
+      const exact = linePts.find((p: Point) => p.x === period);
+      if (exact) {
+        scrubberDots[id]
+          .attr('cx', Math.max(0, Math.min(innerWidth, x(chart.x(exact.x)))))
+          .attr('cy', y(chart.y(exact.y)))
+          .style('display', null);
+      } else {
+        scrubberDots[id].style('display', 'none');
+      }
+    });
+  };
+
+  updateScrubberOverlay(props.scrubbedPeriod ?? null);
+
   if (isPinned.value) {
     updateFocus(activePeriod.value);
   }
@@ -413,6 +476,13 @@ watch(
     }
   },
   { immediate: true },
+);
+
+watch(
+  () => props.scrubbedPeriod,
+  (period) => {
+    updateScrubberOverlay?.(period ?? null);
+  },
 );
 
 watch(

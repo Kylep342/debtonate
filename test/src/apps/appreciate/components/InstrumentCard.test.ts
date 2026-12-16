@@ -185,5 +185,55 @@ describe('InstrumentCard Component (Appreciate)', () => {
       'Expected Return',
     ]);
   });
+
+  it('anchors instrument card donut and metrics at state.timeTravelPeriod in Career and Retirement phases', async () => {
+    pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
+    setActivePinia(pinia);
+
+    const store = useAppreciateCoreStore();
+    store.viewPhase = 'Career';
+    store.instruments = [mockInstrument] as any;
+    vi.spyOn(store, 'getInstrumentName').mockReturnValue('Vanguard VOO');
+    vi.spyOn(store, 'getContributionSchedule').mockReturnValue({
+      lifetimeContribution: 2000,
+      lifetimeGrowth: 5000,
+      amortizationSchedule: [
+        { period: 1, contribution: 1000, growth: 2000, currentBalance: 13000 },
+        { period: 2, contribution: 1000, growth: 3000, currentBalance: 17000 },
+      ],
+    } as any);
+    vi.spyOn(store, 'getWithdrawalSchedule').mockReturnValue({
+      lifetimeGrowth: 500,
+      lifetimeWithdrawal: 17500,
+      amortizationSchedule: [
+        { period: 3, withdrawal: 17500, netAmount: 14875, growth: 500, currentBalance: 0 },
+      ],
+    } as any);
+    (store as any).instrumentCardGraphConfig = mockGraphConfig;
+    (store as any).cardGraphs = { [mockInstrument.id]: { [mockBudgetId]: [] } };
+
+    store.setTimeTravelPeriod(1);
+
+    const wrapper = mount(InstrumentCard, {
+      props: {
+        instrument: mockInstrument as any,
+        viewedBudgetId: mockBudgetId,
+      },
+      global: getGlobalConfig(),
+    });
+
+    expect(wrapper.text()).toContain('$13,000.00');
+    expect(wrapper.text()).toContain('Compound Growth');
+    expect(wrapper.text()).toContain('Passive (4% SWR)');
+
+    // Retirement phase depleted at period 3
+    store.viewPhase = 'Retirement';
+    store.setTimeTravelPeriod(3);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Depleted');
+    expect(wrapper.text()).toContain('Withdrawn');
+    expect(wrapper.text()).toContain('$17,500.00');
+  });
 });
 

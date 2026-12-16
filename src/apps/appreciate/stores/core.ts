@@ -71,6 +71,7 @@ export interface AppreciateCoreState {
   optionsFormActive: Ref<boolean>;
   selectedCareerBudgetId: Ref<string | null>;
   selectedInstrumentId: Ref<string | null>;
+  timeTravelPeriod: Ref<number | null>;
   viewPhase: Ref<string>;
   withdrawalBudgets: Ref<Budget[]>;
   yearsToContribute: Ref<number>;
@@ -231,6 +232,7 @@ export interface AppreciateCoreActions {
   saveState: () => void;
   setSelectedCareerBudgetId: (id: string) => void;
   setSelectedInstrumentId: (id: string | null) => void;
+  setTimeTravelPeriod: (period: number | null) => void;
   setDesiredNetIncome: (newIncome: number) => void;
   setRetirementTaxRate: (newRate: number) => void;
   setInflationFactor: (newFactor: number) => void;
@@ -370,6 +372,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
   const optionsFormActive: Ref<boolean> = ref(false);
   const selectedCareerBudgetId: Ref<string | null> = ref(constants.DEFAULT);
   const selectedInstrumentId: Ref<string | null> = ref(constants.TOTALS);
+  const timeTravelPeriod: Ref<number | null> = ref(null);
   const viewPhase: Ref<string> = ref(constants.PHASE_CAREER);
   const withdrawalBudgets: Ref<Budget[]> = ref([]);
   const yearsToContribute: Ref<number> = ref(
@@ -1984,6 +1987,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     optionsFormActive.value = false;
     selectedCareerBudgetId.value = constants.DEFAULT;
     selectedInstrumentId.value = constants.TOTALS;
+    timeTravelPeriod.value = null;
     viewPhase.value = constants.PHASE_CAREER;
     withdrawalBudgets.value = [];
     yearsToContribute.value = constants.DEFAULT_YEARS_TO_CONTRIBUTE;
@@ -2250,8 +2254,13 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     if (viewPhase.value !== phase) {
       unviewBudget();
       unviewInstrument();
+      timeTravelPeriod.value = null;
       viewPhase.value = phase;
     }
+  };
+
+  const setTimeTravelPeriod = (period: number | null): void => {
+    timeTravelPeriod.value = period;
   };
 
   const togglePhase = (): void => {
@@ -3062,6 +3071,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     optionsFormActive,
     selectedCareerBudgetId,
     selectedInstrumentId,
+    timeTravelPeriod,
     viewPhase,
     withdrawalBudgets,
     yearsToContribute,
@@ -3158,6 +3168,7 @@ export const useAppreciateCoreStore = defineStore('appreciateCore', () => {
     saveState,
     setSelectedCareerBudgetId,
     setSelectedInstrumentId,
+    setTimeTravelPeriod,
     setDesiredNetIncome,
     setRetirementTaxRate,
     setInflationFactor,

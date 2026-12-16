@@ -7,6 +7,7 @@ import constants from '@/apps/debtonate/constants/constants';
 import SummaryCard from '@/apps/shared/components/SummaryCard.vue';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
+import { getDebtonatePeriodSnapshot, DebtonatePeriodSnapshot } from '@/apps/shared/functions/timeTravel';
 import { Button, CardBadge, CardMetricRow } from '@/apps/shared/types/app';
 import { MonthlyBudget } from '@/apps/shared/types/core';
 import { Arc } from '@/apps/shared/types/graph';
@@ -21,6 +22,9 @@ const state: DebtonateCoreStore = useDebtonateCoreStore();
 const { isMobile } = useBreakpoint();
 
 const isDefault: ComputedRef<boolean> = computed(() => props.budget.id === constants.DEFAULT);
+const activePeriod: ComputedRef<number | null> = computed(() =>
+  typeof state.timeTravelPeriod === 'number' ? state.timeTravelPeriod : null
+);
 
 const viewedPaymentSchedule: ComputedRef<paymentTypes.PaymentSchedule> = computed(() =>
   state.getPaymentSchedule(props.viewedLoanId, props.budget.id)
@@ -106,7 +110,57 @@ const effectiveInterestRateFormatted: ComputedRef<string | null> = computed(() =
 const budgetName: ComputedRef<string> = computed(() => state.getBudgetName(props.budget.id));
 const header: ComputedRef<string> = computed(() => state.budgetCardGraphConfig.header(props.viewedLoanId));
 
-const graphContent: ComputedRef<Arc[]> = computed(() => state.cardGraphs[props.viewedLoanId]?.[props.budget.id] || []);
+const graphContent: ComputedRef<Arc[]> = computed(() => {
+  if (periodSnapshot.value) {
+    const snap = periodSnapshot.value;
+    const palette = globalOptions.colorPalette || [];
+    return [
+      { label: 'Remaining', value: snap.remainingBalance, color: palette[0] },
+      { label: 'Principal Paid', value: snap.cumulativePrincipal, color: palette[1] },
+      { label: 'Interest Paid', value: snap.cumulativeInterest, color: palette[2] },
+    ];
+  }
+  return state.cardGraphs[props.viewedLoanId]?.[props.budget.id] || [];
+});
+
+const startingLoanBalance: ComputedRef<number> = computed(() => {
+  if (props.viewedLoanId === constants.TOTALS) {
+    return Number(state.totalCurrentBalance || 0);
+  }
+  const loanObj = typeof state.getLoan === 'function' ? state.getLoan(props.viewedLoanId) : undefined;
+  return Number(loanObj?.currentBalance || 0);
+});
+
+const periodSnapshot: ComputedRef<DebtonatePeriodSnapshot | null> = computed(() => {
+  if (activePeriod.value === null || !state.loans.length) return null;
+  return getDebtonatePeriodSnapshot(
+    startingLoanBalance.value,
+    viewedPaymentSchedule.value,
+    activePeriod.value
+  );
+});
+
+const balanceAheadAtPeriod: ComputedRef<number> = computed(() => {
+  if (isDefault.value || !periodSnapshot.value || !defaultPaymentSchedule.value || activePeriod.value === null) {
+    return 0;
+  }
+  const baseSnap = getDebtonatePeriodSnapshot(
+    startingLoanBalance.value,
+    defaultPaymentSchedule.value,
+    activePeriod.value
+  );
+  return Math.max(0, Math.round((baseSnap.remainingBalance - periodSnapshot.value.remainingBalance) * 100) / 100);
+});
+
+const donutCenterLabel: ComputedRef<string> = computed(() => {
+  if (!periodSnapshot.value) return '';
+  return periodSnapshot.value.isPaidOff ? 'Debt-Free' : 'Remaining';
+});
+
+const donutCenterValue: ComputedRef<string> = computed(() => {
+  if (!periodSnapshot.value) return '';
+  return globalOptions.Money(periodSnapshot.value.remainingBalance);
+});
 
 const subtitle: ComputedRef<string> = computed(() =>
   isDefault.value
@@ -115,6 +169,18 @@ const subtitle: ComputedRef<string> = computed(() =>
 );
 
 const cardBadge: ComputedRef<CardBadge | null> = computed(() => {
+  if (periodSnapshot.value) {
+    if (periodSnapshot.value.isPaidOff) {
+      return { text: 'Debt-Free', badgeClass: 'badge-success' };
+    }
+    if (!isDefault.value && balanceAheadAtPeriod.value > 0) {
+      return { text: `${globalOptions.Money(balanceAheadAtPeriod.value)} less debt`, badgeClass: 'badge-success' };
+    }
+    if (isDefault.value) {
+      return { text: 'Baseline', badgeClass: 'badge-primary badge-outline' };
+    }
+    return null;
+  }
   if (payoffDelta.value && (payoffDelta.value.timeText || payoffDelta.value.interestSavedText)) {
     return {
       text: (payoffDelta.value.timeText || payoffDelta.value.interestSavedText)!,
@@ -131,6 +197,46 @@ const cardBadge: ComputedRef<CardBadge | null> = computed(() => {
 });
 
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
+  if (periodSnapshot.value) {
+    const snap = periodSnapshot.value;
+    const cym = globalOptions.cymSuffix || '';
+    const rows: CardMetricRow[] = [
+      {
+        label: `Remaining${cym}`,
+        value: globalOptions.Money(snap.remainingBalance),
+      },
+      {
+        label: `Paid to Date${cym}`,
+        value: globalOptions.Money(snap.totalPaid),
+      },
+      {
+        label: `Interest Paid${cym}`,
+        value: globalOptions.Money(snap.cumulativeInterest),
+      },
+    ];
+    if (!isDefault.value && balanceAheadAtPeriod.value > 0) {
+      rows.push({
+        label: `Ahead of Min${cym}`,
+        value: `${globalOptions.Money(balanceAheadAtPeriod.value)} less debt`,
+        rowClass: 'bg-success/10',
+        labelClass: 'text-success font-semibold',
+        valueClass: 'text-success',
+      });
+    }
+    rows.push(
+      {
+        label: 'Amount',
+        value: budgetAmount.value,
+      },
+      {
+        label: 'Status',
+        value: snap.isPaidOff ? 'Debt-Free' : `${snap.remainingMonths} mo left`,
+        ...(snap.isPaidOff ? { valueClass: 'text-success font-semibold' } : {}),
+      }
+    );
+    return rows;
+  }
+
   const rows: CardMetricRow[] = [
     {
       label: `Total Paid${globalOptions.cymSuffix}`,
@@ -233,6 +339,8 @@ const buttons: ComputedRef<Button[]> = computed(() => isDefault.value ? baseButt
     :graph-header="header"
     :graph-config="state.budgetCardGraphConfig"
     :graph-content="graphContent"
+    :donut-center-label="donutCenterLabel"
+    :donut-center-value="donutCenterValue"
     :metrics="metrics"
   />
 </template>
