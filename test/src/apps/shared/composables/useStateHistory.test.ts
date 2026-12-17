@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPortfolioSnapshotSummary,
   formatSnapshotTime,
   resetAllStateHistory,
   useStateHistory,
@@ -182,6 +183,24 @@ describe('useStateHistory composable', () => {
     historyA.pushSnapshot({ val: 'test' }, 'A pushed');
     expect(historyB.snapshots.value.length).toBe(1);
     expect(historyB.snapshots.value[0].summary).toBe('A pushed');
+  });
+
+  describe('createPortfolioSnapshotSummary', () => {
+    it('summarizes empty, singular, and plural collections with safe numeric coercion', () => {
+      const summarize = createPortfolioSnapshotSummary({
+        collectionKey: 'loans',
+        amountKey: 'principal',
+        singularLabel: 'loan',
+        pluralLabel: 'loans',
+        formatMoney: (n) => `$${Number(n).toLocaleString('en-US')}`,
+      });
+
+      expect(summarize({})).toBe('Empty portfolio');
+      expect(summarize({ loans: [] })).toBe('Empty portfolio');
+      expect(summarize({ loans: [{ principal: 15000 }] })).toBe('1 loan ($15,000)');
+      expect(summarize({ loans: [{ principal: 10000 }, { principal: '5500' }, { principal: 'bad' }] }))
+        .toBe('3 loans ($15,500)');
+    });
   });
 
   describe('formatSnapshotTime', () => {

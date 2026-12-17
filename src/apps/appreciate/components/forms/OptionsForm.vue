@@ -5,6 +5,7 @@ import constants from '@/apps/appreciate/constants/constants';
 import appreciateKeys from '@/apps/appreciate/constants/keys';
 import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import BaseOptionsModal, { OptionsTab } from '@/apps/shared/components/forms/BaseOptionsModal.vue';
+import { createPortfolioSnapshotSummary } from '@/apps/shared/composables/useStateHistory';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
@@ -18,13 +19,13 @@ const tabs: readonly OptionsTab[] = [
   { key: 'all', label: 'All' },
 ];
 
-const getSnapshotSummary = (data: Record<string, any>): string => {
-  const rawInst = data[appreciateKeys.LS_INSTRUMENTS] || [];
-  const count = rawInst.length;
-  if (!count) return 'Empty portfolio';
-  const total = rawInst.reduce((acc: number, inst: any) => acc + (Number(inst.currentBalance) || 0), 0);
-  return `${count} ${count === 1 ? 'instrument' : 'instruments'} (${globalOptions.Money(total)})`;
-};
+const getSnapshotSummary = createPortfolioSnapshotSummary({
+  collectionKey: appreciateKeys.LS_INSTRUMENTS,
+  amountKey: 'currentBalance',
+  singularLabel: 'instrument',
+  pluralLabel: 'instruments',
+  formatMoney: (amount) => globalOptions.Money(amount),
+});
 
 const inflationIndexingSummary: ComputedRef<string> = computed(
   () => `Using global inflation rate of ${globalOptions.Percent(globalOptions.inflationFactor)}/yr (${globalOptions.inflationCadence === 'annual' ? 'annual steps' : 'monthly compounding'}). Adjust rate & Today's Dollars (CYM) lens under Display.`

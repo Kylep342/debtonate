@@ -8,6 +8,7 @@ import htmlid from '@/apps/shared/constants/elementIds';
 
 describe('GlobalOptionsFormlet Component', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'false');
     localStorage.clear();
     setActivePinia(createPinia());
   });

@@ -5,6 +5,7 @@ import constants from '@/apps/debtonate/constants/constants';
 import debtonateKeys from '@/apps/debtonate/constants/keys';
 import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import BaseOptionsModal, { OptionsTab } from '@/apps/shared/components/forms/BaseOptionsModal.vue';
+import { createPortfolioSnapshotSummary } from '@/apps/shared/composables/useStateHistory';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
@@ -17,13 +18,13 @@ const tabs: readonly OptionsTab[] = [
   { key: 'all', label: 'All' },
 ];
 
-const getSnapshotSummary = (data: Record<string, any>): string => {
-  const rawLoans = data[debtonateKeys.LS_LOANS] || [];
-  const count = rawLoans.length;
-  if (!count) return 'Empty portfolio';
-  const total = rawLoans.reduce((acc: number, l: any) => acc + (Number(l.principal) || 0), 0);
-  return `${count} ${count === 1 ? 'loan' : 'loans'} (${globalOptions.Money(total)})`;
-};
+const getSnapshotSummary = createPortfolioSnapshotSummary({
+  collectionKey: debtonateKeys.LS_LOANS,
+  amountKey: 'principal',
+  singularLabel: 'loan',
+  pluralLabel: 'loans',
+  formatMoney: (amount) => globalOptions.Money(amount),
+});
 
 const reducePaymentsExample: ComputedRef<string> = computed(
   () => (state.loans.length ? (`Paying off ${state.getLoanName(state.loans[0].id)} reduces future payments by ${globalOptions.Money(state.loans[0].minPayment)}`) : ''),

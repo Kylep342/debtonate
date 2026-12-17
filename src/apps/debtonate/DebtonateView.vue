@@ -26,7 +26,7 @@ import { usePlanSharing } from '@/apps/shared/composables/usePlanSharing';
 import { useAutoSave } from '@/apps/shared/composables/useAutoSave';
 import debtonateKeys from '@/apps/debtonate/constants/keys';
 import { DEBTONATE_STARTER_SCENARIOS, StarterScenario } from '@/apps/shared/constants/starterScenarios';
-import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
+import { createPortfolioSnapshotSummary, useStateHistory } from '@/apps/shared/composables/useStateHistory';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
 import { Button } from '@/apps/shared/types/app';
 
@@ -43,13 +43,13 @@ const { pushSnapshot } = useStateHistory({
   appType: 'debtonate',
   exportState: state.exportState,
   importState: state.importState,
-  getSummary: (data) => {
-    const rawLoans = data[debtonateKeys.LS_LOANS] || [];
-    const count = rawLoans.length;
-    if (!count) return 'Empty portfolio';
-    const total = rawLoans.reduce((acc: number, l: any) => acc + (Number(l.principal) || 0), 0);
-    return `${count} ${count === 1 ? 'loan' : 'loans'} (${globalOptions.Money(total)})`;
-  },
+  getSummary: createPortfolioSnapshotSummary({
+    collectionKey: debtonateKeys.LS_LOANS,
+    amountKey: 'principal',
+    singularLabel: 'loan',
+    pluralLabel: 'loans',
+    formatMoney: (amount) => globalOptions.Money(amount),
+  }),
 });
 
 useAutoSave({

@@ -25,7 +25,7 @@ import { usePlanSharing } from '@/apps/shared/composables/usePlanSharing';
 import { useAutoSave } from '@/apps/shared/composables/useAutoSave';
 import appreciateKeys from '@/apps/appreciate/constants/keys';
 import { APPRECIATE_STARTER_SCENARIOS, StarterScenario } from '@/apps/shared/constants/starterScenarios';
-import { useStateHistory } from '@/apps/shared/composables/useStateHistory';
+import { createPortfolioSnapshotSummary, useStateHistory } from '@/apps/shared/composables/useStateHistory';
 import { useBreakpoint } from '@/apps/shared/functions/viewport';
 import { Button } from '@/apps/shared/types/app';
 
@@ -42,13 +42,13 @@ const { pushSnapshot } = useStateHistory({
   appType: 'appreciate',
   exportState: state.exportState,
   importState: state.importState,
-  getSummary: (data) => {
-    const rawInst = data[appreciateKeys.LS_INSTRUMENTS] || [];
-    const count = rawInst.length;
-    if (!count) return 'Empty portfolio';
-    const total = rawInst.reduce((acc: number, inst: any) => acc + (Number(inst.currentBalance) || 0), 0);
-    return `${count} ${count === 1 ? 'instrument' : 'instruments'} (${globalOptions.Money(total)})`;
-  },
+  getSummary: createPortfolioSnapshotSummary({
+    collectionKey: appreciateKeys.LS_INSTRUMENTS,
+    amountKey: 'currentBalance',
+    singularLabel: 'instrument',
+    pluralLabel: 'instruments',
+    formatMoney: (amount) => globalOptions.Money(amount),
+  }),
 });
 
 useAutoSave({

@@ -43,6 +43,31 @@ export function resetAllStateHistory(): void {
   historyByApp.clear();
 }
 
+export interface PortfolioSnapshotSummaryConfig {
+  collectionKey: string;
+  amountKey: string;
+  singularLabel: string;
+  pluralLabel: string;
+  formatMoney: (amount: number | bigint) => string;
+}
+
+export function createPortfolioSnapshotSummary(
+  config: PortfolioSnapshotSummaryConfig,
+): (data: Record<string, unknown>) => string {
+  const { collectionKey, amountKey, singularLabel, pluralLabel, formatMoney } = config;
+  return (data: Record<string, unknown>): string => {
+    const rawItems = data[collectionKey];
+    const items = Array.isArray(rawItems) ? rawItems : [];
+    const count = items.length;
+    if (!count) return 'Empty portfolio';
+    const total = items.reduce<number>(
+      (acc, item) => acc + (Number((item as Record<string, unknown>)?.[amountKey]) || 0),
+      0,
+    );
+    return `${count} ${count === 1 ? singularLabel : pluralLabel} (${formatMoney(total)})`;
+  };
+}
+
 export function formatSnapshotTime(timestamp: number): string {
   const diffMs = Math.max(0, Date.now() - timestamp);
   if (diffMs < 5_000) return 'Just now';

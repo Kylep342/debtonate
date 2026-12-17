@@ -134,4 +134,56 @@ describe('GraphsPanel Component (Debtonate)', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.findComponent({ name: 'GraphsFrame' }).props('scrubbedPeriod')).toBeNull();
   });
+
+  it('builds headline takeaways for Debt and Refinancing phases and pivots to single loans', async () => {
+    const { createPinia } = await import('pinia');
+    setActivePinia(createPinia());
+    const store = useDebtonateCoreStore();
+    const loanId = store.createLoan(10000, 0.12, 3, 'Credit Card', 10000, 0);
+    const customBudgetId = store.createBudget(250);
+    store.createRefinanceScenario(loanId, 10000, 0.06, 3, 'Lower APR Refi', 0);
+
+    const wrapper = mount(GraphsPanel, {
+      global: {
+        stubs: {
+          GraphsFrame: {
+            name: 'GraphsFrame',
+            template: '<div class="graphs-frame" />',
+            props: ['headlineTakeaway', 'scrubberStats', 'scrubberSeriesId'],
+            emits: ['update:scrubbed-period'],
+          },
+        },
+      },
+    });
+
+    const frame = () => wrapper.findComponent({ name: 'GraphsFrame' });
+
+    // Stale selectedBudgetId falls back to first available option
+    store.selectedBudgetId = 'non-existent-budget';
+    await wrapper.vm.$nextTick();
+    expect(frame().props('scrubberSeriesId')).toBe(store.monthlyBudgets[0].id);
+
+    // Default budget headline describes baseline payoff
+    store.setSelectedBudgetId(constants.DEFAULT);
+    await wrapper.vm.$nextTick();
+    expect(String(frame().props('headlineTakeaway'))).toContain('debt-free');
+
+    // Custom budget headline highlights interest/time savings
+    store.setSelectedBudgetId(customBudgetId);
+    await wrapper.vm.$nextTick();
+    expect(String(frame().props('headlineTakeaway'))).toContain('interest');
+
+    // Pivot to single loan and scrub Time-Travel
+    store.setSelectedLoanId(loanId);
+    frame().vm.$emit('update:scrubbed-period', 6);
+    await wrapper.vm.$nextTick();
+    const singleLoanStats = frame().props('scrubberStats') as Array<{ label: string }>;
+    expect(singleLoanStats.length).toBe(4);
+    expect(singleLoanStats[0].label).toContain('Remaining Balance');
+
+    // Refinancing phase headline compares refinance offers against current loan
+    store.viewPhase = constants.PHASE_REPATRIATE;
+    await wrapper.vm.$nextTick();
+    expect(String(frame().props('headlineTakeaway'))).toContain('Lower APR Refi');
+  });
 });

@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTheme } from '@/apps/shared/composables/useTheme';
 import constants from '@/apps/shared/constants/constants';
 import keys from '@/apps/shared/constants/keys';
 
 describe('useTheme composable', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'false');
+  });
+
   afterEach(() => {
     localStorage.clear();
     sessionStorage.clear();

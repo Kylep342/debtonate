@@ -149,4 +149,59 @@ describe('GraphsPanel Component (Appreciate)', () => {
     expect(retirementStats[1].label).toContain('Cumulative Drawn');
     expect(retirementStats[3].label).toContain('Monthly Net Income');
   });
+
+  it('builds Career and Retirement headline takeaways and handles single-instrument pivots and stale series IDs', async () => {
+    const { createPinia } = await import('pinia');
+    setActivePinia(createPinia());
+    const store = useAppreciateCoreStore();
+    const instId = store.createInstrument(50000, 0.07, '401(k)', 23500);
+    const customBudgetId = store.createBudget(1200);
+    store.yearsToContribute = 10;
+    store.yearsToSpend = 20;
+
+    const wrapper = mount(GraphsPanel, {
+      global: {
+        stubs: {
+          GraphsFrame: {
+            name: 'GraphsFrame',
+            template: '<div class="graphs-frame" />',
+            props: ['headlineTakeaway', 'scrubberStats', 'scrubberSeriesId'],
+            emits: ['update:scrubbed-period'],
+          },
+        },
+      },
+    });
+
+    const frame = () => wrapper.findComponent({ name: 'GraphsFrame' });
+
+    // Stale budget ID falls back to first available option
+    store.selectedBudgetId = 'stale-id';
+    await wrapper.vm.$nextTick();
+    expect(frame().props('scrubberSeriesId')).toBe(store.monthlyBudgets[0].id);
+
+    // Default budget produces Career baseline headline
+    store.setSelectedBudgetId(constants.DEFAULT);
+    await wrapper.vm.$nextTick();
+    expect(String(frame().props('headlineTakeaway')).length).toBeGreaterThan(0);
+
+    // Custom budget + single-instrument pivot in Career phase
+    store.setSelectedBudgetId(customBudgetId);
+    store.setSelectedInstrumentId(instId);
+    frame().vm.$emit('update:scrubbed-period', 24);
+    await wrapper.vm.$nextTick();
+    expect(String(frame().props('headlineTakeaway'))).toContain('over baseline');
+    expect((frame().props('scrubberStats') as unknown[]).length).toBe(4);
+
+    // Retirement phase with stale withdrawal ID and depleting high withdrawal
+    const highDrawId = store.createWithdrawalBudget(25000);
+    store.setPhase(constants.PHASE_RETIREMENT);
+    store.selectedWithdrawalBudgetId = 'stale-withdrawal';
+    await wrapper.vm.$nextTick();
+    expect(frame().props('scrubberSeriesId')).toBe(store.monthlyWithdrawalBudgets[0].id);
+    expect(String(frame().props('headlineTakeaway')).length).toBeGreaterThan(0);
+
+    store.setSelectedWithdrawalBudgetId(highDrawId);
+    await wrapper.vm.$nextTick();
+    expect(String(frame().props('headlineTakeaway'))).toContain('short of your 20 yrs goal');
+  });
 });
