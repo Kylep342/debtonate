@@ -42,7 +42,10 @@ const activePhaseLabel: ComputedRef<string> = computed(() =>
         :alt="`${appName} logo`"
         class="shrink-0"
       >
-      <div :class="['flex', 'items-center', 'min-w-0', 'gap-1.5', 'md:gap-2.5']">
+      <nav
+        aria-label="Application and phase navigation"
+        :class="['flex', 'items-center', 'min-w-0', 'gap-1.5', 'md:gap-2.5']"
+      >
         <base-menu
           :text="appName"
           :buttons="appButtons"
@@ -60,10 +63,11 @@ const activePhaseLabel: ComputedRef<string> = computed(() =>
           :classes="['btn-secondary', 'btn-sm', 'px-2.5', 'brightness-90']"
           align="start"
         />
-      </div>
+      </nav>
     </div>
     <base-button
       :class="['btn-sm', 'shrink-0']"
+      :aria-label="constants.BTN_OPTIONS"
       @click="emit('open-options')"
     >
       {{ isMobile ? 'Opts' : constants.BTN_OPTIONS }}

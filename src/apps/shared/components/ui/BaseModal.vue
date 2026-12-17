@@ -85,6 +85,7 @@ const useFlexFillLayout = computed(() =>
 <template>
   <dialog
     :id="id"
+    :aria-labelledby="`${id}-title`"
     :class="['modal', 'modal-bottom', 'sm:modal-middle', 'backdrop-blur-sm']"
     @close="$emit('exit')"
   >
@@ -133,7 +134,10 @@ const useFlexFillLayout = computed(() =>
               isShortViewport ? 'py-1.5 sm:py-2' : 'py-2.5 sm:py-3',
             ]"
           >
-            <div class="flex-1 min-w-0">
+            <div
+              :id="`${id}-title`"
+              class="flex-1 min-w-0"
+            >
               <slot name="header" />
             </div>
             <div class="modal-action flex-none mt-0">

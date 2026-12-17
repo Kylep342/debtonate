@@ -9,6 +9,7 @@ import { usePivot } from '@/apps/shared/composables/usePivot';
 import elementIds from '@/apps/shared/constants/elementIds';
 import {
   formatScrubberPeriod,
+  resolveGraphSeriesColor,
   TimeTravelSeriesOption,
   TimeTravelStat,
 } from '@/apps/shared/functions/timeTravel';
@@ -105,10 +106,18 @@ const pivotButtons: ComputedRef<Button[]> = computed(() =>
   }))
 );
 
+const activeSeriesId = computed<string>(
+  () => props.scrubberSeriesId || props.scrubberSeriesOptions[0]?.id || ''
+);
+
 const selectedSeriesLabel = computed<string>(() => {
   const match = props.scrubberSeriesOptions.find((opt) => opt.id === props.scrubberSeriesId);
   return match?.label || props.scrubberSeriesOptions[0]?.label || '';
 });
+
+const scrubberAccentColor = computed<string | null>(() =>
+  resolveGraphSeriesColor(activeGraph.value, viewedItemId.value, activeSeriesId.value)
+);
 
 const seriesButtons: ComputedRef<Button[]> = computed(() =>
   props.scrubberSeriesOptions.map((opt) => ({
@@ -194,12 +203,12 @@ watch(() => props.graphs, (newGraphs) => {
 <template>
   <div class="flex-1 flex flex-col min-h-0">
     <div class="card-actions px-3 py-2 sm:px-4 border-b border-base-content/15 relative z-20 shrink-0">
-      <div class="flex flex-wrap items-center justify-between w-full min-w-0 gap-2">
+      <div class="flex flex-wrap sm:flex-nowrap items-center justify-between w-full min-w-0 gap-2">
         <OverflowTooltip
           v-if="title"
           tag="h2"
           :text="title"
-          class="truncate font-semibold text-lg min-w-0"
+          class="truncate font-semibold text-lg shrink-0"
         >
           {{ title }}
         </OverflowTooltip>
@@ -210,31 +219,31 @@ watch(() => props.graphs, (newGraphs) => {
           {{ viewedGraphId }}
         </h2>
         <!-- Hoisted Controls Group: Graph selector, Entity pivot selector, Budget/Withdrawal selector, Extra pivots -->
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+        <div class="flex flex-wrap items-center sm:justify-end gap-1.5 min-w-0">
           <!-- Graph Selection Dropdown Button -->
           <base-menu
             :id="elementIds.MENU_ANALYSIS_GRAPH"
-            :text="`Graph: ${viewedGraphId}`"
+            :text="viewedGraphId"
             :buttons="graphButtons"
-            :classes="['btn-secondary', 'btn-sm', 'brightness-90']"
-            :align="menuAlign"
+            :classes="['btn-secondary', 'btn-sm', 'text-xs', 'px-2.5', 'brightness-90', 'whitespace-nowrap']"
+            align="start"
           />
           <!-- Pivot Entity Dropdown Button (e.g. Loan / Instrument) -->
           <base-menu
             v-if="!isExtraView && pivotItems && pivotItems.length > 0 && viewedItemId"
             :id="elementIds.MENU_ANALYSIS_ENTITY"
-            :text="`${pivotLabel}: ${getItemName(viewedItemId)}`"
+            :text="getItemName(viewedItemId)"
             :buttons="pivotButtons"
-            :classes="['btn-outline', 'btn-sm']"
+            :classes="['btn-outline', 'btn-sm', 'text-xs', 'px-2.5', 'whitespace-nowrap']"
             :align="menuAlign"
           />
           <!-- Budget / Withdrawal Selector Dropdown Button -->
           <base-menu
             v-if="!isExtraView && scrubberSeriesOptions.length > 0"
             :id="elementIds.MENU_ANALYSIS_SERIES"
-            :text="`${scrubberSeriesLabel}: ${selectedSeriesLabel}`"
+            :text="selectedSeriesLabel"
             :buttons="seriesButtons"
-            :classes="['btn-outline', 'btn-sm']"
+            :classes="['btn-outline', 'btn-sm', 'text-xs', 'px-2.5', 'whitespace-nowrap']"
             :align="menuAlign"
           />
           <!-- Additional Pivot Slot (e.g. Career Budget in Investigate) -->
@@ -251,6 +260,7 @@ watch(() => props.graphs, (newGraphs) => {
       :max-period="scrubberBounds.max"
       :period-label="scrubberPeriodLabel"
       :stats="scrubberStats"
+      :accent-color="scrubberAccentColor"
     />
 
     <!-- Content: Extra View or Base Graph -->
@@ -273,6 +283,7 @@ watch(() => props.graphs, (newGraphs) => {
           :graph="activeGraph"
           :anchor-id="viewedItemId"
           :scrubbed-period="activeScrubbedPeriod"
+          :focused-series-id="activeSeriesId"
         />
       </div>
     </div>

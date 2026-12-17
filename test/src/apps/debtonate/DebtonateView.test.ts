@@ -56,6 +56,9 @@ describe('DebtonateView Component', () => {
 
     const wrapper = mount(DebtonateView, { global: globalConfig });
 
+    expect(wrapper.find('a.skip-to-main').attributes('href')).toBe('#main-content');
+    expect(wrapper.find('main#main-content').exists()).toBe(true);
+    expect(wrapper.find('h1.sr-only').text()).toContain(constants.NAME_DEBTONATE);
     expect(wrapper.find('[data-testid="site-intro"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="debtonate-applet"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="loans-panel"]').exists()).toBe(true);
@@ -93,11 +96,13 @@ describe('DebtonateView Component', () => {
 
     const wrapper = mount(DebtonateView, { global: globalConfig });
 
-    const tabs = wrapper.findAll('.tabs a');
+    const tabs = wrapper.findAll('.tabs [role="tab"]');
     expect(tabs.length).toBe(3);
+    expect(tabs[2].attributes('aria-selected')).toBe('true');
 
     // Switch to loans tab
     await tabs[0].trigger('click');
+    expect(tabs[0].attributes('aria-selected')).toBe('true');
     expect(wrapper.find('[data-testid="loans-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="budgets-panel"]').exists()).toBe(false);
 

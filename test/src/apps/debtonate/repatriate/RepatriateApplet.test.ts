@@ -10,7 +10,7 @@ describe('RepatriateApplet Component', () => {
     setActivePinia(pinia);
   });
 
-  it('passes Refinancing Analysis title to GraphsPanel', () => {
+  it('passes Graphs title to GraphsPanel', () => {
     const wrapper = mount(RepatriateApplet, {
       global: {
         stubs: {
@@ -24,7 +24,7 @@ describe('RepatriateApplet Component', () => {
     });
 
     const panel = wrapper.findComponent({ name: 'GraphsPanel' });
-    expect(panel.props('title')).toBe('Refinancing Analysis');
-    expect(wrapper.find('h2').text()).toBe('Refinancing Analysis');
+    expect(panel.props('title')).toBe('Graphs');
+    expect(wrapper.find('h2').text()).toBe('Graphs');
   });
 });

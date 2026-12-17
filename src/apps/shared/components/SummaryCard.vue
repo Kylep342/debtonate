@@ -198,6 +198,8 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
               :id="`${elementIds.BTN_CARD_COLLAPSE_PREFIX}-${anchorId}`"
               :class="['btn-ghost', 'btn-xs', 'btn-square', 'font-mono', 'text-base-content/60', 'hover:text-base-content']"
               :title="isCollapsed ? 'Expand card' : 'Collapse card'"
+              :aria-label="isCollapsed ? `Expand ${title}` : `Collapse ${title}`"
+              :aria-expanded="!isCollapsed"
               @click="toggleCollapse"
             >
               {{ isCollapsed ? '+' : '-' }}

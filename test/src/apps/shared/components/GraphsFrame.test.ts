@@ -59,7 +59,7 @@ describe('GraphsFrame Component', () => {
   it('renders hoisted analysis title matching panel font and budget menu button justified space-between', async () => {
     const wrapper = mount(GraphsFrame, {
       props: {
-        title: 'Repayment Analysis',
+        title: 'Graphs',
         graphs: mockGraphs,
         pivotItems: mockPivotItems,
         watchedItems: mockWatchedItems,
@@ -78,7 +78,7 @@ describe('GraphsFrame Component', () => {
     });
 
     const heading = wrapper.find('h2');
-    expect(heading.text()).toBe('Repayment Analysis');
+    expect(heading.text()).toBe('Graphs');
     expect(heading.classes()).toContain('font-semibold');
     expect(heading.classes()).toContain('text-lg');
     expect(heading.classes()).not.toContain('sr-only');
@@ -90,9 +90,11 @@ describe('GraphsFrame Component', () => {
     const entityMenu = wrapper.find(`#${elementIds.MENU_ANALYSIS_ENTITY}`);
     const seriesMenu = wrapper.find(`#${elementIds.MENU_ANALYSIS_SERIES}`);
     expect(graphMenu.exists()).toBe(true);
+    expect(graphMenu.classes()).not.toContain('dropdown-end');
+    expect(graphMenu.find('ul').classes()).toContain('left-0');
     expect(entityMenu.exists()).toBe(true);
     expect(seriesMenu.exists()).toBe(true);
-    expect(seriesMenu.find('button').text()).toBe('Budget: Minimum');
+    expect(seriesMenu.find('button').text()).toBe('Minimum');
 
     // Clicking an option in the budget menu emits update:scrubber-series-id
     const budgetOption = seriesMenu.findAll('li').find((li) => li.text() === '+$500/mo');
@@ -101,11 +103,11 @@ describe('GraphsFrame Component', () => {
 
     // Updating prop updates button text
     await wrapper.setProps({ scrubberSeriesId: 'b1' });
-    expect(seriesMenu.find('button').text()).toBe('Budget: +$500/mo');
+    expect(seriesMenu.find('button').text()).toBe('+$500/mo');
 
     // External initialItemId change syncs entity menu label
     await wrapper.setProps({ initialItemId: 'item2' });
-    expect(entityMenu.find('button').text()).toBe('Loan: Name item2');
+    expect(entityMenu.find('button').text()).toBe('Name item2');
   });
 
   it('renders initial graph correctly', () => {
@@ -125,8 +127,8 @@ describe('GraphsFrame Component', () => {
     expect(wrapper.find('h2').text()).toBe('Graph 1');
     const menus = wrapper.findAllComponents(BaseMenu);
     expect(menus.length).toBe(2);
-    expect(menus[0].props('text')).toBe('Graph: Graph 1');
-    expect(menus[1].props('text')).toBe('Loan: Name item1');
+    expect(menus[0].props('text')).toBe('Graph 1');
+    expect(menus[1].props('text')).toBe('Name item1');
     expect(wrapper.findComponent(BaseGraph).exists()).toBe(true);
   });
 
@@ -165,13 +167,13 @@ describe('GraphsFrame Component', () => {
     });
 
     const menus = wrapper.findAllComponents(BaseMenu);
-    expect(menus[0].props('text')).toBe('Graph: Graph 1');
+    expect(menus[0].props('text')).toBe('Graph 1');
 
     const menuItems = wrapper.findAll('li');
     const graph2Btn = menuItems.find(li => li.text() === 'Graph 2');
     await graph2Btn?.trigger('click');
 
-    expect(menus[0].props('text')).toBe('Graph: Graph 2');
+    expect(menus[0].props('text')).toBe('Graph 2');
     expect(wrapper.find('h2').text()).toBe('Graph 2');
   });
 
@@ -202,7 +204,7 @@ describe('GraphsFrame Component', () => {
     // Entity pivot menu is hidden on extra views
     const menus = wrapper.findAllComponents(BaseMenu);
     expect(menus.length).toBe(1);
-    expect(menus[0].props('text')).toBe('Graph: Extra View');
+    expect(menus[0].props('text')).toBe('Extra View');
   });
 
   it('emits update:viewed-item-id when an item is selected from the pivot menu', async () => {
@@ -220,7 +222,7 @@ describe('GraphsFrame Component', () => {
     });
 
     const menus = wrapper.findAllComponents(BaseMenu);
-    expect(menus[1].props('text')).toBe('Loan: Name item1');
+    expect(menus[1].props('text')).toBe('Name item1');
 
     // Click the item2 option in the pivot menu
     const menuItems = wrapper.findAll('li');
@@ -229,7 +231,7 @@ describe('GraphsFrame Component', () => {
 
     expect(wrapper.emitted('update:viewed-item-id')).toBeTruthy();
     expect(wrapper.emitted('update:viewed-item-id')![0]).toEqual(['item2']);
-    expect(menus[1].props('text')).toBe('Loan: Name item2');
+    expect(menus[1].props('text')).toBe('Name item2');
   });
 
   it('falls back to initialGraphId when the active graph is removed from props.graphs', async () => {
@@ -453,5 +455,99 @@ describe('GraphsFrame Component', () => {
     expect(wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).exists()).toBe(false);
 
     wrapper.unmount();
+  });
+
+  it('matches Time-Travel summary card font color to the focused budget and active graph', async () => {
+    const budgetColors: Record<string, string> = {
+      default: 'var(--color-accent)',
+      b1: 'var(--color-primary)',
+    };
+    const makeLineGraph = (
+      id: string,
+      colorFn: (key: string) => string,
+      lines: Record<string, Array<{ x: number; y: number }>>
+    ) => ({
+      id,
+      type: 'line' as const,
+      header: () => id,
+      subheader: () => '',
+      xScale: d3.scaleLinear,
+      yScale: d3.scaleLinear,
+      x: (v: any) => v,
+      y: (v: any) => v,
+      xLabel: () => 'Month',
+      yLabel: () => 'Amount',
+      xFormat: (x: any) => `M${x}`,
+      yFormat: (y: any) => `$${y}`,
+      color: colorFn,
+      lineName: (key: string) => key,
+      graphs: {
+        item1: {
+          config: { minX: 1, maxX: 12, maxY: 1000 },
+          lines,
+        },
+      },
+    });
+
+    const colorGraphs = {
+      Balances: makeLineGraph('Balances', (id) => budgetColors[id], {
+        default: [{ x: 1, y: 1000 }, { x: 12, y: 0 }],
+        b1: [{ x: 1, y: 900 }, { x: 12, y: 0 }],
+      }),
+      'Interest Saved': makeLineGraph(
+        'InterestSaved',
+        (id) => (id === 'default_interest_ref' ? '#a855f7' : budgetColors[id]),
+        {
+          b1: [{ x: 1, y: 100 }, { x: 12, y: 400 }],
+          default_interest_ref: [{ x: 1, y: 500 }, { x: 12, y: 500 }],
+        }
+      ),
+    };
+
+    const wrapper = mount(GraphsFrame, {
+      props: {
+        graphs: colorGraphs as any,
+        pivotItems: mockPivotItems,
+        watchedItems: mockWatchedItems,
+        getItemName: mockGetItemName,
+        initialItemId: 'item1',
+        initialGraphId: 'Balances',
+        scrubbedPeriod: 6,
+        scrubberSeriesId: 'default',
+        scrubberSeriesOptions: [
+          { id: 'default', label: 'Minimum' },
+          { id: 'b1', label: 'Budget 1' },
+        ],
+        scrubberStats: [
+          { label: 'Remaining', value: '$500', tone: 'default' },
+          { label: 'Principal Paid', value: '$500', tone: 'primary' },
+        ],
+      },
+      global: globalConfig,
+    });
+
+    const getCardValues = () =>
+      wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).findAll('.font-mono.font-bold');
+
+    // Balances + default budget -> var(--color-accent)
+    expect(getCardValues()).toHaveLength(2);
+    getCardValues().forEach((el) => {
+      expect(el.attributes('style')).toContain('color: var(--color-accent)');
+    });
+
+    // Switch focused budget to b1 -> var(--color-primary)
+    await wrapper.setProps({ scrubberSeriesId: 'b1' });
+    getCardValues().forEach((el) => {
+      expect(el.attributes('style')).toContain('color: var(--color-primary)');
+    });
+
+    // Switch to Interest Saved while focused on default -> #a855f7 (rgb(168, 85, 247))
+    await wrapper.setProps({ scrubberSeriesId: 'default' });
+    const interestSavedBtn = wrapper.findAll('li').find((li) => li.text() === 'Interest Saved');
+    await interestSavedBtn?.trigger('click');
+    getCardValues().forEach((el) => {
+      const style = el.attributes('style') || '';
+      expect(style.includes('#a855f7') || style.includes('rgb(168, 85, 247)')).toBe(true);
+    });
   });
 });

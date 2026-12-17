@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, PropType } from 'vue';
+import { nextTick, ref, useId, watch, onMounted, onUnmounted, PropType } from 'vue';
 
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
 import { Button } from '@/apps/shared/types/app';
 
-defineProps({
+const props = defineProps({
   text: {
     type: String,
     required: true
@@ -23,26 +23,136 @@ defineProps({
   }
 });
 
+const menuListId = `menu-${useId()}`;
 const isOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
+const listRef = ref<HTMLElement | null>(null);
+const resolvedAlign = ref<'start' | 'end'>(props.align);
 
-const toggleMenu = () => {
-  if (isOpen.value) {
-    closeMenu();
-  } else {
-    isOpen.value = true;
+watch(
+  () => props.align,
+  (nextAlign) => {
+    resolvedAlign.value = nextAlign;
+  }
+);
+
+const getTriggerElement = (): HTMLButtonElement | null =>
+  menuRef.value?.querySelector('button[aria-haspopup="menu"]') ?? null;
+
+const getMenuItems = (): HTMLButtonElement[] =>
+  listRef.value
+    ? Array.from(listRef.value.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    : [];
+
+const focusMenuItem = async (index: number): Promise<void> => {
+  await nextTick();
+  const items = getMenuItems();
+  if (items.length === 0) return;
+  const normalized = ((index % items.length) + items.length) % items.length;
+  items[normalized]?.focus();
+};
+
+const getHorizontalBounds = (el: HTMLElement): { left: number; right: number } => {
+  let boundsLeft = 0;
+  let boundsRight = window.innerWidth;
+  let parent = el.parentElement;
+
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const style = window.getComputedStyle(parent);
+    if (['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowX)) {
+      const rect = parent.getBoundingClientRect();
+      if (rect.width > 0) {
+        boundsLeft = Math.max(boundsLeft, rect.left);
+        boundsRight = Math.min(boundsRight, rect.right);
+      }
+    }
+    parent = parent.parentElement;
+  }
+
+  return { left: boundsLeft, right: boundsRight };
+};
+
+const adjustMenuAlignment = async (): Promise<void> => {
+  resolvedAlign.value = props.align;
+  await nextTick();
+  if (!isOpen.value || !menuRef.value || !listRef.value) return;
+
+  const listRect = listRef.value.getBoundingClientRect();
+  if (listRect.width <= 0) return;
+
+  const triggerRect = menuRef.value.getBoundingClientRect();
+  const { left: boundsLeft, right: boundsRight } = getHorizontalBounds(menuRef.value);
+  const spaceRight = boundsRight - triggerRect.left;
+  const spaceLeft = triggerRect.right - boundsLeft;
+
+  if (resolvedAlign.value === 'end' && triggerRect.right - listRect.width < boundsLeft && spaceRight > spaceLeft) {
+    resolvedAlign.value = 'start';
+  } else if (resolvedAlign.value === 'start' && triggerRect.left + listRect.width > boundsRight && spaceLeft > spaceRight) {
+    resolvedAlign.value = 'end';
   }
 };
 
-const closeMenu = () => {
+const openMenu = () => {
+  isOpen.value = true;
+  void adjustMenuAlignment();
+};
+
+const closeMenu = (restoreTriggerFocus = false) => {
+  const wasInList = Boolean(listRef.value && listRef.value.contains(document.activeElement));
   isOpen.value = false;
+  if (restoreTriggerFocus && wasInList) {
+    getTriggerElement()?.focus();
+    return;
+  }
   if (menuRef.value && menuRef.value.contains(document.activeElement)) {
     (document.activeElement as HTMLElement)?.blur();
   }
 };
 
+const toggleMenu = () => {
+  if (isOpen.value) {
+    closeMenu();
+  } else {
+    openMenu();
+  }
+};
+
+const handleTriggerKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    if (!isOpen.value) openMenu();
+    void focusMenuItem(0);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!isOpen.value) openMenu();
+    void focusMenuItem(-1);
+  }
+};
+
+const handleListKeydown = (event: KeyboardEvent) => {
+  const items = getMenuItems();
+  if (items.length === 0) return;
+  const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    void focusMenuItem(currentIdx + 1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    void focusMenuItem(currentIdx <= 0 ? items.length - 1 : currentIdx - 1);
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    void focusMenuItem(0);
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    void focusMenuItem(items.length - 1);
+  } else if (event.key === 'Tab') {
+    closeMenu(false);
+  }
+};
+
 const handleItemClick = (button: Button) => {
-  closeMenu();
+  closeMenu(true);
   button.onClick();
 };
 
@@ -53,8 +163,8 @@ const handleDocumentClick = (event: MouseEvent) => {
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') {
-    closeMenu();
+  if (event.key === 'Escape' && isOpen.value) {
+    closeMenu(true);
   }
 };
 
@@ -75,18 +185,25 @@ onUnmounted(() => {
     :class="[
       'dropdown',
       'dropdown-bottom',
-      align === 'end' ? 'dropdown-end' : '',
+      resolvedAlign === 'end' ? 'dropdown-end' : '',
       isOpen ? 'dropdown-open z-50' : 'dropdown-close'
     ]"
   >
     <base-button
       :class="classes"
+      aria-haspopup="menu"
+      :aria-expanded="isOpen"
+      :aria-controls="menuListId"
       @click="toggleMenu"
+      @keydown="handleTriggerKeydown"
     >
       {{ text }}
     </base-button>
     <ul
-      tabindex="0"
+      :id="menuListId"
+      ref="listRef"
+      role="menu"
+      :aria-label="text"
       :class="[
         'dropdown-content',
         'menu',
@@ -94,20 +211,29 @@ onUnmounted(() => {
         'rounded-box',
         'z-[60]',
         'w-max',
+        'max-w-[calc(100vw-2rem)]',
         'min-w-[120px]',
         'p-2',
         'shadow-xl',
         'border',
         'border-base-content/10',
-        align === 'start' ? 'left-0' : ''
+        resolvedAlign === 'start' ? 'left-0' : ''
       ]"
+      @keydown="handleListKeydown"
     >
       <li
         v-for="button in buttons"
         :key="button.text"
+        role="none"
         @click.prevent="handleItemClick(button)"
       >
-        <a>{{ button.text }}</a>
+        <button
+          type="button"
+          role="menuitem"
+          class="w-full text-left"
+        >
+          {{ button.text }}
+        </button>
       </li>
     </ul>
   </div>

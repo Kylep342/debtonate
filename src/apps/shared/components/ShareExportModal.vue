@@ -178,6 +178,7 @@ const handlePrintReport = (): void => {
       <base-button
         :id="elementIds.BTN_SHARE_EXPORT_CLOSE"
         :class="['btn btn-circle btn-ghost btn-sm']"
+        aria-label="Close"
         @click="globalOptions.closeShareExport"
       >
         x
@@ -187,10 +188,16 @@ const handlePrintReport = (): void => {
     <template #body>
       <div class="space-y-3 min-h-[20rem]">
         <!-- Navigation Tabs -->
-        <div class="flex flex-wrap gap-1">
+        <div
+          role="tablist"
+          aria-label="Share and export modes"
+          class="flex flex-wrap gap-1"
+        >
           <button
             :id="elementIds.TAB_SHARE_LINK"
             type="button"
+            role="tab"
+            :aria-selected="activeTab === 'share'"
             class="btn btn-xs sm:btn-sm"
             :class="activeTab === 'share' ? 'btn-primary' : 'btn-ghost'"
             @click="activeTab = 'share'"
@@ -200,6 +207,8 @@ const handlePrintReport = (): void => {
           <button
             :id="elementIds.TAB_BACKUP_RESTORE"
             type="button"
+            role="tab"
+            :aria-selected="activeTab === 'backup'"
             class="btn btn-xs sm:btn-sm"
             :class="activeTab === 'backup' ? 'btn-primary' : 'btn-ghost'"
             @click="activeTab = 'backup'"
@@ -215,6 +224,7 @@ const handlePrintReport = (): void => {
         >
           <div class="alert alert-info text-xs sm:text-sm">
             <svg
+              aria-hidden="true"
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"

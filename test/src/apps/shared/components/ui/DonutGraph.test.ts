@@ -20,6 +20,8 @@ describe('DonutGraph Component', () => {
     const svg = wrapper.find('svg');
     expect(svg.exists()).toBe(true);
     expect(svg.attributes('id')).toBe('donut-graph-test-anchor');
+    expect(svg.attributes('role')).toBe('img');
+    expect(svg.attributes('aria-label')).toBe('Breakdown chart: A 33%, B 67%');
     expect(svg.attributes('width')).toBe('220');
     expect(svg.attributes('height')).toBe('220');
     expect(svg.classes()).toContain('aspect-square');

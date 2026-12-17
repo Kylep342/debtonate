@@ -14,13 +14,18 @@ const tabStyle = (id: string): string => props.isViewedItemId(id) ? 'btn-seconda
 
 <template>
   <div>
-    <div :class="['tabs', 'flex', 'flex-row', 'join', 'w-full', 'flex-grow', 'p-4']">
+    <div
+      role="tablist"
+      :class="['tabs', 'flex', 'flex-row', 'join', 'w-full', 'flex-grow', 'p-4']"
+    >
       <div
         v-for="item in pivot"
         :key="item.id"
         :class="['join-item', flexBasis, 'w-full']"
       >
         <base-button
+          role="tab"
+          :aria-selected="isViewedItemId(item.id)"
           :class="[
             'btn-sm',
             'w-full',

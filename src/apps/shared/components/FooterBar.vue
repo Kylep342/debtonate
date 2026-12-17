@@ -15,9 +15,10 @@ const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
         <a
           href="https://github.com/Kylep342/debtonate"
           target="_blank"
+          rel="noopener noreferrer"
           class="hover:underline"
         >source</a>
-        <span>|</span>
+        <span aria-hidden="true">|</span>
         <button
           type="button"
           class="hover:underline cursor-pointer bg-transparent border-none p-0 text-xs text-inherit"
@@ -30,6 +31,7 @@ const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
         <a
           :href="constants.BUG_FORM_LINK"
           target="_blank"
+          rel="noopener noreferrer"
           class="hover:underline"
         >report a bug</a>
       </div>

@@ -12,7 +12,7 @@ const state = useAppreciateCoreStore();
 const { isMobile } = useBreakpoint();
 
 const investmentAnalysisPivotText = computed<string>(() => (
-  `From Career: ${state.getBudgetName(state.selectedCareerBudgetId || constants.DEFAULT)}`
+  `Career: ${state.getBudgetName(state.selectedCareerBudgetId || constants.DEFAULT)}`
 ));
 
 const careerBudgetSelectors = computed<Button[]>(
@@ -26,13 +26,13 @@ const careerBudgetSelectors = computed<Button[]>(
 <template>
   <div :class="['px-3', 'sm:px-4', 'pb-2', 'flex-1', 'flex', 'flex-col', 'items-center', 'min-h-0']">
     <div :class="['w-full', 'max-w-6xl', 'flex-1', 'flex', 'flex-col', 'min-h-0']">
-      <GraphsPanel title="Retirement Analysis">
+      <GraphsPanel title="Graphs">
         <template #extraPivot>
           <base-menu
             :id="elementIds.MENU_ANALYSIS_CAREER_BUDGET"
             :text="investmentAnalysisPivotText"
             :buttons="careerBudgetSelectors"
-            :classes="['btn-outline', 'btn-sm']"
+            :classes="['btn-outline', 'btn-sm', 'text-xs', 'px-2.5', 'whitespace-nowrap']"
             :align="isMobile ? 'start' : 'end'"
           />
         </template>

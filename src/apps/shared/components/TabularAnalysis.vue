@@ -615,6 +615,8 @@ const handleExportJson = (): void => {
                   <span class="font-mono font-medium">{{ analysis[metric][item.id] }}</span>
                   <svg
                     v-if="rowStats[metric]?.bestId === item.id"
+                    role="img"
+                    aria-label="Best in row"
                     class="w-3 h-3 text-success shrink-0"
                     fill="currentColor"
                     viewBox="0 0 20 20"

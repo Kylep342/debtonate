@@ -34,6 +34,8 @@ defineExpose({
           <slot name="cardTitleActions" />
           <base-button
             :class="['btn-ghost']"
+            :aria-label="isCollapsed ? 'Expand section' : 'Collapse section'"
+            :aria-expanded="!isCollapsed"
             @click="toggleCollapse"
           >
             {{ isCollapsed ? '+' : '-' }}

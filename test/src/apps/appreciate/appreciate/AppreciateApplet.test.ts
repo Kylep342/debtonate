@@ -10,7 +10,7 @@ describe('AppreciateApplet Component', () => {
     setActivePinia(pinia);
   });
 
-  it('passes Investment Analysis title to GraphsPanel', () => {
+  it('passes Graphs title to GraphsPanel', () => {
     const wrapper = mount(AppreciateApplet, {
       global: {
         stubs: {
@@ -24,7 +24,7 @@ describe('AppreciateApplet Component', () => {
     });
 
     const panel = wrapper.findComponent({ name: 'GraphsPanel' });
-    expect(panel.props('title')).toBe('Investment Analysis');
-    expect(wrapper.find('h2').text()).toBe('Investment Analysis');
+    expect(panel.props('title')).toBe('Graphs');
+    expect(wrapper.find('h2').text()).toBe('Graphs');
   });
 });

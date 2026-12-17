@@ -75,6 +75,8 @@ describe('BaseGraph Component', () => {
     expect(wrapper.find('h2').text()).toBe('Header test-anchor');
     expect(wrapper.find('svg').exists()).toBe(true);
     expect(wrapper.find('svg').attributes('id')).toBe('graph-test-anchor');
+    expect(wrapper.find('svg').attributes('role')).toBe('img');
+    expect(wrapper.find('svg').attributes('aria-label')).toContain('Header test-anchor');
 
     // Simulate ResizeObserver callback to trigger chart initialization
     if (resizeCallback) {
@@ -440,6 +442,73 @@ describe('BaseGraph Component', () => {
     await wrapper.vm.$nextTick();
     expect(svg.attributes('width')).toBe('1000');
     expect(svg.attributes('height')).toBe('500');
+
+    wrapper.unmount();
+  });
+
+  it('contextually dots unfocused adjacent lines, emphasizes focused line, and colors scrubber cursor', async () => {
+    const multiSeriesGraph = {
+      ...mockGraphConfig,
+      color: (id: string) => {
+        if (id === 'default_interest_ref') return '#a855f7';
+        if (id === 'b1') return '#519903';
+        return '#eab308';
+      },
+      strokeDasharray: (id: string) => (id === 'default_interest_ref' ? '5,5' : undefined),
+      graphs: {
+        'test-anchor': {
+          config: { minX: 1, maxX: 12, maxY: 500 },
+          lines: {
+            b1: [{ x: 1, y: 100 }, { x: 12, y: 250 }],
+            b2: [{ x: 1, y: 50 }, { x: 12, y: 120 }],
+            default_interest_ref: [{ x: 1, y: 490 }, { x: 12, y: 490 }],
+          },
+        },
+      },
+    };
+
+    const wrapper = mount(BaseGraph, {
+      props: {
+        graph: multiSeriesGraph,
+        anchorId: 'test-anchor',
+        focusedSeriesId: 'default',
+        scrubbedPeriod: 1,
+      },
+      attachTo: document.body,
+    });
+
+    if (resizeCallback) {
+      resizeCallback([{ contentRect: { width: 800, height: 500 } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    await wrapper.vm.$nextTick();
+
+    // Focused on 'default' -> default_interest_ref is focused (painted last), b1 & b2 are dotted adjacent possibles
+    const paths = wrapper.findAll('path.graph-line');
+    expect(paths).toHaveLength(3);
+    expect(paths[paths.length - 1].attributes('data-series-id')).toBe('default_interest_ref');
+    expect(paths[paths.length - 1].classes()).toContain('graph-line-focused');
+    expect(paths[paths.length - 1].attributes('stroke-dasharray')).toBe('5,5');
+
+    const b1Path = wrapper.find('path[data-series-id="b1"]');
+    const b2Path = wrapper.find('path[data-series-id="b2"]');
+    expect(b1Path.classes()).toContain('graph-line-adjacent');
+    expect(b1Path.attributes('stroke-dasharray')).toBe('2,4');
+    expect(b1Path.attributes('stroke-linecap')).toBe('round');
+    expect(b2Path.attributes('stroke-dasharray')).toBe('2,4');
+    expect(wrapper.find('.scrubber-line').attributes('stroke')).toBe('#a855f7');
+
+    // Switch focus to 'b1' -> b1 is solid & focused, b2 is dotted, default_interest_ref keeps its '5,5' reference dash
+    await wrapper.setProps({ focusedSeriesId: 'b1' });
+    await wrapper.vm.$nextTick();
+
+    const updatedPaths = wrapper.findAll('path.graph-line');
+    expect(updatedPaths[updatedPaths.length - 1].attributes('data-series-id')).toBe('b1');
+    expect(wrapper.find('path[data-series-id="b1"]').attributes('stroke-dasharray')).toBeUndefined();
+    expect(wrapper.find('path[data-series-id="b1"]').classes()).toContain('graph-line-focused');
+    expect(wrapper.find('path[data-series-id="b2"]').attributes('stroke-dasharray')).toBe('2,4');
+    expect(wrapper.find('path[data-series-id="default_interest_ref"]').attributes('stroke-dasharray')).toBe('5,5');
+    expect(wrapper.find('path[data-series-id="default_interest_ref"]').classes()).toContain('graph-line-adjacent');
+    expect(wrapper.find('.scrubber-line').attributes('stroke')).toBe('#519903');
 
     wrapper.unmount();
   });

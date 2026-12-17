@@ -122,6 +122,7 @@ const categoryButtons = computed<Button[]>(() =>
       <base-button
         :id="elementIds.BTN_GLOSSARY_CLOSE"
         :class="['btn btn-circle btn-ghost btn-sm']"
+        aria-label="Close"
         @click="globalOptions.closeGlossary"
       >
         x

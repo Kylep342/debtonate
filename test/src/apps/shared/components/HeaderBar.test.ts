@@ -60,11 +60,11 @@ describe('HeaderBar Component (Shared)', () => {
     expect(divider.classes()).toContain('h-5');
     expect(divider.text()).toBe('');
 
-    const buttons = wrapper.findAll('button');
-    expect(buttons.length).toBe(3);
-    expect(buttons[0].text()).toBe(constants.NAME_DEBTONATE);
-    expect(buttons[1].text()).toBe(constants.PT_CURRENT_DEBT);
-    expect(buttons[2].text()).toBe(constants.BTN_OPTIONS);
+    const actionButtons = wrapper.findAll('button:not([role="menuitem"])');
+    expect(actionButtons.length).toBe(3);
+    expect(actionButtons[0].text()).toBe(constants.NAME_DEBTONATE);
+    expect(actionButtons[1].text()).toBe(constants.PT_CURRENT_DEBT);
+    expect(actionButtons[2].text()).toBe(constants.BTN_OPTIONS);
   });
 
   it('adapts labels and hides divider on mobile viewports', async () => {
@@ -87,7 +87,7 @@ describe('HeaderBar Component (Shared)', () => {
     const menus = wrapper.findAllComponents(BaseMenu);
     expect(menus[0].props('text')).toBe(constants.NAME_APPRECIATE);
     expect(menus[1].props('text')).toBe('Retire');
-    expect(wrapper.findAll('button')[2].text()).toBe('Opts');
+    expect(wrapper.findAll('button:not([role="menuitem"])')[2].text()).toBe('Opts');
 
     // Falls back to phaseLabel when mobilePhaseLabel is not provided
     await wrapper.setProps({ mobilePhaseLabel: undefined });
@@ -99,7 +99,7 @@ describe('HeaderBar Component (Shared)', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find('span[aria-hidden="true"]').exists()).toBe(true);
-    expect(wrapper.findAll('button')[2].text()).toBe(constants.BTN_OPTIONS);
+    expect(wrapper.findAll('button:not([role="menuitem"])')[2].text()).toBe(constants.BTN_OPTIONS);
   });
 
   it('invokes phase callbacks and emits open-options on click', async () => {
@@ -120,14 +120,14 @@ describe('HeaderBar Component (Shared)', () => {
     });
 
     const phaseMenu = wrapper.findAllComponents(BaseMenu)[1];
-    const phaseItems = phaseMenu.findAll('li a');
+    const phaseItems = phaseMenu.findAll('[role="menuitem"]');
     await phaseItems.find((item) => item.text() === constants.PT_REFINANCING)?.trigger('click');
     expect(onRefinancing).toHaveBeenCalledTimes(1);
 
     await phaseItems.find((item) => item.text() === constants.PT_CURRENT_DEBT)?.trigger('click');
     expect(onCurrentDebt).toHaveBeenCalledTimes(1);
 
-    const optionsButton = wrapper.findAll('button').find((b) => b.text() === constants.BTN_OPTIONS);
+    const optionsButton = wrapper.findAll('button:not([role="menuitem"])').find((b) => b.text() === constants.BTN_OPTIONS);
     await optionsButton?.trigger('click');
     expect(wrapper.emitted('open-options')).toHaveLength(1);
   });
@@ -143,7 +143,7 @@ describe('HeaderBar Component (Shared)', () => {
     });
 
     const appMenu = wrapper.findAllComponents(BaseMenu)[0];
-    const menuItems = appMenu.findAll('li a');
+    const menuItems = appMenu.findAll('[role="menuitem"]');
 
     await menuItems.find((item) => item.text() === constants.NAME_APPRECIATE)?.trigger('click');
     expect(pushMock).toHaveBeenCalledWith(routes.ROUTE_APPRECIATE);

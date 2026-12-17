@@ -233,6 +233,7 @@ watch(
     <template #headerActions>
       <base-button
         class="btn btn-circle btn-ghost btn-sm"
+        aria-label="Close"
         @click="state.unviewLoan"
       >
         x
@@ -301,9 +302,15 @@ watch(
 
         <!-- Paired Navigation Tabs & Pivot Dropdowns -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div class="tabs tabs-box bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex">
+          <div
+            role="tablist"
+            aria-label="Detail views"
+            class="tabs tabs-box bg-base-300/40 p-1 rounded-xl grid grid-cols-2 w-full sm:w-auto sm:flex"
+          >
             <button
               type="button"
+              role="tab"
+              :aria-selected="activeView === 'amortization'"
               class="tab tab-sm font-medium transition-all whitespace-nowrap flex-1 text-center"
               :class="{ 'tab-active font-bold': activeView === 'amortization' }"
               @click="activeView = 'amortization'"
@@ -312,6 +319,8 @@ watch(
             </button>
             <button
               type="button"
+              role="tab"
+              :aria-selected="activeView === 'comparative'"
               class="tab tab-sm font-medium transition-all whitespace-nowrap flex-1 text-center"
               :class="{ 'tab-active font-bold': activeView === 'comparative' }"
               @click="activeView = 'comparative'"

@@ -5,7 +5,7 @@ import GraphsPanel from '@/apps/appreciate/components/GraphsPanel.vue';
 <template>
   <div :class="['px-3', 'sm:px-4', 'pb-2', 'flex-1', 'flex', 'flex-col', 'items-center', 'min-h-0']">
     <div :class="['w-full', 'max-w-6xl', 'flex-1', 'flex', 'flex-col', 'min-h-0']">
-      <GraphsPanel title="Investment Analysis" />
+      <GraphsPanel title="Graphs" />
     </div>
   </div>
 </template>

@@ -105,6 +105,7 @@ const refinanceLoan = () => {
     <template #headerActions>
       <base-button
         class="btn btn-circle btn-ghost btn-sm"
+        aria-label="Close"
         @click="exit"
       >
         x

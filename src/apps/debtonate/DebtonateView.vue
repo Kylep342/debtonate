@@ -143,6 +143,13 @@ const tabClass = (tab: string) => [
     <div
       :class="['screen-only', 'h-screen', 'flex', 'flex-col', 'print:hidden']"
     >
+      <a
+        href="#main-content"
+        class="skip-to-main"
+      >Skip to main content</a>
+      <h1 class="sr-only">
+        {{ constants.NAME_DEBTONATE }} - {{ headerPhaseLabel }}
+      </h1>
       <HeaderBar
         :app-name="constants.NAME_DEBTONATE"
         :phase-label="headerPhaseLabel"
@@ -164,8 +171,13 @@ const tabClass = (tab: string) => [
       <!-- Shared Plan Notification Alert -->
       <div
         v-if="isPlanLoadedFromUrl"
+        role="button"
+        tabindex="0"
+        aria-label="Dismiss shared plan notification"
         class="fixed top-14 right-4 z-50 max-w-sm cursor-pointer"
         @click="dismissPlanAlert"
+        @keydown.enter.prevent="dismissPlanAlert"
+        @keydown.space.prevent="dismissPlanAlert"
       >
         <base-alert
           id="url-plan-alert"
@@ -175,25 +187,46 @@ const tabClass = (tab: string) => [
       </div>
 
       <!-- Mobile/Tablet Tabs -->
-      <div
+      <nav
         v-if="!isDesktop"
+        aria-label="Workspace sections"
+        role="tablist"
         class="tabs tabs-box bg-base-100 flex-none rounded-none border-b"
       >
-        <a
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'loans'"
           :class="tabClass('loans')"
           @click="activeTab = 'loans'"
-        >Loans</a>
-        <a
+        >
+          Loans
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'budgets'"
           :class="tabClass('budgets')"
           @click="activeTab = 'budgets'"
-        >Budgets</a>
-        <a
+        >
+          Budgets
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'analysis'"
           :class="tabClass('analysis')"
           @click="activeTab = 'analysis'"
-        >Analysis</a>
-      </div>
+        >
+          Graphs
+        </button>
+      </nav>
 
-      <div :class="['flex-1', 'flex', 'bg-base-100', 'overflow-hidden', 'w-full', 'max-w-full', 'min-w-0', 'min-h-0', { 'flex-col': !isDesktop }]">
+      <main
+        id="main-content"
+        tabindex="-1"
+        :class="['flex-1', 'flex', 'bg-base-100', 'overflow-hidden', 'w-full', 'max-w-full', 'min-w-0', 'min-h-0', { 'flex-col': !isDesktop }]"
+      >
         <template v-if="isDesktop">
           <LoansPanel />
           <BudgetsPanel />
@@ -240,7 +273,7 @@ const tabClass = (tab: string) => [
 
         <BudgetDetailsPanel :id="constants.BUDGET_DETAILS_ID" />
         <LoanDetailsPanel :id="constants.LOAN_DETAILS_ID" />
-      </div>
+      </main>
 
       <!-- Floating Mobile Summary Pill -->
       <div

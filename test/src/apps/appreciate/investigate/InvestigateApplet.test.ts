@@ -43,14 +43,14 @@ describe('InvestigateApplet Component (Appreciate)', () => {
 
     const wrapper = mount(InvestigateApplet, { global: globalConfig });
 
-    expect(wrapper.text()).toContain('Retirement Analysis');
+    expect(wrapper.text()).toContain('Graphs');
     expect(wrapper.find('.graphs-panel-stub').exists()).toBe(true);
 
     const graphsPanel = wrapper.findComponent(GraphsPanel);
     expect(graphsPanel.props('extraViewIds')).toBeUndefined();
 
     // Verify career pivot dropdown in extraPivot slot and selecting an option updates store
-    expect(wrapper.text()).toContain('From Career: Minimum Budget');
+    expect(wrapper.text()).toContain('Career: Minimum Budget');
     const budgetOption = wrapper.findAll('li').find((li) => li.text() === 'Budget 1');
     budgetOption?.trigger('click');
     expect(store.setSelectedCareerBudgetId).toHaveBeenCalledWith('b1');

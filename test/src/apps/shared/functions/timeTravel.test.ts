@@ -5,6 +5,7 @@ import {
   buildAppreciateRetirementTimeTravelStats,
   buildDebtonateTimeTravelStats,
   formatScrubberPeriod,
+  resolveGraphSeriesColor,
   TimeTravelFormatters,
 } from '@/apps/shared/functions/timeTravel';
 
@@ -178,5 +179,66 @@ describe('timeTravel helpers', () => {
     expect(depleted[0].tone).toBe('warning');
     expect(depleted[3].value).toBe('$0.00/mo');
     expect(depleted[3].sub).toBe('Portfolio exhausted');
+  });
+
+  it('resolves focused series color across budget, derived, refinancing, longevity, and fallback graphs', () => {
+    const budgetColors: Record<string, string> = {
+      default: 'var(--color-accent)',
+      b1: 'var(--color-primary)',
+    };
+
+    // Direct series match
+    const balancesGraph: any = {
+      color: (id: string) => budgetColors[id] || '',
+      graphs: { totals: { lines: { b1: [], default: [] } } },
+    };
+    expect(resolveGraphSeriesColor(balancesGraph, 'totals', 'b1')).toBe('var(--color-primary)');
+    expect(resolveGraphSeriesColor(balancesGraph, 'totals', 'default')).toBe('var(--color-accent)');
+
+    // Derived single prefixed key (e.g. InterestSaved default -> default_interest_ref)
+    const interestSavedGraph: any = {
+      color: (id: string) => (id === 'default_interest_ref' ? '#a855f7' : budgetColors[id]),
+      graphs: { totals: { lines: { b1: [], default_interest_ref: [] } } },
+    };
+    expect(resolveGraphSeriesColor(interestSavedGraph, 'totals', 'default')).toBe('#a855f7');
+    expect(resolveGraphSeriesColor(interestSavedGraph, 'totals', 'b1')).toBe('var(--color-primary)');
+
+    // Derived uniform multi-key (e.g. ContributionsVsGrowth b1_growth + b1_contrib)
+    const contribGrowthGraph: any = {
+      color: (id: string) => budgetColors[id.replace(/_growth|_contrib/, '')],
+      graphs: { totals: { lines: { b1_growth: [], b1_contrib: [] } } },
+    };
+    expect(resolveGraphSeriesColor(contribGrowthGraph, 'totals', 'b1')).toBe('var(--color-primary)');
+
+    // Derived diverging multi-key (e.g. YieldVsDrawdown _yield vs _drawdown) falls back to series color
+    const yieldDrawdownGraph: any = {
+      color: (id: string) => {
+        if (id.endsWith('_yield')) return '#10b981';
+        if (id.endsWith('_drawdown')) return '#f43f5e';
+        return budgetColors[id] || '';
+      },
+      graphs: { totals: { lines: { b1_yield: [], b1_drawdown: [] } } },
+    };
+    expect(resolveGraphSeriesColor(yieldDrawdownGraph, 'totals', 'b1')).toBe('var(--color-primary)');
+
+    // Entity-keyed graph (e.g. Refinancing keyed by loan id)
+    const refinancingGraph: any = {
+      color: (id: string) => (id === 'loan1' ? 'var(--color-secondary)' : 'var(--color-primary)'),
+      graphs: { loan1: { lines: { loan1: [], refi1: [] } } },
+    };
+    expect(resolveGraphSeriesColor(refinancingGraph, 'loan1', 'default')).toBe('var(--color-secondary)');
+
+    // Scenario-only graph (e.g. LongevityEnvelope with bull/base/bear)
+    const longevityGraph: any = {
+      color: (id: string) => (id === 'base' ? '#3b82f6' : '#10b981'),
+      graphs: { totals: { lines: { bull: [], base: [], bear: [] } } },
+    };
+    expect(resolveGraphSeriesColor(longevityGraph, 'totals', 'default')).toBe('#3b82f6');
+
+    // Fallbacks: empty lines with seriesId, first line without seriesId, missing graph/color
+    expect(resolveGraphSeriesColor({ color: (id: string) => budgetColors[id], graphs: {} } as any, 'totals', 'b1')).toBe('var(--color-primary)');
+    expect(resolveGraphSeriesColor({ color: () => '#123456', graphs: { totals: { lines: { s1: [] } } } } as any, 'totals', '')).toBe('#123456');
+    expect(resolveGraphSeriesColor(undefined, 'totals', 'b1')).toBeNull();
+    expect(resolveGraphSeriesColor({} as any, 'totals', 'b1')).toBeNull();
   });
 });

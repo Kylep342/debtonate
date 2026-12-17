@@ -1,5 +1,6 @@
 <template>
   <span
+    aria-hidden="true"
     class="color-dot"
     :style="{ backgroundColor: color }"
   />

@@ -1,5 +1,7 @@
 import { contributionTypes, paymentTypes, withdrawalTypes } from 'moneyfunx';
 
+import { GraphConfig, LineGraphContent } from '@/apps/shared/types/graph';
+
 export type TimeTravelTone = 'default' | 'primary' | 'success' | 'warning';
 
 export interface TimeTravelStat {
@@ -70,6 +72,68 @@ export const formatScrubberPeriod = (
   if (years === 0) return `Month ${period}`;
   if (months === 0) return `Month ${period} (Yr ${years})`;
   return `Month ${period} (Yr ${years}, Mo ${months})`;
+};
+
+export const resolveFocusedGraphLineIds = (
+  graph: Pick<GraphConfig<LineGraphContent>, 'graphs'> | undefined,
+  anchorId: string | null | undefined,
+  seriesId: string | null | undefined
+): Set<string> => {
+  const lines = anchorId ? graph?.graphs?.[anchorId]?.lines : undefined;
+  const lineKeys = lines && !Array.isArray(lines) ? Object.keys(lines) : [];
+  if (lineKeys.length === 0) return new Set();
+
+  if (seriesId) {
+    if (lineKeys.includes(seriesId)) {
+      return new Set([seriesId]);
+    }
+    const prefixedKeys = lineKeys.filter((key) => key.startsWith(`${seriesId}_`));
+    if (prefixedKeys.length > 0) {
+      return new Set(prefixedKeys);
+    }
+  }
+
+  if (anchorId && lineKeys.includes(anchorId)) {
+    return new Set([anchorId]);
+  }
+
+  if (lineKeys.includes('base')) {
+    return new Set(['base']);
+  }
+
+  return new Set();
+};
+
+export const resolveGraphSeriesColor = (
+  graph: Pick<GraphConfig<LineGraphContent>, 'color' | 'graphs'> | undefined,
+  anchorId: string | null | undefined,
+  seriesId: string | null | undefined
+): string | null => {
+  if (!graph || typeof graph.color !== 'function') return null;
+
+  const focusedIds = Array.from(resolveFocusedGraphLineIds(graph, anchorId, seriesId));
+  if (focusedIds.length > 0) {
+    const colors = new Set(focusedIds.map((id) => graph.color(id)).filter(Boolean));
+    if (colors.size === 1) {
+      return Array.from(colors)[0];
+    }
+    if (seriesId) {
+      return graph.color(seriesId) || Array.from(colors)[0] || null;
+    }
+    return Array.from(colors)[0] || null;
+  }
+
+  if (seriesId) {
+    return graph.color(seriesId) || null;
+  }
+
+  const lines = anchorId ? graph.graphs?.[anchorId]?.lines : undefined;
+  const lineKeys = lines && !Array.isArray(lines) ? Object.keys(lines) : [];
+  if (lineKeys.length > 0) {
+    return graph.color(lineKeys[0]) || null;
+  }
+
+  return null;
 };
 
 export const getDebtonatePeriodSnapshot = (

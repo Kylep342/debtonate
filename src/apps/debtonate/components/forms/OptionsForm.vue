@@ -112,17 +112,24 @@ const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constan
     <template #headerActions>
       <base-button
         class="btn btn-circle btn-ghost btn-sm"
+        aria-label="Close"
         @click="state.exitOptionsForm"
       >
         x
       </base-button>
     </template>
     <template #subHeader>
-      <div class="flex gap-1 p-1 bg-base-300/40 rounded-xl w-full">
+      <div
+        role="tablist"
+        aria-label="Options sections"
+        class="flex gap-1 p-1 bg-base-300/40 rounded-xl w-full"
+      >
         <button
           v-for="tab in tabs"
           :key="tab.key"
           type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.key"
           class="btn btn-xs sm:btn-sm flex-1 text-center text-xs sm:text-sm font-medium px-1.5 sm:px-4 transition-all"
           :class="activeTab === tab.key ? 'btn-primary' : 'btn-ghost text-base-content/70 hover:text-base-content'"
           @click="activeTab = tab.key"
@@ -140,6 +147,7 @@ const buttonText = (flag: boolean): string => (flag ? constants.BTN_ON : constan
         >
           <div class="flex items-center gap-2">
             <svg
+              aria-hidden="true"
               xmlns="http://www.w3.org/2000/svg"
               class="h-4 w-4 text-primary shrink-0"
               fill="none"

@@ -3,7 +3,7 @@ import { scaleOrdinal } from 'd3-scale';
 import { schemeCategory10 } from 'd3-scale-chromatic';
 import { select } from 'd3-selection';
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape';
-import { onMounted, shallowReactive, watch } from 'vue';
+import { computed, onMounted, shallowReactive, watch } from 'vue';
 
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import { Arc } from '@/apps/shared/types/graph';
@@ -78,6 +78,18 @@ const initializeChart = () => {
     .style('opacity', 0.88);
 };
 
+const donutAriaLabel = computed<string>(() => {
+  const positive = (props.graph || []).filter((d) => Number(d?.value) > 0);
+  const total = positive.reduce((sum, d) => sum + Number(d.value), 0);
+  if (total <= 0) {
+    return props.centerLabel ? `${props.centerLabel} donut chart` : 'Breakdown donut chart';
+  }
+  const summary = positive
+    .map((d) => `${d.label} ${Math.round((Number(d.value) / total) * 100)}%`)
+    .join(', ');
+  return `Breakdown chart: ${summary}`;
+});
+
 onMounted(() => {
   if (props.graph) {
     Object.assign(chart, props.graph);
@@ -101,6 +113,8 @@ watch(
   <div class="relative flex items-center justify-center w-full min-w-0 overflow-hidden my-1">
     <svg
       :id="elId"
+      role="img"
+      :aria-label="donutAriaLabel"
       width="220"
       height="220"
       viewBox="0 0 220 220"

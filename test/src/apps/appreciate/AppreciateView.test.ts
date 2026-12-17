@@ -55,6 +55,9 @@ describe('AppreciateView Component', () => {
 
     const wrapper = mount(AppreciateView, { global: globalConfig });
 
+    expect(wrapper.find('a.skip-to-main').attributes('href')).toBe('#main-content');
+    expect(wrapper.find('main#main-content').exists()).toBe(true);
+    expect(wrapper.find('h1.sr-only').text()).toContain(constants.NAME_APPRECIATE);
     expect(wrapper.find('[data-testid="site-intro"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="appreciate-applet"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="instruments-panel"]').exists()).toBe(true);
@@ -92,9 +95,10 @@ describe('AppreciateView Component', () => {
 
     const wrapper = mount(AppreciateView, { global: globalConfig });
 
-    const tabs = wrapper.findAll('.tabs a');
+    const tabs = wrapper.findAll('.tabs [role="tab"]');
     expect(tabs.length).toBe(3);
     expect(tabs[1].text()).toBe('Budgets');
+    expect(tabs[2].attributes('aria-selected')).toBe('true');
 
     // Switch to instruments tab
     await tabs[0].trigger('click');
@@ -123,7 +127,7 @@ describe('AppreciateView Component', () => {
 
     const wrapper = mount(AppreciateView, { global: globalConfig });
 
-    const tabs = wrapper.findAll('.tabs a');
+    const tabs = wrapper.findAll('.tabs [role="tab"]');
     expect(tabs[1].text()).toBe('Withdrawals');
 
     await tabs[0].trigger('click');

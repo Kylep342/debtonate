@@ -13,6 +13,10 @@ import {
 } from 'vue';
 
 import HoverTemplate from '@/apps/shared/components/HoverTemplate.vue';
+import {
+  resolveFocusedGraphLineIds,
+  resolveGraphSeriesColor,
+} from '@/apps/shared/functions/timeTravel';
 import { clampTooltipPosition, useBreakpoint } from '@/apps/shared/functions/viewport';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { GraphConfig, Point, TooltipConfig, TooltipPosition, TooltipSize } from '@/apps/shared/types/graph';
@@ -22,9 +26,11 @@ const props = withDefaults(
     graph: GraphConfig<any>;
     anchorId: string;
     scrubbedPeriod?: number | null;
+    focusedSeriesId?: string | null;
   }>(),
   {
     scrubbedPeriod: null,
+    focusedSeriesId: null,
   }
 );
 
@@ -249,19 +255,44 @@ const initializeChart = () => {
       .attr('x2', innerWidth)
       .attr('stroke-opacity', 0.1));
 
-  // Line paths
-  Object.entries(graph.lines).forEach(([id, line]: [string, any]) => {
+  // Line paths (draw adjacent/unfocused lines dotted first, focused line(s) crisp on top)
+  const focusedLineIds = props.focusedSeriesId !== null && props.focusedSeriesId !== undefined
+    ? resolveFocusedGraphLineIds(props.graph, props.anchorId, props.focusedSeriesId)
+    : new Set<string>();
+  const hasFocus = focusedLineIds.size > 0;
+  const lineEntries = Object.entries(graph.lines);
+  const orderedEntries = hasFocus
+    ? [
+        ...lineEntries.filter(([id]) => !focusedLineIds.has(id)),
+        ...lineEntries.filter(([id]) => focusedLineIds.has(id)),
+      ]
+    : lineEntries;
+
+  orderedEntries.forEach(([id, linePts]: [string, any]) => {
+    const isFocused = !hasFocus || focusedLineIds.has(id);
+    const baseWidth = typeof chart.strokeWidth === 'function' ? chart.strokeWidth(id) : 2;
+    const strokeWidth = hasFocus
+      ? (isFocused ? Math.max(baseWidth, 2.5) : Math.min(baseWidth, 1.75))
+      : baseWidth;
+    const nativeDash = typeof chart.strokeDasharray === 'function'
+      ? chart.strokeDasharray(id)
+      : undefined;
+    const dash = isFocused ? nativeDash : (nativeDash || '2,4');
+
     const path = g.append('path')
-      .datum(line)
+      .datum(linePts)
+      .attr('class', isFocused ? 'graph-line graph-line-focused' : 'graph-line graph-line-adjacent')
+      .attr('data-series-id', id)
       .attr('fill', 'none')
       .attr('stroke', chart.color(id))
-      .attr('stroke-width', typeof chart.strokeWidth === 'function' ? chart.strokeWidth(id) : 2)
+      .attr('stroke-width', strokeWidth)
+      .attr('stroke-opacity', isFocused ? 1 : 0.65)
       .attr('d', draw);
 
-    if (typeof chart.strokeDasharray === 'function') {
-      const dash = chart.strokeDasharray(id);
-      if (dash) {
-        path.attr('stroke-dasharray', dash);
+    if (dash) {
+      path.attr('stroke-dasharray', dash);
+      if (!isFocused && !nativeDash) {
+        path.attr('stroke-linecap', 'round');
       }
     }
   });
@@ -333,11 +364,14 @@ const initializeChart = () => {
   };
 
   // Time-Travel scrubber vertical cursor & series markers
+  const focusedColor = hasFocus
+    ? resolveGraphSeriesColor(props.graph, props.anchorId, props.focusedSeriesId)
+    : null;
   const scrubberLine = g.append('line')
     .attr('class', 'scrubber-line')
     .attr('y1', 0)
     .attr('y2', innerHeight)
-    .attr('stroke', 'var(--color-primary, currentColor)')
+    .attr('stroke', focusedColor || 'var(--color-primary, currentColor)')
     .attr('stroke-opacity', 0.85)
     .attr('stroke-width', 2)
     .style('display', 'none')
@@ -345,12 +379,14 @@ const initializeChart = () => {
 
   const scrubberDots: Record<string, any> = {};
   Object.keys(graph.lines).forEach((id) => {
+    const isFocused = !hasFocus || focusedLineIds.has(id);
     scrubberDots[id] = g.append('circle')
       .attr('class', 'scrubber-dot')
-      .attr('r', 5)
+      .attr('r', hasFocus ? (isFocused ? 5.5 : 3.5) : 5)
       .attr('fill', chart.color(id))
+      .attr('fill-opacity', isFocused ? 1 : 0.7)
       .attr('stroke', 'var(--color-base-100, #ffffff)')
-      .attr('stroke-width', 2)
+      .attr('stroke-width', isFocused ? 2 : 1.5)
       .style('display', 'none')
       .style('pointer-events', 'none');
   });
@@ -476,7 +512,7 @@ watch([containerWidth, containerHeight, isMobile], () => {
 });
 
 watch(
-  [() => props.graph, () => props.anchorId],
+  [() => props.graph, () => props.anchorId, () => props.focusedSeriesId],
   ([value, anchor]) => {
     if (value) {
       syncChart(value);
@@ -496,6 +532,15 @@ watch(
     updateScrubberOverlay?.(period ?? null);
   },
 );
+
+const chartAriaLabel = computed<string>(() => {
+  const title = typeof chart.header === 'function' ? chart.header(props.anchorId) : 'Financial chart';
+  const g = chart.graphs?.[props.anchorId];
+  const lineCount = g?.lines && !Array.isArray(g.lines) ? Object.keys(g.lines).length : 0;
+  return lineCount > 0
+    ? `${title}. Line chart with ${lineCount} ${lineCount === 1 ? 'series' : 'series'}.`
+    : `${title}. Line chart.`;
+});
 
 watch(
   [
@@ -542,6 +587,8 @@ watch(
         <svg
           :id="`graph-${anchorId}`"
           ref="svgRef"
+          role="img"
+          :aria-label="chartAriaLabel"
           class="block mx-auto"
         />
       </div>

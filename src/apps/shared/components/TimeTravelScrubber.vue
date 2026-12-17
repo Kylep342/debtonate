@@ -12,9 +12,11 @@ const props = withDefaults(
     modelValue: number | null;
     periodLabel: (period: number) => string;
     stats?: TimeTravelStat[];
+    accentColor?: string | null;
   }>(),
   {
     stats: () => [],
+    accentColor: null,
   }
 );
 
@@ -83,6 +85,8 @@ const toneClass = (tone?: TimeTravelTone): string => {
   <div
     v-if="maxPeriod > minPeriod"
     :id="elementIds.TIME_TRAVEL_SCRUBBER"
+    role="region"
+    aria-label="Time-Travel timeline controls"
     class="px-3 sm:px-4 py-1.5 bg-base-200/35 border-b border-base-content/10 flex flex-col gap-1.5 shrink-0"
   >
     <!-- Row 1: Header, Active Period Badge, and Step Controls -->
@@ -106,6 +110,7 @@ const toneClass = (tone?: TimeTravelTone): string => {
           class="btn btn-xs btn-outline font-mono shrink-0"
           :disabled="!canStepPrev"
           title="Previous period"
+          aria-label="Previous period"
           @click="stepBackward"
         >
           -1
@@ -116,6 +121,7 @@ const toneClass = (tone?: TimeTravelTone): string => {
           class="btn btn-xs btn-outline font-mono shrink-0"
           :disabled="!canStepNext"
           title="Next period"
+          aria-label="Next period"
           @click="stepForward"
         >
           +1
@@ -126,6 +132,7 @@ const toneClass = (tone?: TimeTravelTone): string => {
           class="btn btn-xs btn-ghost border border-base-content/15 shrink-0"
           :disabled="!isActive"
           title="Return to full timeline"
+          aria-label="Reset to full timeline"
           @click="resetTimeTravel"
         >
           Reset
@@ -146,6 +153,10 @@ const toneClass = (tone?: TimeTravelTone): string => {
         step="1"
         :value="sliderValue"
         aria-label="Timeline period slider"
+        :aria-valuemin="minPeriod"
+        :aria-valuemax="maxPeriod"
+        :aria-valuenow="sliderValue"
+        :aria-valuetext="displayLabel"
         class="range range-xs range-primary flex-1 min-w-0"
         @input="onSliderInput"
       >
@@ -157,6 +168,8 @@ const toneClass = (tone?: TimeTravelTone): string => {
     <!-- Row 3: Dynamic Milestone Stat Ribbon (Expands cleanly below slider when active) -->
     <div
       v-if="isActive && stats.length > 0"
+      aria-live="polite"
+      aria-atomic="true"
       class="grid grid-cols-2 lg:grid-cols-4 gap-1.5"
     >
       <div
@@ -169,7 +182,8 @@ const toneClass = (tone?: TimeTravelTone): string => {
         </span>
         <span
           class="font-mono font-bold text-xs sm:text-[13px] leading-snug truncate"
-          :class="toneClass(stat.tone)"
+          :class="accentColor ? undefined : toneClass(stat.tone)"
+          :style="accentColor ? { color: accentColor } : undefined"
         >
           {{ stat.value }}
         </span>

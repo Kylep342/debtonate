@@ -10,7 +10,7 @@ describe('DebtonateApplet Component', () => {
     setActivePinia(pinia);
   });
 
-  it('passes Repayment Analysis title to GraphsPanel', () => {
+  it('passes Graphs title to GraphsPanel', () => {
     const wrapper = mount(DebtonateApplet, {
       global: {
         stubs: {
@@ -24,7 +24,7 @@ describe('DebtonateApplet Component', () => {
     });
 
     const panel = wrapper.findComponent({ name: 'GraphsPanel' });
-    expect(panel.props('title')).toBe('Repayment Analysis');
-    expect(wrapper.find('h2').text()).toBe('Repayment Analysis');
+    expect(panel.props('title')).toBe('Graphs');
+    expect(wrapper.find('h2').text()).toBe('Graphs');
   });
 });
