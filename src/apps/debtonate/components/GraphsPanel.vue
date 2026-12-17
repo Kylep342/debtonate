@@ -3,6 +3,7 @@ import { computed, watch } from 'vue';
 import constants from '@/apps/debtonate/constants/constants';
 import { useDebtonateCoreStore, DebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import GraphsFrame from '@/apps/shared/components/GraphsFrame.vue';
+import { buildDebtonateHeadlineTakeaway } from '@/apps/shared/functions/headlineTakeaway';
 import {
   buildDebtonateTimeTravelStats,
   TimeTravelSeriesOption,
@@ -103,6 +104,56 @@ const scrubberStats = computed<TimeTravelStat[]>(() => {
     },
   });
 });
+
+const deepDiveGraphIds: string[] = [
+  constants.GRAPH_PERCENT_OF_PAYMENT_AS_PRINCIPAL,
+  constants.GRAPH_PAYMENT_VALUE_OVER_TIME,
+];
+
+const headlineTakeaway = computed<string>(() => {
+  if (!state.loans.length) return '';
+  const loanId = initialItemId.value;
+  const budgetId = selectedScrubberBudgetId.value || constants.DEFAULT;
+  const baseSchedule = typeof state.getPaymentSchedule === 'function'
+    ? state.getPaymentSchedule(loanId, constants.DEFAULT)
+    : undefined;
+  const selectedSchedule = typeof state.getPaymentSchedule === 'function'
+    ? state.getPaymentSchedule(loanId, budgetId)
+    : undefined;
+  if (!baseSchedule || !selectedSchedule) return '';
+
+  const isRefinancingPhase = state.viewPhase === constants.PHASE_REPATRIATE;
+  const selectedBudget = state.monthlyBudgets.find((b) => b.id === budgetId);
+  const refinanceOffers = isRefinancingPhase
+    ? (state.refinancingScenarios?.[loanId] || [])
+        .map((scenario) => {
+          const refiSched = state.refinancingSchedules?.[loanId]?.[scenario.id]?.paymentSchedule?.[scenario.id];
+          if (!refiSched) return null;
+          return {
+            name: scenario.name || scenario.id,
+            payoffMonths: refiSched.amortizationSchedule.length,
+            lifetimeInterest: Number(refiSched.lifetimeInterest),
+          };
+        })
+        .filter((offer): offer is NonNullable<typeof offer> => offer !== null)
+    : undefined;
+
+  return buildDebtonateHeadlineTakeaway({
+    isRefinancingPhase,
+    isDefaultBudget: budgetId === constants.DEFAULT,
+    extraMonthlyPayment: Number(selectedBudget?.relative || 0),
+    totalMonthlyPayment: Number(selectedBudget?.absolute || state.totalMinPayment || 0),
+    selectedPayoffMonths: selectedSchedule.amortizationSchedule.length,
+    selectedLifetimeInterest: Number(selectedSchedule.lifetimeInterest),
+    baselinePayoffMonths: baseSchedule.amortizationSchedule.length,
+    baselineLifetimeInterest: Number(baseSchedule.lifetimeInterest),
+    refinanceOffers,
+    formatters: {
+      Money: globalOptions.Money,
+      cymSuffix: globalOptions.cymSuffix || '',
+    },
+  });
+});
 </script>
 
 <template>
@@ -113,6 +164,8 @@ const scrubberStats = computed<TimeTravelStat[]>(() => {
     :title="title"
     :graphs="state.graphs"
     :extra-view-ids="extraViewIds"
+    :deep-dive-graph-ids="deepDiveGraphIds"
+    :headline-takeaway="headlineTakeaway"
     :pivot-items="pivotItems"
     :watched-items="watchedItems"
     :get-item-name="getScenarioNameLocal"

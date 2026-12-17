@@ -23,6 +23,8 @@ const props = withDefaults(
     title?: string;
     graphs: Record<string, GraphConfig<LineGraphContent>>;
     extraViewIds?: string[];
+    deepDiveGraphIds?: string[];
+    headlineTakeaway?: string;
     pivotItems: any[];
     watchedItems: any[];
     getItemName: (id: string) => string;
@@ -39,6 +41,8 @@ const props = withDefaults(
   {
     title: '',
     extraViewIds: () => [],
+    deepDiveGraphIds: () => [],
+    headlineTakeaway: '',
     pivotLabel: 'Item',
     showScrubber: true,
     scrubbedPeriod: undefined,
@@ -86,17 +90,45 @@ const isExtraView = computed(() => props.extraViewIds?.includes(viewedGraphId.va
 const setViewedGraphId = (graphId: string) => viewedGraphId.value = graphId;
 
 const graphButtons: ComputedRef<Button[]> = computed(() => {
-  const gButtons = Object.keys(props.graphs).map((graphId) => ({
-    text: graphId,
-    onClick: () => setViewedGraphId(graphId),
-  }));
+  const allGraphIds = Object.keys(props.graphs);
+  const deepDiveSet = new Set(props.deepDiveGraphIds || []);
+  const hasGrouping = deepDiveSet.size > 0 && allGraphIds.some((id) => deepDiveSet.has(id));
 
-  const extraButtons = (props.extraViewIds || []).map((viewId) => ({
+  if (!hasGrouping) {
+    const gButtons = allGraphIds.map((graphId) => ({
+      text: graphId,
+      onClick: () => setViewedGraphId(graphId),
+    }));
+    const extraButtons = (props.extraViewIds || []).map((viewId) => ({
+      text: viewId,
+      onClick: () => setViewedGraphId(viewId),
+    }));
+    return [...gButtons, ...extraButtons];
+  }
+
+  const coreButtons: Button[] = allGraphIds
+    .filter((graphId) => !deepDiveSet.has(graphId))
+    .map((graphId) => ({
+      text: graphId,
+      section: 'Core Views',
+      onClick: () => setViewedGraphId(graphId),
+    }));
+
+  const extraButtons: Button[] = (props.extraViewIds || []).map((viewId) => ({
     text: viewId,
+    section: 'Core Views',
     onClick: () => setViewedGraphId(viewId),
   }));
 
-  return [...gButtons, ...extraButtons];
+  const deepDiveButtons: Button[] = allGraphIds
+    .filter((graphId) => deepDiveSet.has(graphId))
+    .map((graphId) => ({
+      text: graphId,
+      section: 'Deep Dive',
+      onClick: () => setViewedGraphId(graphId),
+    }));
+
+  return [...coreButtons, ...extraButtons, ...deepDiveButtons];
 });
 
 const pivotButtons: ComputedRef<Button[]> = computed(() =>
@@ -250,6 +282,15 @@ watch(() => props.graphs, (newGraphs) => {
           <slot name="extraPivot" />
         </div>
       </div>
+    </div>
+
+    <!-- Plain-English Headline Takeaway (hidden during active Time-Travel scrubbing) -->
+    <div
+      v-if="headlineTakeaway && !isExtraView && activeScrubbedPeriod === null"
+      :id="elementIds.ANALYSIS_HEADLINE_TAKEAWAY"
+      class="px-3 sm:px-4 py-1.5 border-b border-base-content/10 bg-base-200/35 text-xs sm:text-[13px] text-base-content/85 leading-snug shrink-0"
+    >
+      {{ headlineTakeaway }}
     </div>
 
     <!-- Time-Travel Period Scrubber & Dynamic Milestone Ribbon -->

@@ -1,15 +1,15 @@
 import { createTestingPinia } from '@pinia/testing';
-import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { mount, VueWrapper } from '@vue/test-utils';
 import { setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OptionsForm from '@/apps/appreciate/components/forms/OptionsForm.vue';
-import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
-import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import { getAppHistoryRef, resetAllStateHistory } from '@/apps/shared/composables/useStateHistory';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 describe('Appreciate OptionsForm Component', () => {
   beforeEach(() => {
@@ -30,7 +30,14 @@ describe('Appreciate OptionsForm Component', () => {
     },
   };
 
-  it('renders all sections by default when on the All tab', () => {
+  const openTab = async (wrapper: VueWrapper, label: string) => {
+    const tab = wrapper.findAll('.bg-base-300\\/40 button').find((b) => b.text() === label);
+    expect(tab).toBeDefined();
+    await tab!.trigger('click');
+    return tab!;
+  };
+
+  it('defaults to the focused Growth tab and reveals all sections on the All tab', async () => {
     const wrapper = mount(OptionsForm, {
       global: globalConfig,
     });
@@ -38,10 +45,15 @@ describe('Appreciate OptionsForm Component', () => {
     expect(wrapper.text()).toContain('Appreciate Options');
     const tabButtons = wrapper.findAll('.bg-base-300\\/40 button');
     expect(tabButtons.length).toBe(5);
-    expect(tabButtons[0].text()).toBe('All');
+    expect(tabButtons.map((b) => b.text())).toEqual(['Growth', 'Retirement', 'Display', 'Data', 'All']);
     expect(tabButtons[0].classes()).toContain('btn-primary');
 
-    // All sections are visible, with Privacy & Data Ownership at the top
+    // Growth controls shown by default; Privacy/Data hidden until selected
+    expect(wrapper.text()).toContain('Accrue Before Contribution');
+    expect(wrapper.text()).not.toContain('Privacy & Data Ownership');
+
+    // Switching to All shows every section with Privacy & Data Ownership at the top
+    await openTab(wrapper, 'All');
     const bodyText = wrapper.text();
     expect(bodyText).toContain('Privacy & Data Ownership');
     expect(bodyText).toContain('Growth & Inflation');
@@ -51,24 +63,13 @@ describe('Appreciate OptionsForm Component', () => {
     expect(bodyText.indexOf('Privacy & Data Ownership')).toBeLessThan(bodyText.indexOf('Growth & Inflation'));
   });
 
-  it('hides Privacy & Data Ownership on the Growth tab and shows it on the Data tab', async () => {
+  it('shows Privacy & Data Ownership on the Data tab while hiding Growth controls', async () => {
     const wrapper = mount(OptionsForm, {
       global: globalConfig,
     });
 
-    const tabButtons = wrapper.findAll('.bg-base-300\\/40 button');
-    const growthTab = tabButtons.find(b => b.text() === 'Growth');
-    expect(growthTab).toBeDefined();
-    await growthTab!.trigger('click');
-    expect(wrapper.text()).not.toContain('Privacy & Data Ownership');
-
-    // Click on 'Data' tab button
-    const dataTab = tabButtons.find(b => b.text() === 'Data');
-    expect(dataTab).toBeDefined();
-    await dataTab!.trigger('click');
-
-    expect(dataTab!.classes()).toContain('btn-primary');
-    // Verify privacy disclaimer is rendered and growth is hidden
+    const dataTab = await openTab(wrapper, 'Data');
+    expect(dataTab.classes()).toContain('btn-primary');
     expect(wrapper.text()).toContain('Privacy & Data Ownership');
     expect(wrapper.text()).toContain('All data and calculation activity remain strictly within your browser');
     expect(wrapper.text()).toContain('Saving, exporting, sharing, or deleting your data is at your discretion');
@@ -76,53 +77,34 @@ describe('Appreciate OptionsForm Component', () => {
   });
 
   it('renders glossary section in Data tab and opens glossary on View click', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
+    const wrapper = mount(OptionsForm, { global: globalConfig });
     const globalOptions = useGlobalOptionsStore();
+    await openTab(wrapper, 'Data');
 
     expect(wrapper.text()).toContain('Financial Glossary & Guide');
     expect(wrapper.text()).toContain('Browse definitions, calculation formulas, and strategies for all investment and retirement metrics.');
 
-    const buttons = wrapper.findAllComponents(BaseButton);
-    const viewButton = buttons.find((btn) => btn.text() === 'View');
+    const viewButton = wrapper.findAllComponents(BaseButton).find((btn) => btn.text() === 'View');
     expect(viewButton).toBeDefined();
-
     await viewButton!.trigger('click');
     expect(globalOptions.openGlossary).toHaveBeenCalled();
   });
 
-  it('renders auto-load toggle next to state controls and calls toggleAutoLoadState', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
+  it('renders auto-load and auto-save toggles in Data tab and calls globalOptions toggles', async () => {
+    const wrapper = mount(OptionsForm, { global: globalConfig });
     const globalOptions = useGlobalOptionsStore();
+    await openTab(wrapper, 'Data');
 
     expect(wrapper.text()).toContain('Browser Local Storage & State');
-    expect(wrapper.text()).toContain('Auto-load state');
+    const autoLoad = wrapper.find('#optionsForm-auto-load');
+    const autoSave = wrapper.find('#optionsForm-auto-save');
+    expect(autoLoad.exists()).toBe(true);
+    expect(autoSave.exists()).toBe(true);
 
-    const toggle = wrapper.find('#optionsForm-auto-load');
-    expect(toggle.exists()).toBe(true);
-
-    await toggle.trigger('change');
+    await autoLoad.trigger('change');
     expect(globalOptions.toggleAutoLoadState).toHaveBeenCalled();
-  });
 
-  it('renders auto-save toggle next to state controls and calls toggleAutoSaveState', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
-    const globalOptions = useGlobalOptionsStore();
-
-    expect(wrapper.text()).toContain('Auto-save state');
-
-    const toggle = wrapper.find('#optionsForm-auto-save');
-    expect(toggle.exists()).toBe(true);
-
-    await toggle.trigger('change');
+    await autoSave.trigger('change');
     expect(globalOptions.toggleAutoSaveState).toHaveBeenCalled();
   });
 
@@ -130,9 +112,8 @@ describe('Appreciate OptionsForm Component', () => {
     const history = getAppHistoryRef('appreciate');
     history.value = [];
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     const undoBtn = wrapper.find('#optionsForm-undo');
     expect(undoBtn.exists()).toBe(true);
@@ -145,8 +126,6 @@ describe('Appreciate OptionsForm Component', () => {
     await wrapper.vm.$nextTick();
 
     expect(undoBtn.attributes('disabled')).toBeUndefined();
-
-    // Trigger undo
     await undoBtn.trigger('click');
     expect(history.value[0].summary).toBe('2 instruments ($20,000)');
   });
@@ -166,17 +145,14 @@ describe('Appreciate OptionsForm Component', () => {
       { id: '2', timestamp: Date.now() - 30000, hash: 'hash2', summary: 'Previous: 1 instrument', data: { 'appreciate.instruments': [validInstrument] } },
     ];
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     expect(wrapper.text()).toContain('State Memory (Last 2 of 10)');
     expect(wrapper.text()).toContain('Current: 0 instruments');
     expect(wrapper.text()).toContain('Previous: 1 instrument');
 
-    const restore0 = wrapper.find('#optionsForm-restore-0');
-    expect(restore0.attributes('disabled')).toBeDefined();
-
+    expect(wrapper.find('#optionsForm-restore-0').attributes('disabled')).toBeDefined();
     const restore1 = wrapper.find('#optionsForm-restore-1');
     expect(restore1.attributes('disabled')).toBeUndefined();
 
@@ -190,9 +166,8 @@ describe('Appreciate OptionsForm Component', () => {
       { id: '1', timestamp: Date.now(), hash: 'hash1', summary: 'Snapshot', data: {} },
     ];
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     const clearHistoryBtn = wrapper.find('#optionsForm-clear-history');
     expect(clearHistoryBtn.exists()).toBe(true);
@@ -202,20 +177,14 @@ describe('Appreciate OptionsForm Component', () => {
     expect(wrapper.find('#optionsForm-history').exists()).toBe(false);
   });
 
-  it('toggles inflation-indexed career contributions, contribution limits, and retirement spending', async () => {
+  it('toggles inflation-indexed career contributions, contribution limits, and retirement spending on Growth tab', async () => {
     const { useAppreciateCoreStore } = await import('@/apps/appreciate/stores/core');
     const store = useAppreciateCoreStore();
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
 
     const contribToggle = wrapper.find('#optionsForm-inflate-contributions');
     const limitToggle = wrapper.find('#optionsForm-index-limits');
     const withdrawalToggle = wrapper.find('#optionsForm-inflate-withdrawals');
-
-    expect(contribToggle.exists()).toBe(true);
-    expect(limitToggle.exists()).toBe(true);
-    expect(withdrawalToggle.exists()).toBe(true);
 
     expect(store.inflateContributions).toBe(false);
     await contribToggle.trigger('click');
@@ -244,22 +213,16 @@ describe('Appreciate OptionsForm Component', () => {
       configurable: true,
     });
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'All');
 
-    // Save button pushes a snapshot with formatted instrument summary
     const saveBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Save');
-    expect(saveBtn).toBeDefined();
     await saveBtn!.trigger('click');
     expect(store.saveState).toHaveBeenCalled();
     const history = getAppHistoryRef('appreciate');
-    expect(history.value.length).toBeGreaterThan(0);
     expect(history.value[0].summary).toContain('1 instrument');
 
-    // Copy JSON button writes to clipboard and resets after 2s
     const copyBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Copy');
-    expect(copyBtn).toBeDefined();
     await copyBtn!.trigger('click');
     await Promise.resolve();
     expect(writeTextSpy).toHaveBeenCalledTimes(1);
@@ -268,7 +231,6 @@ describe('Appreciate OptionsForm Component', () => {
     vi.advanceTimersByTime(2100);
     await wrapper.vm.$nextTick();
 
-    // Update numeric horizon inputs
     const numberInputs = wrapper.findAll('input[type="number"]');
     expect(numberInputs.length).toBeGreaterThanOrEqual(4);
     await numberInputs[0].setValue(25);
@@ -288,12 +250,8 @@ describe('Appreciate OptionsForm Component', () => {
     const store = useAppreciateCoreStore();
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
-    const dataTab = wrapper.findAll('button').find((b) => b.text() === 'Data');
-    await dataTab?.trigger('click');
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     const printBtn = wrapper.find('#btn-options-print');
     expect(printBtn.exists()).toBe(true);

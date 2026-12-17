@@ -4,6 +4,10 @@ import constants from '@/apps/appreciate/constants/constants';
 import { useAppreciateCoreStore, AppreciateCoreStore } from '@/apps/appreciate/stores/core';
 import GraphsFrame from '@/apps/shared/components/GraphsFrame.vue';
 import {
+  buildAppreciateCareerHeadlineTakeaway,
+  buildAppreciateRetirementHeadlineTakeaway,
+} from '@/apps/shared/functions/headlineTakeaway';
+import {
   buildAppreciateCareerTimeTravelStats,
   buildAppreciateRetirementTimeTravelStats,
   TimeTravelSeriesOption,
@@ -123,6 +127,80 @@ const scrubberStats = computed<TimeTravelStat[]>(() => {
     formatters,
   });
 });
+
+const deepDiveGraphIds: string[] = [
+  constants.GRAPH_PURCHASING_POWER_OVER_TIME,
+  constants.GRAPH_CONTRIBUTIONS_VS_GROWTH_OVER_TIME,
+  constants.GRAPH_ESCAPE_VELOCITY_OVER_TIME,
+  constants.GRAPH_YIELD_VS_DRAWDOWN_OVER_TIME,
+];
+
+const headlineTakeaway = computed<string>(() => {
+  if (!state.instruments.length) return '';
+  const instrumentId = initialItemId.value;
+  const seriesId = selectedScrubberSeriesId.value || constants.DEFAULT;
+  const formatters = {
+    Money: globalOptions.Money,
+    cymSuffix: globalOptions.cymSuffix || '',
+  };
+
+  if (isRetirementPhase.value) {
+    const withdrawalSchedule = typeof state.getWithdrawalSchedule === 'function'
+      ? state.getWithdrawalSchedule(instrumentId, seriesId)
+      : undefined;
+    if (!withdrawalSchedule) return '';
+
+    const nominalWithdrawal = typeof state.getNominalWithdrawalSchedule === 'function'
+      ? state.getNominalWithdrawalSchedule(instrumentId, seriesId)
+      : undefined;
+    const checkSched = nominalWithdrawal?.amortizationSchedule?.length ? nominalWithdrawal : withdrawalSchedule;
+    const gainsMoreThanSpends = Number(checkSched.lifetimeGrowth) >= Number(checkSched.lifetimeWithdrawal);
+    const rows = withdrawalSchedule.amortizationSchedule || [];
+    const endingBalance = rows.length > 0 ? Number(rows[rows.length - 1].currentBalance) : 0;
+    const depletionIdx = gainsMoreThanSpends ? -1 : rows.findIndex((r) => Number(r.currentBalance) <= 0.01);
+    const swr = typeof state.getSafeWithdrawalRate === 'function'
+      ? state.getSafeWithdrawalRate(instrumentId, seriesId)
+      : undefined;
+    const budget = state.monthlyWithdrawalBudgets.find((b) => b.id === seriesId);
+
+    return buildAppreciateRetirementHeadlineTakeaway({
+      monthlyNetWithdrawal: Number(budget?.absolute ?? state.desiredNetIncome ?? 0),
+      yearsToSpend: Number(state.yearsToSpend || 0),
+      endingBalance,
+      gainsMoreThanSpends,
+      depletionMonths: depletionIdx !== -1 ? depletionIdx + 1 : null,
+      swrFormatted: swr?.formatted || '-',
+      formatters,
+    });
+  }
+
+  const contributionSchedule = typeof state.getContributionSchedule === 'function'
+    ? state.getContributionSchedule(instrumentId, seriesId)
+    : undefined;
+  const baselineSchedule = typeof state.getContributionSchedule === 'function'
+    ? state.getContributionSchedule(instrumentId, constants.DEFAULT)
+    : undefined;
+  if (!contributionSchedule || !baselineSchedule) return '';
+
+  const rows = contributionSchedule.amortizationSchedule || [];
+  const baseRows = baselineSchedule.amortizationSchedule || [];
+  const endingBalance = rows.length > 0 ? Number(rows[rows.length - 1].currentBalance) : 0;
+  const baselineEndingBalance = baseRows.length > 0 ? Number(baseRows[baseRows.length - 1].currentBalance) : 0;
+  const budget = state.monthlyBudgets.find((b) => b.id === seriesId);
+  const steadyState = typeof state.getSteadyStateMonthlyWithdrawal === 'function'
+    ? state.getSteadyStateMonthlyWithdrawal(instrumentId, seriesId)
+    : 0;
+
+  return buildAppreciateCareerHeadlineTakeaway({
+    isDefaultBudget: seriesId === constants.DEFAULT,
+    monthlyContribution: Number(budget?.absolute || 0),
+    yearsToContribute: Number(state.yearsToContribute || 0),
+    endingBalance,
+    baselineEndingBalance,
+    steadyStateMonthlyWithdrawal: Number(steadyState || 0),
+    formatters,
+  });
+});
 </script>
 
 <template>
@@ -133,6 +211,8 @@ const scrubberStats = computed<TimeTravelStat[]>(() => {
     :title="title"
     :graphs="state.graphs"
     :extra-view-ids="extraViewIds"
+    :deep-dive-graph-ids="deepDiveGraphIds"
+    :headline-takeaway="headlineTakeaway"
     :pivot-items="state.instrumentsWithTotals"
     :watched-items="state.instruments"
     :get-item-name="state.getInstrumentName"

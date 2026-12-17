@@ -221,20 +221,31 @@ onUnmounted(() => {
       ]"
       @keydown="handleListKeydown"
     >
-      <li
-        v-for="button in buttons"
+      <template
+        v-for="(button, index) in buttons"
         :key="button.text"
-        role="none"
-        @click.prevent="handleItemClick(button)"
       >
-        <button
-          type="button"
-          role="menuitem"
-          class="w-full text-left"
+        <li
+          v-if="button.section && (index === 0 || buttons[index - 1]?.section !== button.section)"
+          role="presentation"
+          class="menu-title px-2 pt-1.5 pb-0.5 text-[10px] uppercase tracking-wider font-bold text-base-content/55 select-none pointer-events-none"
+          :class="index > 0 ? 'mt-1 border-t border-base-content/10' : ''"
         >
-          {{ button.text }}
-        </button>
-      </li>
+          <span>{{ button.section }}</span>
+        </li>
+        <li
+          role="none"
+          @click.prevent="handleItemClick(button)"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            class="w-full text-left"
+          >
+            {{ button.text }}
+          </button>
+        </li>
+      </template>
     </ul>
   </div>
 </template>

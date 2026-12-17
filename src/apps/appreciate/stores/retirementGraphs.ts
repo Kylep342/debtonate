@@ -1,4 +1,3 @@
-import { scaleLinear } from 'd3-scale';
 import { withdrawals, withdrawalTypes } from 'moneyfunx';
 import { computed, ComputedRef } from 'vue';
 
@@ -7,6 +6,12 @@ import { toFloatWithdrawalSchedule } from '@/apps/appreciate/stores/converters';
 import { AppreciateSchedulesSlice } from '@/apps/appreciate/stores/schedules';
 import { AppreciateCoreState } from '@/apps/appreciate/stores/types';
 import { UIInstrument } from '@/apps/appreciate/types/core';
+import {
+  computeLineSeriesBounds,
+  createLineGraphConfig,
+  formatHoverRateLineName,
+  mapSchedulePoints,
+} from '@/apps/shared/functions/graphBuilders';
 import { GraphXScaleFactory } from '@/apps/shared/functions/storeHelpers';
 import { GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { MonthlyBudget } from '@/apps/shared/types/core';
@@ -25,82 +30,79 @@ export const useAppreciateRetirementGraphs = (
   isInflationHoverActive: ComputedRef<boolean>,
   globalOptions: GlobalOptionsStore
 ) => {
-  const getWithdrawalBudgetHoverLineName = (id: string, period?: number): string => {
-    const base = schedules.getWithdrawalBudgetAbsoluteRate(id);
-    if (!isInflationHoverActive.value || !period || period <= 0) {
-      return base;
+  const getWithdrawalBudgetHoverLineName = (id: string, period?: number): string =>
+    formatHoverRateLineName(
+      globalOptions,
+      schedules.getWithdrawalBudgetAbsoluteRate(id),
+      schedules.getWithdrawalBudget(id)?.absolute,
+      period,
+      isInflationHoverActive.value,
+      state.inflateWithdrawals.value,
+    );
+
+  const getCareerEndingBalance = (instId: string, baseCareerId: string, nominal: boolean = false): number => {
+    const careerSchedule = nominal
+      ? schedules.getNominalContributionSchedule(instId, baseCareerId)
+      : schedules.getContributionSchedule(instId, baseCareerId);
+    const rows = careerSchedule.amortizationSchedule;
+    return rows.length > 0
+      ? Number(rows[rows.length - 1].currentBalance)
+      : Number(schedules.getInstrument(instId)?.currentBalance || 0);
+  };
+
+  const buildInitialRetirementPoint = (
+    instId: string,
+    baseCareerId: string,
+    trackNominal: boolean,
+  ): Point => {
+    const pt: Point = {
+      x: schedules.careerOffsetPeriods.value,
+      y: getCareerEndingBalance(instId, baseCareerId, false),
+    };
+    if (trackNominal) {
+      pt.nominalY = getCareerEndingBalance(instId, baseCareerId, true);
     }
-    const budget = schedules.getWithdrawalBudget(id);
-    if (!budget || budget.absolute === 0) return base;
-    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
-    if (state.inflateWithdrawals.value) {
-      const nom = globalOptions.inflate(budget.absolute, period);
-      return `${base} (${globalOptions.Money(nom)})`;
-    }
-    const deflated = globalOptions.deflate(budget.absolute, period);
-    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
+    return pt;
   };
 
   const withdrawalBalancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs: Graphs<LineGraphContent> = {};
     const trackNominal = isInflationHoverActive.value;
+    const baseCareerId = state.selectedCareerBudgetId.value || constants.DEFAULT;
+
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMaxY = 0;
+      const initPt = buildInitialRetirementPoint(inst.id, baseCareerId, trackNominal);
 
       schedules.monthlyWithdrawalBudgets.value.forEach((budget: MonthlyBudget) => {
-        const line: Point[] = [];
-        const baseCareerId = state.selectedCareerBudgetId.value || constants.DEFAULT;
-        const careerSchedule = schedules.getContributionSchedule(inst.id, baseCareerId);
-        const initialBalance = careerSchedule.amortizationSchedule.length > 0
-          ? careerSchedule.amortizationSchedule.slice(-1)[0].currentBalance
-          : (schedules.getInstrument(inst.id)?.currentBalance || 0);
-
-        const initPt: Point = { x: schedules.careerOffsetPeriods.value, y: Number(initialBalance) };
-        if (trackNominal) {
-          const nomCareer = schedules.getNominalContributionSchedule(inst.id, baseCareerId);
-          const nomInit = nomCareer.amortizationSchedule.length > 0
-            ? nomCareer.amortizationSchedule[nomCareer.amortizationSchedule.length - 1].currentBalance
-            : (schedules.getInstrument(inst.id)?.currentBalance || 0);
-          initPt.nominalY = Number(nomInit);
-        }
-        line.push(initPt);
-
         const nomRows = trackNominal
           ? schedules.getNominalWithdrawalSchedule(inst.id, budget.id).amortizationSchedule
           : undefined;
-        schedules.getWithdrawalSchedule(inst.id, budget.id).amortizationSchedule.forEach(
-          (record: withdrawalTypes.WithdrawalRecord, idx: number) => {
-            const pt: Point = { x: record.period, y: Number(record.currentBalance) };
-            if (trackNominal && nomRows?.[idx]) {
-              pt.nominalY = Number(nomRows[idx].currentBalance);
-            }
-            line.push(pt);
-          }
-        );
-        lines[budget.id] = line;
-
-        const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
-        const lineMaxY = line.reduce((max, p) => Math.max(max, p.y), 0);
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
+        lines[budget.id] = [
+          { ...initPt },
+          ...mapSchedulePoints(
+            schedules.getWithdrawalSchedule(inst.id, budget.id).amortizationSchedule,
+            (record: withdrawalTypes.WithdrawalRecord) => Number(record.currentBalance),
+            nomRows,
+            trackNominal,
+          ),
+        ];
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
         config: {
           minX: schedules.careerOffsetPeriods.value,
           minY: 0,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
+          maxX: bounds.maxX,
+          maxY: bounds.maxY * 1.1,
         },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'WithdrawalBalances',
-      type: 'line',
       color: schedules.getBudgetColor,
       graphs,
       header: (instrumentId: string) =>
@@ -113,68 +115,46 @@ export const useAppreciateRetirementGraphs = (
         globalOptions.deflateAllMoney
           ? 'Monitor retirement depletion horizons in today\'s real purchasing power (CYM)'
           : 'Monitor retirement depletion horizons and capital longevity across spending strategies',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Balance${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const withdrawalPurchasingPowerGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs: Graphs<LineGraphContent> = {};
+    const baseCareerId = state.selectedCareerBudgetId.value || constants.DEFAULT;
+
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMaxY = 0;
+      const realCareerSchedule = schedules.realContributionScenarios.value[baseCareerId]?.[inst.id];
+      const initialRealBalance = realCareerSchedule && realCareerSchedule.amortizationSchedule.length > 0
+        ? Number(realCareerSchedule.amortizationSchedule[realCareerSchedule.amortizationSchedule.length - 1].currentBalance)
+        : globalOptions.deflate(schedules.getInstrument(inst.id)?.currentBalance || 0, schedules.careerOffsetPeriods.value);
 
       schedules.monthlyWithdrawalBudgets.value.forEach((budget: MonthlyBudget) => {
-        const line: Point[] = [];
-        const baseCareerId = state.selectedCareerBudgetId.value || constants.DEFAULT;
-        const realCareerSchedule = schedules.realContributionScenarios.value[baseCareerId]?.[inst.id];
-        const initialRealBalance = realCareerSchedule && realCareerSchedule.amortizationSchedule.length > 0
-          ? Number(realCareerSchedule.amortizationSchedule[realCareerSchedule.amortizationSchedule.length - 1].currentBalance)
-          : globalOptions.deflate(schedules.getInstrument(inst.id)?.currentBalance || 0, schedules.careerOffsetPeriods.value);
-
-        line.push({
-          x: schedules.careerOffsetPeriods.value,
-          y: initialRealBalance,
-        });
-
         const realWithdrawalSchedule = schedules.realWithdrawalScenarios.value[budget.id]?.[inst.id];
-        realWithdrawalSchedule?.amortizationSchedule?.forEach(
-          (record: withdrawalTypes.WithdrawalRecord) => {
-            line.push({
-              x: record.period,
-              y: Number(record.currentBalance),
-            });
-          }
-        );
-        lines[budget.id] = line;
-
-        const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
-        const lineMaxY = line.reduce((max, p) => Math.max(max, p.y), 0);
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
+        lines[budget.id] = [
+          { x: schedules.careerOffsetPeriods.value, y: initialRealBalance },
+          ...mapSchedulePoints(
+            realWithdrawalSchedule?.amortizationSchedule ?? [],
+            (record: withdrawalTypes.WithdrawalRecord) => Number(record.currentBalance),
+          ),
+        ];
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
         config: {
           minX: schedules.careerOffsetPeriods.value,
           minY: 0,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
+          maxX: bounds.maxX,
+          maxY: bounds.maxY * 1.1,
         },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'WithdrawalPurchasingPower',
-      type: 'line',
       color: schedules.getBudgetColor,
       graphs,
       header: (instrumentId: string) =>
@@ -184,15 +164,8 @@ export const useAppreciateRetirementGraphs = (
       valueLabel: () => 'Purchasing Power',
       subheader: () =>
         'Evaluate the real inflation-adjusted purchasing power of your remaining retirement reserves',
-      x: globalOptions.Period,
-      xFormat: (x: number) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => 'Purchasing Power',
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const withdrawalLongevityEnvelopeGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -208,7 +181,6 @@ export const useAppreciateRetirementGraphs = (
       nominal: Record<string, withdrawalTypes.WithdrawalSchedule>;
     } => {
       const retirementInstruments = schedules.buildRetirementBigIntInstruments(baseCareerId, rateDelta);
-
       const rawBiSchedule = withdrawals.drawdownInstruments(
         retirementInstruments,
         schedules.buildWithdrawalInput(baseBudget.relative),
@@ -228,23 +200,11 @@ export const useAppreciateRetirementGraphs = (
 
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMaxY = 0;
-
-      const careerSchedule = schedules.getContributionSchedule(inst.id, baseCareerId);
-      const initialBalance = careerSchedule.amortizationSchedule.length > 0
-        ? careerSchedule.amortizationSchedule.slice(-1)[0].currentBalance
-        : (schedules.getInstrument(inst.id)?.currentBalance || 0);
-      const nomCareerSchedule = trackNominal
-        ? schedules.getNominalContributionSchedule(inst.id, baseCareerId)
-        : undefined;
-      const nomInitialBalance = nomCareerSchedule && nomCareerSchedule.amortizationSchedule.length > 0
-        ? nomCareerSchedule.amortizationSchedule[nomCareerSchedule.amortizationSchedule.length - 1].currentBalance
-        : (schedules.getInstrument(inst.id)?.currentBalance || 0);
+      const initPt = buildInitialRetirementPoint(inst.id, baseCareerId, trackNominal);
 
       const scenarios: Array<{
         id: string;
-        schedule: withdrawalTypes.WithdrawalSchedule;
+        schedule?: withdrawalTypes.WithdrawalSchedule;
         nominalSchedule?: withdrawalTypes.WithdrawalSchedule;
       }> = [
         { id: 'bull', schedule: bullSchedules.lensed[inst.id], nominalSchedule: bullSchedules.nominal[inst.id] },
@@ -257,44 +217,32 @@ export const useAppreciateRetirementGraphs = (
       ];
 
       scenarios.forEach(({ id, schedule, nominalSchedule }) => {
-        const initPt: Point = { x: schedules.careerOffsetPeriods.value, y: Number(initialBalance) };
-        if (trackNominal) {
-          initPt.nominalY = Number(nomInitialBalance);
-        }
-        const line: Point[] = [initPt];
         const nomRows = trackNominal ? nominalSchedule?.amortizationSchedule : undefined;
-        schedule?.amortizationSchedule?.forEach((record: withdrawalTypes.WithdrawalRecord, idx: number) => {
-          const pt: Point = {
-            x: record.period,
-            y: Number(record.currentBalance),
-          };
-          if (trackNominal && nomRows?.[idx]) {
-            pt.nominalY = Number(nomRows[idx].currentBalance);
-          }
-          line.push(pt);
-        });
-        lines[id] = line;
-
-        const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
-        const lineMaxY = line.reduce((max, p) => Math.max(max, p.y), 0);
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
+        lines[id] = [
+          { ...initPt },
+          ...mapSchedulePoints(
+            schedule?.amortizationSchedule ?? [],
+            (record: withdrawalTypes.WithdrawalRecord) => Number(record.currentBalance),
+            nomRows,
+            trackNominal,
+          ),
+        ];
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
         config: {
           minX: schedules.careerOffsetPeriods.value,
           minY: 0,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
+          maxX: bounds.maxX,
+          maxY: bounds.maxY * 1.1,
         },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'LongevityEnvelope',
-      type: 'line',
       color: (id: string) => {
         if (id === 'bull') return '#10b981';
         if (id === 'base') return '#3b82f6';
@@ -322,15 +270,8 @@ export const useAppreciateRetirementGraphs = (
         globalOptions.deflateAllMoney
           ? 'Stress-test real portfolio survival (CYM) across Bull (+2%), Base (Expected), and Bear (-2%) market returns'
           : 'Stress-test portfolio survival across Bull (+2%), Base (Expected), and Bear (-2%) market returns',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Balance${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const withdrawalYieldVsDrawdownGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -339,62 +280,40 @@ export const useAppreciateRetirementGraphs = (
 
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMinY = 0;
-      let overallMaxY = 0;
 
       schedules.monthlyWithdrawalBudgets.value.forEach((budget: MonthlyBudget) => {
-        const yieldLine: Point[] = [];
-        const drawdownLine: Point[] = [];
-        const sched = schedules.getWithdrawalSchedule(inst.id, budget.id);
+        const rows = schedules.getWithdrawalSchedule(inst.id, budget.id).amortizationSchedule;
         const nomRows = trackNominal
           ? schedules.getNominalWithdrawalSchedule(inst.id, budget.id).amortizationSchedule
           : undefined;
-
-        sched.amortizationSchedule.forEach((record: withdrawalTypes.WithdrawalRecord, idx: number) => {
-          const y = Number(record.growth);
-          const w = Number(record.withdrawal);
-          const yPt: Point = { x: record.period, y };
-          const wPt: Point = { x: record.period, y: w };
-          if (trackNominal && nomRows?.[idx]) {
-            yPt.nominalY = Number(nomRows[idx].growth);
-            wPt.nominalY = Number(nomRows[idx].withdrawal);
-          }
-          yieldLine.push(yPt);
-          drawdownLine.push(wPt);
-        });
-
-        lines[`${budget.id}_yield`] = yieldLine;
-        lines[`${budget.id}_drawdown`] = drawdownLine;
-
-        const lineMaxX = yieldLine.length > 0 ? yieldLine[yieldLine.length - 1].x : 0;
-        const lineMinY = Math.min(
-          yieldLine.reduce((min, p) => Math.min(min, p.y), 0),
-          drawdownLine.reduce((min, p) => Math.min(min, p.y), 0)
+        lines[`${budget.id}_yield`] = mapSchedulePoints(
+          rows,
+          (record: withdrawalTypes.WithdrawalRecord) => Number(record.growth),
+          nomRows,
+          trackNominal,
         );
-        const lineMaxY = Math.max(
-          yieldLine.reduce((max, p) => Math.max(max, p.y), 0),
-          drawdownLine.reduce((max, p) => Math.max(max, p.y), 0)
+        lines[`${budget.id}_drawdown`] = mapSchedulePoints(
+          rows,
+          (record: withdrawalTypes.WithdrawalRecord) => Number(record.withdrawal),
+          nomRows,
+          trackNominal,
         );
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMinY = Math.min(overallMinY, lineMinY);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
         config: {
           minX: schedules.careerOffsetPeriods.value,
-          minY: overallMinY,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
+          minY: bounds.minY,
+          maxX: bounds.maxX,
+          maxY: bounds.maxY * 1.1,
         },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'YieldVsDrawdown',
-      type: 'line',
       color: (id: string) => {
         const baseId = id.replace(/_yield|_drawdown/, '');
         if (id.endsWith('_yield')) return '#10b981';
@@ -425,15 +344,8 @@ export const useAppreciateRetirementGraphs = (
         globalOptions.deflateAllMoney
           ? 'Determine real retirement sustainability in today\'s dollars (CYM) comparing real yield against cash withdrawn'
           : 'Determine retirement sustainability by comparing monthly investment yield against cash withdrawn',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Periodic Amount${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   return {

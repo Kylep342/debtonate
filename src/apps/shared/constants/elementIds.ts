@@ -40,6 +40,7 @@ const MENU_ANALYSIS_GRAPH = 'menu-analysis-graph';
 const MENU_ANALYSIS_ENTITY = 'menu-analysis-entity';
 const MENU_ANALYSIS_SERIES = 'menu-analysis-series';
 const MENU_ANALYSIS_CAREER_BUDGET = 'menu-analysis-career-budget';
+const ANALYSIS_HEADLINE_TAKEAWAY = 'analysis-headline-takeaway';
 
 export default Object.freeze({
   GLOBAL_OPTIONS_ID,
@@ -59,6 +60,7 @@ export default Object.freeze({
   MENU_ANALYSIS_ENTITY,
   MENU_ANALYSIS_SERIES,
   MENU_ANALYSIS_CAREER_BUDGET,
+  ANALYSIS_HEADLINE_TAKEAWAY,
   BTN_COPY_SHARE_LINK,
   BTN_EXPORT_SCHEDULE_CSV,
   BTN_EXPORT_SCHEDULE_JSON,

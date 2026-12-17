@@ -2,6 +2,7 @@ export type Button = {
   text: string
   onClick: Function
   classes?: any
+  section?: string
 };
 
 export type Menu = {

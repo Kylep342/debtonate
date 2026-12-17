@@ -1,10 +1,15 @@
-import { scaleLinear } from 'd3-scale';
 import { paymentTypes } from 'moneyfunx';
 import { computed, ComputedRef } from 'vue';
 
 import constants from '@/apps/debtonate/constants/constants';
 import { DebtonateSchedulesSlice } from '@/apps/debtonate/stores/schedules';
 import { DebtonateCoreState } from '@/apps/debtonate/stores/types';
+import {
+  computeLineSeriesBounds,
+  createLineGraphConfig,
+  formatHoverRateLineName,
+  mapSchedulePoints,
+} from '@/apps/shared/functions/graphBuilders';
 import { GraphXScaleFactory } from '@/apps/shared/functions/storeHelpers';
 import { GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import {
@@ -41,17 +46,14 @@ export const useDebtonateRefinancingGraphs = (
     return id;
   };
 
-  const getScenarioHoverLineName = (id: string, period?: number, anchorId?: string): string => {
-    const base = getScenarioLineName(id, anchorId);
-    if (!isInflationHoverActive.value || !period || period <= 0) {
-      return base;
-    }
-    const payment = getScenarioPaymentRate(id, anchorId);
-    if (payment <= 0) return base;
-    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
-    const deflated = globalOptions.deflate(payment, period);
-    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(payment)})`;
-  };
+  const getScenarioHoverLineName = (id: string, period?: number, anchorId?: string): string =>
+    formatHoverRateLineName(
+      globalOptions,
+      getScenarioLineName(id, anchorId),
+      getScenarioPaymentRate(id, anchorId),
+      period,
+      isInflationHoverActive.value,
+    );
 
   const getScenarioColor = (id: string): string => {
     if (schedules.getLoan(id)) return globalOptions.colorPalette[0];
@@ -98,34 +100,22 @@ export const useDebtonateRefinancingGraphs = (
 
         maxX = Math.max(maxX, schedule.amortizationSchedule.length);
         maxY = Math.max(maxY, scenario.currentBalance);
-
-        lines[scenario.id] = schedule.amortizationSchedule.map(
-          (record: paymentTypes.PaymentRecord, idx: number) => {
-            const pt: Point = {
-              x: record.period,
-              y: Number(record.principalRemaining),
-            };
-            if (trackNominal && nomRows?.[idx]) {
-              pt.nominalY = Number(nomRows[idx].principalRemaining);
-            }
-            return pt;
-          }
+        lines[scenario.id] = mapSchedulePoints(
+          schedule.amortizationSchedule,
+          (record: paymentTypes.PaymentRecord) => Number(record.principalRemaining),
+          nomRows,
+          trackNominal,
         );
       });
 
       graphs[parentLoanId] = {
-        config: {
-          maxX,
-          minY: 0,
-          maxY,
-        },
+        config: { maxX, minY: 0, maxY },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'RefinancingBalances',
-      type: 'line',
       color: getScenarioColor,
       graphs,
       header: (loanId: string) => `Balance Comparison${globalOptions.cymSuffix} - ${schedules.getLoanName(loanId)}`,
@@ -137,15 +127,8 @@ export const useDebtonateRefinancingGraphs = (
         globalOptions.deflateAllMoney
           ? 'Compare real debt elimination trajectories in today\'s dollars (CYM) between current terms and refinancing offers'
           : 'Compare payoff trajectory and debt elimination speed between current terms and refinancing offers',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Balance${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const refinancingInterestPaidGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -159,8 +142,6 @@ export const useDebtonateRefinancingGraphs = (
         ...(state.refinancingScenarios.value[parentLoanId] || []),
       ];
 
-      let maxX = 0;
-      let maxY = 0;
       const lines: ChartSeries<Point> = {};
 
       scenarios.forEach((scenario) => {
@@ -169,17 +150,12 @@ export const useDebtonateRefinancingGraphs = (
           ? schedules.getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
           : undefined;
 
-        maxX = Math.max(maxX, schedule.amortizationSchedule.length);
-
         let cumulativeInterest = 0;
         let nomCumulativeInterest = 0;
         lines[scenario.id] = schedule.amortizationSchedule.map(
           (record: paymentTypes.PaymentRecord, idx: number) => {
             cumulativeInterest += Number(record.interest);
-            const pt: Point = {
-              x: record.period,
-              y: cumulativeInterest,
-            };
+            const pt: Point = { x: record.period, y: cumulativeInterest };
             if (trackNominal && nomRows?.[idx]) {
               nomCumulativeInterest += Number(nomRows[idx].interest);
               pt.nominalY = nomCumulativeInterest;
@@ -187,22 +163,17 @@ export const useDebtonateRefinancingGraphs = (
             return pt;
           }
         );
-        maxY = Math.max(maxY, cumulativeInterest);
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[parentLoanId] = {
-        config: {
-          maxX,
-          minY: 0,
-          maxY,
-        },
+        config: { maxX: bounds.maxX, minY: 0, maxY: bounds.maxY },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'RefinancingInterestPaid',
-      type: 'line',
       color: getScenarioColor,
       graphs,
       header: (loanId: string) =>
@@ -215,15 +186,8 @@ export const useDebtonateRefinancingGraphs = (
         globalOptions.deflateAllMoney
           ? 'Compare real inflation-adjusted lifetime interest expense (CYM) between your current loan and refinancing proposals'
           : 'Compare total lifetime interest expense between your current loan and new refinancing proposals',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Interest Paid${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const refinancingPaymentValueGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -237,8 +201,6 @@ export const useDebtonateRefinancingGraphs = (
         ...(state.refinancingScenarios.value[parentLoanId] || []),
       ];
 
-      let maxX = 0;
-      let maxY = 0;
       const lines: ChartSeries<Point> = {};
 
       scenarios.forEach((scenario) => {
@@ -247,34 +209,23 @@ export const useDebtonateRefinancingGraphs = (
           ? schedules.getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
           : undefined;
 
-        maxX = Math.max(maxX, schedule.amortizationSchedule.length);
-        lines[scenario.id] = schedule.amortizationSchedule.map(
-          (record: paymentTypes.PaymentRecord, idx: number) => {
-            const paymentVal = Number(record.principal) + Number(record.interest);
-            maxY = Math.max(maxY, paymentVal);
-            const pt: Point = { x: record.period, y: paymentVal };
-            if (trackNominal && nomRows?.[idx]) {
-              pt.nominalY = Number(nomRows[idx].principal) + Number(nomRows[idx].interest);
-            }
-            return pt;
-          }
+        lines[scenario.id] = mapSchedulePoints(
+          schedule.amortizationSchedule,
+          (record: paymentTypes.PaymentRecord) => Number(record.principal) + Number(record.interest),
+          nomRows,
+          trackNominal,
         );
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[parentLoanId] = {
-        config: {
-          minX: 1,
-          maxX,
-          minY: 0,
-          maxY: maxY * 1.1,
-        },
+        config: { minX: 1, maxX: bounds.maxX, minY: 0, maxY: bounds.maxY * 1.1 },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'RefinancingPaymentValue',
-      type: 'line',
       color: getScenarioColor,
       graphs,
       header: (loanId: string) =>
@@ -285,15 +236,8 @@ export const useDebtonateRefinancingGraphs = (
       valueLabel: () => 'Payment Worth',
       subheader: () =>
         `Compare how ${globalOptions.Percent(globalOptions.inflationFactor)}/yr inflation reduces the real monthly payment burden of your current loan vs refinancing offers`,
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Payment Worth${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   return {

@@ -1,15 +1,15 @@
 import { createTestingPinia } from '@pinia/testing';
-import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { mount, VueWrapper } from '@vue/test-utils';
 import { setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OptionsForm from '@/apps/debtonate/components/forms/OptionsForm.vue';
-import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
 import BaseCard from '@/apps/shared/components/ui/BaseCard.vue';
 import BaseMenu from '@/apps/shared/components/ui/BaseMenu.vue';
-import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
+import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
 import { getAppHistoryRef, resetAllStateHistory } from '@/apps/shared/composables/useStateHistory';
+import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
 describe('Debtonate OptionsForm Component', () => {
   beforeEach(() => {
@@ -30,18 +30,27 @@ describe('Debtonate OptionsForm Component', () => {
     },
   };
 
-  it('renders all sections by default when on the All tab', () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+  const openTab = async (wrapper: VueWrapper, label: string) => {
+    const tab = wrapper.findAll('.bg-base-300\\/40 button').find((b) => b.text() === label);
+    expect(tab).toBeDefined();
+    await tab!.trigger('click');
+    return tab!;
+  };
+
+  it('defaults to the focused Strategy tab and reveals all sections on the All tab', async () => {
+    const wrapper = mount(OptionsForm, { global: globalConfig });
 
     expect(wrapper.text()).toContain('Debtonate Options');
     const tabButtons = wrapper.findAll('.bg-base-300\\/40 button');
     expect(tabButtons.length).toBe(4);
-    expect(tabButtons[0].text()).toBe('All');
+    expect(tabButtons.map((b) => b.text())).toEqual(['Strategy', 'Display', 'Data', 'All']);
     expect(tabButtons[0].classes()).toContain('btn-primary');
 
-    // All sections are visible, with Privacy & Data Ownership at the top
+    // Strategy shown by default; Privacy/Data hidden until selected
+    expect(wrapper.text()).toContain('Repayment Priority Method');
+    expect(wrapper.text()).not.toContain('Privacy & Data Ownership');
+
+    await openTab(wrapper, 'All');
     const bodyText = wrapper.text();
     expect(bodyText).toContain('Privacy & Data Ownership');
     expect(bodyText).toContain('Strategy & Priority');
@@ -50,24 +59,11 @@ describe('Debtonate OptionsForm Component', () => {
     expect(bodyText.indexOf('Privacy & Data Ownership')).toBeLessThan(bodyText.indexOf('Strategy & Priority'));
   });
 
-  it('hides Privacy & Data Ownership on the Strategy tab and shows it on the Data tab', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+  it('shows Privacy & Data Ownership on the Data tab while hiding Strategy controls', async () => {
+    const wrapper = mount(OptionsForm, { global: globalConfig });
 
-    const tabButtons = wrapper.findAll('.bg-base-300\\/40 button');
-    const strategyTab = tabButtons.find(b => b.text() === 'Strategy');
-    expect(strategyTab).toBeDefined();
-    await strategyTab!.trigger('click');
-    expect(wrapper.text()).not.toContain('Privacy & Data Ownership');
-
-    // Click on 'Data' tab button
-    const dataTab = tabButtons.find(b => b.text() === 'Data');
-    expect(dataTab).toBeDefined();
-    await dataTab!.trigger('click');
-
-    expect(dataTab!.classes()).toContain('btn-primary');
-    // Verify privacy disclaimer is rendered and strategy is hidden
+    const dataTab = await openTab(wrapper, 'Data');
+    expect(dataTab.classes()).toContain('btn-primary');
     expect(wrapper.text()).toContain('Privacy & Data Ownership');
     expect(wrapper.text()).toContain('All data and calculation activity remain strictly within your browser');
     expect(wrapper.text()).toContain('Saving, exporting, sharing, or deleting your data is at your discretion');
@@ -75,53 +71,34 @@ describe('Debtonate OptionsForm Component', () => {
   });
 
   it('renders glossary section in Data tab and opens glossary on View click', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
+    const wrapper = mount(OptionsForm, { global: globalConfig });
     const globalOptions = useGlobalOptionsStore();
+    await openTab(wrapper, 'Data');
 
     expect(wrapper.text()).toContain('Financial Glossary & Guide');
     expect(wrapper.text()).toContain('Browse definitions, calculation formulas, and strategies for all debt and repayment metrics.');
 
-    const buttons = wrapper.findAllComponents(BaseButton);
-    const viewButton = buttons.find((btn) => btn.text() === 'View');
+    const viewButton = wrapper.findAllComponents(BaseButton).find((btn) => btn.text() === 'View');
     expect(viewButton).toBeDefined();
-
     await viewButton!.trigger('click');
     expect(globalOptions.openGlossary).toHaveBeenCalled();
   });
 
-  it('renders auto-load toggle next to state controls and calls toggleAutoLoadState', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
+  it('renders auto-load and auto-save toggles in Data tab and calls globalOptions toggles', async () => {
+    const wrapper = mount(OptionsForm, { global: globalConfig });
     const globalOptions = useGlobalOptionsStore();
+    await openTab(wrapper, 'Data');
 
     expect(wrapper.text()).toContain('Browser Local Storage & State');
-    expect(wrapper.text()).toContain('Auto-load state');
+    const autoLoad = wrapper.find('#optionsForm-auto-load');
+    const autoSave = wrapper.find('#optionsForm-auto-save');
+    expect(autoLoad.exists()).toBe(true);
+    expect(autoSave.exists()).toBe(true);
 
-    const toggle = wrapper.find('#optionsForm-auto-load');
-    expect(toggle.exists()).toBe(true);
-
-    await toggle.trigger('change');
+    await autoLoad.trigger('change');
     expect(globalOptions.toggleAutoLoadState).toHaveBeenCalled();
-  });
 
-  it('renders auto-save toggle next to state controls and calls toggleAutoSaveState', async () => {
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
-    const globalOptions = useGlobalOptionsStore();
-
-    expect(wrapper.text()).toContain('Auto-save state');
-
-    const toggle = wrapper.find('#optionsForm-auto-save');
-    expect(toggle.exists()).toBe(true);
-
-    await toggle.trigger('change');
+    await autoSave.trigger('change');
     expect(globalOptions.toggleAutoSaveState).toHaveBeenCalled();
   });
 
@@ -129,9 +106,8 @@ describe('Debtonate OptionsForm Component', () => {
     const history = getAppHistoryRef('debtonate');
     history.value = [];
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     const undoBtn = wrapper.find('#optionsForm-undo');
     expect(undoBtn.exists()).toBe(true);
@@ -144,8 +120,6 @@ describe('Debtonate OptionsForm Component', () => {
     await wrapper.vm.$nextTick();
 
     expect(undoBtn.attributes('disabled')).toBeUndefined();
-
-    // Trigger undo
     await undoBtn.trigger('click');
     expect(history.value[0].summary).toBe('2 loans ($20,000)');
   });
@@ -168,17 +142,14 @@ describe('Debtonate OptionsForm Component', () => {
       { id: '2', timestamp: Date.now() - 30000, hash: 'hash2', summary: 'Previous: 1 loan', data: { 'debtonate.loans': [validLoan] } },
     ];
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     expect(wrapper.text()).toContain('State Memory (Last 2 of 10)');
     expect(wrapper.text()).toContain('Current: 0 loans');
     expect(wrapper.text()).toContain('Previous: 1 loan');
 
-    const restore0 = wrapper.find('#optionsForm-restore-0');
-    expect(restore0.attributes('disabled')).toBeDefined();
-
+    expect(wrapper.find('#optionsForm-restore-0').attributes('disabled')).toBeDefined();
     const restore1 = wrapper.find('#optionsForm-restore-1');
     expect(restore1.attributes('disabled')).toBeUndefined();
 
@@ -192,9 +163,8 @@ describe('Debtonate OptionsForm Component', () => {
       { id: '1', timestamp: Date.now(), hash: 'hash1', summary: 'Snapshot', data: {} },
     ];
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     const clearHistoryBtn = wrapper.find('#optionsForm-clear-history');
     expect(clearHistoryBtn.exists()).toBe(true);
@@ -218,22 +188,16 @@ describe('Debtonate OptionsForm Component', () => {
       configurable: true,
     });
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'All');
 
-    // Save button pushes a snapshot with formatted loan summary
     const saveBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Save');
-    expect(saveBtn).toBeDefined();
     await saveBtn!.trigger('click');
     expect(store.saveState).toHaveBeenCalled();
     const history = getAppHistoryRef('debtonate');
-    expect(history.value.length).toBeGreaterThan(0);
     expect(history.value[0].summary).toContain('1 loan');
 
-    // Copy JSON button writes to clipboard and resets after 2s
     const copyBtn = wrapper.findAllComponents(BaseButton).find((b) => b.text() === 'Copy');
-    expect(copyBtn).toBeDefined();
     await copyBtn!.trigger('click');
     await Promise.resolve();
     expect(writeTextSpy).toHaveBeenCalledTimes(1);
@@ -242,28 +206,17 @@ describe('Debtonate OptionsForm Component', () => {
     vi.advanceTimersByTime(2100);
     await wrapper.vm.$nextTick();
 
-    // Strategy sort buttons (Avalanche & Snowball)
     const buttons = wrapper.findAll('button');
     const avalancheBtn = buttons.find((b) => b.text().includes('Avalanche'));
     const snowballBtn = buttons.find((b) => b.text().includes('Snowball'));
-    expect(avalancheBtn).toBeDefined();
-    expect(snowballBtn).toBeDefined();
     await avalancheBtn!.trigger('click');
     expect(store.toggleAvalancheSort).toHaveBeenCalled();
     await snowballBtn!.trigger('click');
     expect(store.toggleSnowballSort).toHaveBeenCalled();
 
-    // Rounding scale input & toggle
     const scaleInput = wrapper.find('input[type="number"]');
-    expect(scaleInput.exists()).toBe(true);
     await scaleInput.setValue(50);
     expect(store.roundingScale).toBe(50);
-
-    const roundingCheckbox = wrapper.findAll('input[type="checkbox"]').find((cb) => !cb.attributes('id')?.startsWith('optionsForm-auto'));
-    if (roundingCheckbox) {
-      await roundingCheckbox.trigger('click');
-      expect(store.toggleRounding).toHaveBeenCalled();
-    }
 
     vi.useRealTimers();
   });
@@ -273,12 +226,8 @@ describe('Debtonate OptionsForm Component', () => {
     const store = useDebtonateCoreStore();
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 
-    const wrapper = mount(OptionsForm, {
-      global: globalConfig,
-    });
-
-    const dataTab = wrapper.findAll('button').find((b) => b.text() === 'Data');
-    await dataTab?.trigger('click');
+    const wrapper = mount(OptionsForm, { global: globalConfig });
+    await openTab(wrapper, 'Data');
 
     const printBtn = wrapper.find('#btn-options-print');
     expect(printBtn.exists()).toBe(true);

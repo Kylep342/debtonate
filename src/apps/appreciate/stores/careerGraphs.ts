@@ -1,4 +1,3 @@
-import { scaleLinear } from 'd3-scale';
 import { contributionTypes } from 'moneyfunx';
 import { computed, ComputedRef } from 'vue';
 
@@ -6,6 +5,14 @@ import constants from '@/apps/appreciate/constants/constants';
 import { AppreciateSchedulesSlice } from '@/apps/appreciate/stores/schedules';
 import { AppreciateCoreState } from '@/apps/appreciate/stores/types';
 import { UIInstrument } from '@/apps/appreciate/types/core';
+import {
+  buildConstantReferenceLine,
+  computeLineSeriesBounds,
+  createDonutGraphConfig,
+  createLineGraphConfig,
+  formatHoverRateLineName,
+  mapSchedulePoints,
+} from '@/apps/shared/functions/graphBuilders';
 import { getGraphXScale, GraphXScaleFactory } from '@/apps/shared/functions/storeHelpers';
 import { GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { MonthlyBudget } from '@/apps/shared/types/core';
@@ -33,66 +40,43 @@ export const useAppreciateCareerGraphs = (
     () => globalOptions.deflateAllMoney && globalOptions.inflationRateBigInt > 0n
   );
 
-  const getCareerBudgetHoverLineName = (id: string, period?: number): string => {
-    const base = schedules.getBudgetAbsoluteRate(id);
-    if (!isInflationHoverActive.value || !period || period <= 0) {
-      return base;
-    }
-    const budget = schedules.getBudget(id);
-    if (!budget || budget.absolute === 0) return base;
-    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
-    if (state.inflateContributions.value) {
-      const nom = globalOptions.inflate(budget.absolute, period);
-      return `${base} (${globalOptions.Money(nom)})`;
-    }
-    const deflated = globalOptions.deflate(budget.absolute, period);
-    return `${globalOptions.Money(deflated)}/${suffix} (${globalOptions.Money(budget.absolute)})`;
-  };
+  const getCareerBudgetHoverLineName = (id: string, period?: number): string =>
+    formatHoverRateLineName(
+      globalOptions,
+      schedules.getBudgetAbsoluteRate(id),
+      schedules.getBudget(id)?.absolute,
+      period,
+      isInflationHoverActive.value,
+      state.inflateContributions.value,
+    );
 
   const balancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs: Graphs<LineGraphContent> = {};
     const trackNominal = isInflationHoverActive.value;
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMaxY = 0;
 
       schedules.monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
-        const line: Point[] = [];
         const nomRows = trackNominal
           ? schedules.getNominalContributionSchedule(inst.id, budget.id).amortizationSchedule
           : undefined;
-        schedules.getContributionSchedule(inst.id, budget.id).amortizationSchedule.forEach(
-          (record: contributionTypes.ContributionRecord, idx: number) => {
-            const pt: Point = { x: record.period, y: Number(record.currentBalance) };
-            if (trackNominal && nomRows?.[idx]) {
-              pt.nominalY = Number(nomRows[idx].currentBalance);
-            }
-            line.push(pt);
-          }
+        lines[budget.id] = mapSchedulePoints(
+          schedules.getContributionSchedule(inst.id, budget.id).amortizationSchedule,
+          (record: contributionTypes.ContributionRecord) => Number(record.currentBalance),
+          nomRows,
+          trackNominal,
         );
-        lines[budget.id] = line;
-
-        const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
-        const lineMaxY = line.reduce((max, p) => Math.max(max, p.y), 0);
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
-        config: {
-          minX: 1,
-          minY: 0,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
-        },
+        config: { minX: 1, minY: 0, maxX: bounds.maxX, maxY: bounds.maxY * 1.1 },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'Balances',
-      type: 'line',
       color: schedules.getBudgetColor,
       graphs,
       header: (instrumentId: string) =>
@@ -105,62 +89,38 @@ export const useAppreciateCareerGraphs = (
         globalOptions.deflateAllMoney
           ? 'Project real inflation-adjusted portfolio wealth accumulation in today\'s dollars (CYM)'
           : 'Project nominal portfolio wealth accumulation across contribution plans over time',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Balance${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
-  const budgetCardGraphConfig: ComputedRef<GraphConfig<DonutGraphContent>> = computed(() => ({
-    id: 'BudgetCardSummary',
-    type: 'donut',
-    color: schedules.getBudgetColor,
-    header: (instrumentId: string) =>
-      `Yield Breakdown - ${schedules.getInstrumentName(instrumentId)}`,
-    lineName: schedules.getBudgetAbsoluteRate,
-    subheader: (instrumentId: string) =>
-      buildInstrumentSubtitle(schedules.getInstrument(instrumentId)!),
-    x: globalOptions.Period,
-    xFormat: (x: number | Date) => globalOptions.Period(x, true),
-    xLabel: () => globalOptions.Time,
-    xScale: graphXScale.value,
-    y: (y: number) => y,
-    yFormat: globalOptions.Money,
-    yLabel: () => 'Amount',
-    yScale: scaleLinear,
-  } as GraphConfig<DonutGraphContent>));
+  const budgetCardGraphConfig: ComputedRef<GraphConfig<DonutGraphContent>> = computed(() =>
+    createDonutGraphConfig(globalOptions, graphXScale.value, {
+      id: 'BudgetCardSummary',
+      color: schedules.getBudgetColor,
+      header: (instrumentId: string) => `Yield Breakdown - ${schedules.getInstrumentName(instrumentId)}`,
+      lineName: schedules.getBudgetAbsoluteRate,
+      subheader: (instrumentId: string) => buildInstrumentSubtitle(schedules.getInstrument(instrumentId)!),
+    })
+  );
 
-  const instrumentCardGraphConfig: ComputedRef<GraphConfig<DonutGraphContent>> = computed(() => ({
-    id: 'InstrumentCardSummary',
-    type: 'donut',
-    color: () => '#FFFFFF',
-    header: (budgetId: string) => {
-      const budgetRate = state.viewPhase.value === constants.PHASE_CAREER
-        ? schedules.getBudgetAbsoluteRate(budgetId)
-        : schedules.getWithdrawalBudgetAbsoluteRate(budgetId);
-      return `Yield Breakdown - ${budgetRate}`;
-    },
-    lineName: (budgetId: string) => (
-      state.viewPhase.value === constants.PHASE_CAREER
-        ? schedules.getBudgetAbsoluteRate(budgetId)
-        : schedules.getWithdrawalBudgetAbsoluteRate(budgetId)
-    ),
-    subheader: (instrumentId: string) =>
-      buildInstrumentSubtitle(schedules.getInstrument(instrumentId)!),
-    x: globalOptions.Period,
-    xFormat: (x: number | Date) => globalOptions.Period(x, true),
-    xLabel: () => globalOptions.Time,
-    xScale: graphXScale.value,
-    y: (y: number) => y,
-    yFormat: globalOptions.Money,
-    yLabel: () => 'Amount',
-    yScale: scaleLinear,
-  } as GraphConfig<DonutGraphContent>));
+  const instrumentCardGraphConfig: ComputedRef<GraphConfig<DonutGraphContent>> = computed(() =>
+    createDonutGraphConfig(globalOptions, graphXScale.value, {
+      id: 'InstrumentCardSummary',
+      color: () => '#FFFFFF',
+      header: (budgetId: string) => {
+        const budgetRate = state.viewPhase.value === constants.PHASE_CAREER
+          ? schedules.getBudgetAbsoluteRate(budgetId)
+          : schedules.getWithdrawalBudgetAbsoluteRate(budgetId);
+        return `Yield Breakdown - ${budgetRate}`;
+      },
+      lineName: (budgetId: string) => (
+        state.viewPhase.value === constants.PHASE_CAREER
+          ? schedules.getBudgetAbsoluteRate(budgetId)
+          : schedules.getWithdrawalBudgetAbsoluteRate(budgetId)
+      ),
+      subheader: (instrumentId: string) => buildInstrumentSubtitle(schedules.getInstrument(instrumentId)!),
+    })
+  );
 
   const cardGraphs: ComputedRef<Record<string, Record<string, Arc[]>>> = computed(() => {
     const config: Record<string, Record<string, Arc[]>> = {};
@@ -189,42 +149,24 @@ export const useAppreciateCareerGraphs = (
     const graphs: Graphs<LineGraphContent> = {};
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMaxY = 0;
 
       schedules.monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
-        const line: Point[] = [];
         const realSchedule = schedules.realContributionScenarios.value[budget.id]?.[inst.id];
-        realSchedule?.amortizationSchedule?.forEach(
-          (record: contributionTypes.ContributionRecord) => {
-            line.push({
-              x: record.period,
-              y: Number(record.currentBalance),
-            });
-          }
+        lines[budget.id] = mapSchedulePoints(
+          realSchedule?.amortizationSchedule ?? [],
+          (record: contributionTypes.ContributionRecord) => Number(record.currentBalance),
         );
-        lines[budget.id] = line;
-
-        const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
-        const lineMaxY = line.reduce((max, p) => Math.max(max, p.y), 0);
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
-        config: {
-          minX: 1,
-          minY: 0,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
-        },
+        config: { minX: 1, minY: 0, maxX: bounds.maxX, maxY: bounds.maxY * 1.1 },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'PurchasingPower',
-      type: 'line',
       color: schedules.getBudgetColor,
       graphs,
       header: (instrumentId: string) =>
@@ -234,15 +176,8 @@ export const useAppreciateCareerGraphs = (
       valueLabel: () => 'Purchasing Power',
       subheader: () =>
         'Forecast true future purchasing power by adjusting projected portfolio growth for inflation',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => 'Purchasing Power',
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const contributionsVsGrowthGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -251,9 +186,6 @@ export const useAppreciateCareerGraphs = (
 
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMinY = 0;
-      let overallMaxY = 0;
 
       schedules.monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
         const schedule = schedules.getContributionSchedule(inst.id, budget.id);
@@ -286,35 +218,17 @@ export const useAppreciateCareerGraphs = (
 
         lines[`${budget.id}_growth`] = growthLine;
         lines[`${budget.id}_contrib`] = contribLine;
-
-        const lineMaxX = growthLine.length > 0 ? growthLine[growthLine.length - 1].x : 0;
-        const lineMinY = Math.min(
-          growthLine.reduce((min, p) => Math.min(min, p.y), 0),
-          contribLine.reduce((min, p) => Math.min(min, p.y), 0)
-        );
-        const lineMaxY = Math.max(
-          growthLine.reduce((max, p) => Math.max(max, p.y), 0),
-          contribLine.reduce((max, p) => Math.max(max, p.y), 0)
-        );
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMinY = Math.min(overallMinY, lineMinY);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
-        config: {
-          minX: 1,
-          minY: overallMinY,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
-        },
+        config: { minX: 1, minY: bounds.minY, maxX: bounds.maxX, maxY: bounds.maxY * 1.1 },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'ContributionsVsGrowth',
-      type: 'line',
       color: (id: string) => schedules.getBudgetColor(id.replace(/_growth|_contrib/, '')),
       strokeDasharray: (id: string) => (id.endsWith('_contrib') ? '4,4' : undefined),
       strokeWidth: (id: string) => (id.endsWith('_growth') ? 2.5 : 2),
@@ -340,15 +254,8 @@ export const useAppreciateCareerGraphs = (
         globalOptions.deflateAllMoney
           ? 'Measure real wealth engine efficiency in today\'s dollars (CYM), accounting for inflation drag'
           : 'Measure wealth engine efficiency by tracking physical deposits against exponential compound returns',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Cumulative Amount${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const escapeVelocityGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -357,60 +264,35 @@ export const useAppreciateCareerGraphs = (
 
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMinY = 0;
-      let overallMaxY = 0;
 
       schedules.monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
-        const schedule = schedules.getContributionSchedule(inst.id, budget.id);
+        const rows = schedules.getContributionSchedule(inst.id, budget.id).amortizationSchedule;
         const nomRows = trackNominal
           ? schedules.getNominalContributionSchedule(inst.id, budget.id).amortizationSchedule
           : undefined;
-        const growthLine: Point[] = [];
-        const contribLine: Point[] = [];
-
-        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord, idx: number) => {
-          const gPt: Point = { x: record.period, y: Number(record.growth) };
-          const cPt: Point = { x: record.period, y: Number(record.contribution) };
-          if (trackNominal && nomRows?.[idx]) {
-            gPt.nominalY = Number(nomRows[idx].growth);
-            cPt.nominalY = Number(nomRows[idx].contribution);
-          }
-          growthLine.push(gPt);
-          contribLine.push(cPt);
-        });
-
-        lines[`${budget.id}_growth`] = growthLine;
-        lines[`${budget.id}_contrib`] = contribLine;
-
-        const lineMaxX = growthLine.length > 0 ? growthLine[growthLine.length - 1].x : 0;
-        const lineMinY = Math.min(
-          growthLine.reduce((min, p) => Math.min(min, p.y), 0),
-          contribLine.reduce((min, p) => Math.min(min, p.y), 0)
+        lines[`${budget.id}_growth`] = mapSchedulePoints(
+          rows,
+          (record: contributionTypes.ContributionRecord) => Number(record.growth),
+          nomRows,
+          trackNominal,
         );
-        const lineMaxY = Math.max(
-          growthLine.reduce((max, p) => Math.max(max, p.y), 0),
-          contribLine.reduce((max, p) => Math.max(max, p.y), 0)
+        lines[`${budget.id}_contrib`] = mapSchedulePoints(
+          rows,
+          (record: contributionTypes.ContributionRecord) => Number(record.contribution),
+          nomRows,
+          trackNominal,
         );
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMinY = Math.min(overallMinY, lineMinY);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
       });
 
+      const bounds = computeLineSeriesBounds(lines);
       graphs[inst.id] = {
-        config: {
-          minX: 1,
-          minY: overallMinY,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
-        },
+        config: { minX: 1, minY: bounds.minY, maxX: bounds.maxX, maxY: bounds.maxY * 1.1 },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'EscapeVelocity',
-      type: 'line',
       color: (id: string) => schedules.getBudgetColor(id.replace(/_growth|_contrib/, '')),
       strokeDasharray: (id: string) => (id.endsWith('_contrib') ? '5,4' : undefined),
       strokeWidth: (id: string) => (id.endsWith('_growth') ? 2.5 : 2),
@@ -436,15 +318,8 @@ export const useAppreciateCareerGraphs = (
         globalOptions.deflateAllMoney
           ? 'Pinpoint the crossover milestone in today\'s dollars (CYM) where real monthly returns overtake deposits'
           : 'Pinpoint the crossover milestone where monthly compound returns overtake monthly savings deposits',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Monthly Amount${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   const passiveIncomeGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
@@ -453,62 +328,37 @@ export const useAppreciateCareerGraphs = (
 
     schedules.instrumentsWithTotals.value.forEach((inst: UIInstrument) => {
       const lines: ChartSeries<Point> = {};
-      let overallMaxX = 0;
-      let overallMaxY = state.desiredNetIncome.value;
+      const taxRate = Number(schedules.retirementTaxRateEffective.value || 0);
+      const toMonthlyNetPassive = (record: contributionTypes.ContributionRecord): number =>
+        ((Number(record.currentBalance) * 0.04) / 12) * (1 - taxRate);
 
       schedules.monthlyBudgets.value.forEach((budget: MonthlyBudget) => {
-        const line: Point[] = [];
-        const schedule = schedules.getContributionSchedule(inst.id, budget.id);
         const nomRows = trackNominal
           ? schedules.getNominalContributionSchedule(inst.id, budget.id).amortizationSchedule
           : undefined;
-        const taxRate = Number(schedules.retirementTaxRateEffective.value || 0);
-
-        schedule.amortizationSchedule.forEach((record: contributionTypes.ContributionRecord, idx: number) => {
-          const balance = Number(record.currentBalance);
-          const annualGross = balance * 0.04;
-          const monthlyGross = annualGross / 12;
-          const monthlyNet = monthlyGross * (1 - taxRate);
-          const pt: Point = { x: record.period, y: monthlyNet };
-          if (trackNominal && nomRows?.[idx]) {
-            const nomBalance = Number(nomRows[idx].currentBalance);
-            pt.nominalY = ((nomBalance * 0.04) / 12) * (1 - taxRate);
-          }
-          line.push(pt);
-        });
-
-        lines[budget.id] = line;
-        const lineMaxX = line.length > 0 ? line[line.length - 1].x : 0;
-        const lineMaxY = line.reduce((max, p) => Math.max(max, p.y), 0);
-        overallMaxX = Math.max(overallMaxX, lineMaxX);
-        overallMaxY = Math.max(overallMaxY, lineMaxY);
+        lines[budget.id] = mapSchedulePoints(
+          schedules.getContributionSchedule(inst.id, budget.id).amortizationSchedule,
+          toMonthlyNetPassive,
+          nomRows,
+          trackNominal,
+        );
       });
 
-      const targetLine: Point[] = [];
-      for (let p = 1; p <= overallMaxX; p++) {
-        const pt: Point = { x: p, y: state.desiredNetIncome.value };
-        if (trackNominal) {
-          pt.nominalY = globalOptions.inflate(state.desiredNetIncome.value, p);
-        }
-        targetLine.push(pt);
-        overallMaxY = Math.max(overallMaxY, state.desiredNetIncome.value);
-      }
-      lines['target'] = targetLine;
+      const bounds = computeLineSeriesBounds(lines, state.desiredNetIncome.value);
+      lines['target'] = buildConstantReferenceLine(
+        bounds.maxX,
+        state.desiredNetIncome.value,
+        trackNominal ? (p) => globalOptions.inflate(state.desiredNetIncome.value, p) : undefined,
+      );
 
       graphs[inst.id] = {
-        config: {
-          minX: 1,
-          minY: 0,
-          maxX: overallMaxX,
-          maxY: overallMaxY * 1.1,
-        },
+        config: { minX: 1, minY: 0, maxX: bounds.maxX, maxY: bounds.maxY * 1.1 },
         lines,
       };
     });
 
-    return {
+    return createLineGraphConfig(globalOptions, graphXScale.value, {
       id: 'PassiveIncome',
-      type: 'line',
       color: (id: string) => (id === 'target' ? '#eab308' : schedules.getBudgetColor(id)),
       strokeDasharray: (id: string) => (id === 'target' ? '6,4' : undefined),
       strokeWidth: (id: string) => (id === 'target' ? 2.5 : 2),
@@ -535,15 +385,8 @@ export const useAppreciateCareerGraphs = (
         globalOptions.deflateAllMoney
           ? 'Track Financial Independence in today\'s purchasing power (CYM) against your target income goal'
           : 'Track Financial Independence by measuring sustainable monthly passive income (4% SWR) against your target goal',
-      x: globalOptions.Period,
-      xFormat: (x: number | Date) => globalOptions.Period(x, true),
-      xLabel: () => globalOptions.Time,
-      xScale: graphXScale.value,
-      y: (y: number) => y,
-      yFormat: globalOptions.Money,
       yLabel: () => `Net Monthly Income${globalOptions.cymSuffix}`,
-      yScale: scaleLinear,
-    } as GraphConfig<LineGraphContent>;
+    });
   });
 
   return {

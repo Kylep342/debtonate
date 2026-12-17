@@ -549,4 +549,33 @@ describe('GraphsFrame Component', () => {
       expect(el.attributes('style')).toContain('--tt-accent: #a855f7');
     });
   });
+
+  it('groups graph menu into Core Views and Deep Dive sections and toggles headline takeaway on scrub', async () => {
+    const wrapper = mount(GraphsFrame, {
+      props: {
+        title: 'Graphs',
+        graphs: mockGraphs,
+        deepDiveGraphIds: ['Graph 2'],
+        headlineTakeaway: 'Adding $200/mo saves $4,820 in interest.',
+        pivotItems: mockPivotItems,
+        watchedItems: mockWatchedItems,
+        getItemName: mockGetItemName,
+        initialItemId: 'item1',
+        initialGraphId: 'Graph 1',
+        scrubbedPeriod: null,
+      },
+      global: globalConfig,
+    });
+
+    const graphMenu = wrapper.find(`#${elementIds.MENU_ANALYSIS_GRAPH}`);
+    const sectionTitles = graphMenu.findAll('li.menu-title').map((el) => el.text());
+    expect(sectionTitles).toEqual(['Core Views', 'Deep Dive']);
+
+    const headline = wrapper.find(`#${elementIds.ANALYSIS_HEADLINE_TAKEAWAY}`);
+    expect(headline.exists()).toBe(true);
+    expect(headline.text()).toBe('Adding $200/mo saves $4,820 in interest.');
+
+    await wrapper.setProps({ scrubbedPeriod: 12 });
+    expect(wrapper.find(`#${elementIds.ANALYSIS_HEADLINE_TAKEAWAY}`).exists()).toBe(false);
+  });
 });
