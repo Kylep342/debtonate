@@ -95,7 +95,6 @@ export const buildRetirementBudgetCardPresentation = (
         {
           label: `Retirement Growth${cymSuffix}`,
           value: formatMoney(periodSnapshot.cumulativeGrowth),
-          ...(periodSnapshot.cumulativeGrowth > 0 ? { valueClass: 'text-success font-semibold' } : {}),
         },
         {
           label: `Monthly Net${cymSuffix}`,

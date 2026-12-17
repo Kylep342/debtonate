@@ -225,6 +225,10 @@ describe('InstrumentCard Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('$13,000.00');
     expect(wrapper.text()).toContain('Compound Growth');
     expect(wrapper.text()).toContain('Passive (4% SWR)');
+    const compoundGrowthRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Compound Growth'));
+    expect(compoundGrowthRow).toBeDefined();
+    expect(compoundGrowthRow!.find('b').classes()).toContain('text-base-content');
+    expect(compoundGrowthRow!.find('b').classes()).not.toContain('text-success');
 
     // Retirement phase depleted at period 3
     store.viewPhase = 'Retirement';
@@ -234,6 +238,10 @@ describe('InstrumentCard Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('Depleted');
     expect(wrapper.text()).toContain('Withdrawn');
     expect(wrapper.text()).toContain('$17,500.00');
+    const retirementGrowthRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Retirement Growth'));
+    expect(retirementGrowthRow).toBeDefined();
+    expect(retirementGrowthRow!.find('b').classes()).toContain('text-base-content');
+    expect(retirementGrowthRow!.find('b').classes()).not.toContain('text-success');
   });
 });
 

@@ -113,7 +113,6 @@ export const buildCareerBudgetCardPresentation = (
       {
         label: `Compound Growth${cymSuffix}`,
         value: formatMoney(periodSnapshot.cumulativeGrowth),
-        ...(periodSnapshot.cumulativeGrowth > 0 ? { valueClass: 'text-success font-semibold' } : {}),
       },
     ];
     if (!isDefault && extraNetWorthAtPeriod > 0) {

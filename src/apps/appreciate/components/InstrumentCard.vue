@@ -171,7 +171,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       {
         label: `Compound Growth${cym}`,
         value: globalOptions.Money(snap.cumulativeGrowth),
-        ...(snap.cumulativeGrowth > 0 ? { valueClass: 'text-success font-semibold' } : {}),
       },
       {
         label: `Passive (4% SWR)${cym}`,
@@ -198,7 +197,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
       {
         label: `Retirement Growth${cym}`,
         value: globalOptions.Money(snap.cumulativeGrowth),
-        ...(snap.cumulativeGrowth > 0 ? { valueClass: 'text-success font-semibold' } : {}),
       },
       {
         label: `Monthly Net${cym}`,
