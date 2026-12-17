@@ -44,6 +44,27 @@ describe('HoverTemplate Component', () => {
     expect(wrapper.text()).toContain('Series l1');
     expect(wrapper.text()).toContain('$200');
 
+    // Default clean mode renders standard round dots when markerShape is omitted
+    expect(wrapper.findAll('tbody svg[data-marker-shape]')).toHaveLength(0);
+    expect(wrapper.findAll('tbody span.rounded-full')).toHaveLength(2);
+
+    // Textured accessibility mode renders matching SVG marker shapes + dashes per row
+    const texturedWrapper = mount(HoverTemplate, {
+      props: {
+        tooltipConfig: {
+          ...mockTooltipConfig,
+          markerShape: (id: string) => (id === 'l1' ? 'circle' : 'diamond'),
+          strokeDasharray: (id: string) => (id === 'l2' ? '6,4' : undefined),
+        },
+        index: 2,
+      },
+    });
+    const legendMarkers = texturedWrapper.findAll('tbody svg[data-marker-shape]');
+    expect(legendMarkers).toHaveLength(2);
+    expect(legendMarkers[0].attributes('data-marker-shape')).toBe('circle');
+    expect(legendMarkers[1].attributes('data-marker-shape')).toBe('diamond');
+    expect(legendMarkers[1].find('line').attributes('stroke-dasharray')).toBe('6,4');
+
     // Horizontal line l2: same y value everywhere
     expect(wrapper.text()).toContain('Series l2');
     expect(wrapper.text()).toContain('$500');

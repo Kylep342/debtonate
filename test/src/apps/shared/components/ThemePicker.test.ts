@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ThemePicker from '@/apps/shared/components/ThemePicker.vue';
 import { useTheme } from '@/apps/shared/composables/useTheme';
@@ -7,6 +7,7 @@ import elementIds from '@/apps/shared/constants/elementIds';
 
 describe('ThemePicker Component', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'true');
     localStorage.clear();
     const appEl = document.createElement('div');
     appEl.id = 'app';
@@ -16,7 +17,14 @@ describe('ThemePicker Component', () => {
 
   afterEach(() => {
     useTheme().resetTheme();
+    vi.unstubAllEnvs();
     document.body.innerHTML = '';
+  });
+
+  it('hides ThemePicker when VITE_ENABLE_THEME_LIBRARY is not true', () => {
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'false');
+    const wrapper = mount(ThemePicker);
+    expect(wrapper.find(`#${elementIds.THEME_PICKER}`).exists()).toBe(false);
   });
 
   it('expands the theme grid, filters by scheme and search, and applies selected theme', async () => {

@@ -2,12 +2,14 @@
 import { computed, ComputedRef, watch } from 'vue';
 
 import ThemePicker from '@/apps/shared/components/ThemePicker.vue';
+import { isThemeLibraryEnabled } from '@/apps/shared/composables/useTheme';
 import htmlid from '@/apps/shared/constants/elementIds';
 import constants from '@/apps/shared/constants/constants';
 import { useGlobalOptionsStore, GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { Locale } from '@/apps/shared/types/app';
 
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
+const showThemeLibrary = computed<boolean>(() => isThemeLibraryEnabled());
 
 type Option = {
   option: string,
@@ -90,7 +92,11 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
         <div>
           <span class="font-bold text-sm text-base-content">Theme Appearance</span>
           <p class="text-xs text-base-content/70 mt-0.5">
-            Quick-toggle light/dark mode or browse all built-in color palettes.
+            {{
+              showThemeLibrary
+                ? 'Quick-toggle light/dark mode or browse all built-in color palettes.'
+                : 'Switch between light and dark color schemes.'
+            }}
           </p>
         </div>
         <base-button
@@ -102,7 +108,7 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
         </base-button>
       </div>
 
-      <ThemePicker />
+      <ThemePicker v-if="showThemeLibrary" />
 
       <div class="divider my-0 opacity-50" />
 
@@ -284,6 +290,28 @@ const themeButtonText = (isDark: boolean): string => (isDark ? 'Light' : 'Dark')
         <span>{{ globalOptions.Percent(3.42) }}</span>
         <span>|</span>
         <span>Next: {{ globalOptions.Period(1, true) }}</span>
+      </div>
+    </div>
+
+    <!-- Accessibility -->
+    <div class="bg-base-200/50 rounded-xl p-4 border border-base-content/10 shadow-sm flex flex-col gap-3">
+      <span class="font-bold text-sm text-base-content">Accessibility</span>
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="font-semibold text-xs text-base-content">Chart Textures &amp; Shapes (Colorblind Mode)</span>
+          <p class="text-xs text-base-content/70 mt-0.5">
+            Add distinct hatch/dot patterns to donuts and unique dash rhythms and marker shapes to line graphs.
+          </p>
+        </div>
+        <base-button
+          :id="htmlid.BTN_TOGGLE_CHART_TEXTURES"
+          :class="lensButtonStyle(globalOptions.chartTexturesEnabled)"
+          class="btn-xs sm:btn-sm whitespace-nowrap shrink-0"
+          :aria-pressed="globalOptions.chartTexturesEnabled"
+          @click="globalOptions.toggleChartTextures"
+        >
+          {{ buttonText(globalOptions.chartTexturesEnabled) }}
+        </base-button>
       </div>
     </div>
   </div>

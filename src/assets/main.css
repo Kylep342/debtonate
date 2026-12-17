@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes: all;
+  themes: retro --default, synthwave --prefersdark;
 }
 
 @theme {
@@ -10,6 +10,28 @@
 @source inline("max-w-{sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl} sm:max-w-{sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl}");
 
 @layer base {
+  /* Dedicated data-visualization palette distinct from app UI chrome (buttons, navbar, badges),
+     tuned for >=4.5:1 AA contrast on light themes (including retro cream) and dark themes (synthwave). */
+  :root {
+    --chart-series-0: oklch(48% 0.17 255);  /* Cobalt Blue */
+    --chart-series-1: oklch(48% 0.115 178); /* Emerald Teal */
+    --chart-series-2: oklch(52% 0.175 42);  /* Burnt Orange */
+    --chart-series-3: oklch(48% 0.2 302);   /* Royal Violet */
+  }
+
+  [data-theme-scheme="dark"],
+  [data-theme="synthwave"] {
+    --chart-series-0: oklch(74% 0.14 265);  /* Periwinkle Blue */
+    --chart-series-1: oklch(84% 0.155 86);  /* Warm Gold */
+    --chart-series-2: oklch(80% 0.155 138); /* Spring Green */
+    --chart-series-3: oklch(72% 0.165 28);  /* Terracotta Coral */
+  }
+
+  [data-theme="retro"] .badge-primary.badge-outline {
+    color: var(--color-primary-content);
+    border-color: color-mix(in oklab, var(--color-primary-content) 45%, transparent);
+  }
+
   header img {
     margin: 0;
     max-height: 2.25rem;

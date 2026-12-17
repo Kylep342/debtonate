@@ -526,28 +526,27 @@ describe('GraphsFrame Component', () => {
       global: globalConfig,
     });
 
-    const getCardValues = () =>
-      wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).findAll('.font-mono.font-bold');
+    const getStatCards = () =>
+      wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).findAll('.time-travel-stat-card');
 
     // Balances + default budget -> var(--color-accent)
-    expect(getCardValues()).toHaveLength(2);
-    getCardValues().forEach((el) => {
-      expect(el.attributes('style')).toContain('color: var(--color-accent)');
+    expect(getStatCards()).toHaveLength(2);
+    getStatCards().forEach((el) => {
+      expect(el.attributes('style')).toContain('--tt-accent: var(--color-accent)');
     });
 
     // Switch focused budget to b1 -> var(--color-primary)
     await wrapper.setProps({ scrubberSeriesId: 'b1' });
-    getCardValues().forEach((el) => {
-      expect(el.attributes('style')).toContain('color: var(--color-primary)');
+    getStatCards().forEach((el) => {
+      expect(el.attributes('style')).toContain('--tt-accent: var(--color-primary)');
     });
 
-    // Switch to Interest Saved while focused on default -> #a855f7 (rgb(168, 85, 247))
+    // Switch to Interest Saved while focused on default -> #a855f7
     await wrapper.setProps({ scrubberSeriesId: 'default' });
     const interestSavedBtn = wrapper.findAll('li').find((li) => li.text() === 'Interest Saved');
     await interestSavedBtn?.trigger('click');
-    getCardValues().forEach((el) => {
-      const style = el.attributes('style') || '';
-      expect(style.includes('#a855f7') || style.includes('rgb(168, 85, 247)')).toBe(true);
+    getStatCards().forEach((el) => {
+      expect(el.attributes('style')).toContain('--tt-accent: #a855f7');
     });
   });
 });

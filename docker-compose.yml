@@ -8,6 +8,8 @@ services:
       - ./logs:/app/logs
     ports:
       - "5173:5173"
+    environment:
+      - VITE_ENABLE_THEME_LIBRARY=true
     command:
       - sh
       - -c

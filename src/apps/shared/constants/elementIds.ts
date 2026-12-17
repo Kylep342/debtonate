@@ -29,6 +29,7 @@ const BTN_DELETE_SCENARIO_PREFIX = 'btn-delete-scenario';
 const BAR_REFINANCE_PROMPT = 'bar-refinance-prompt';
 const BTN_DETAILS_REFINANCE = 'btn-details-refinance';
 const BTN_TOGGLE_HIGHLIGHTS = 'btn-toggle-highlights';
+const BTN_TOGGLE_CHART_TEXTURES = 'btn-toggle-chart-textures';
 const BTN_STARTER_SCENARIO_PREFIX = 'btn-starter-scenario';
 const TIME_TRAVEL_SCRUBBER = 'time-travel-scrubber';
 const INPUT_SCRUBBER_RANGE = 'input-scrubber-range';
@@ -47,6 +48,7 @@ export default Object.freeze({
   BTN_DELETE_SCENARIO_PREFIX,
   BTN_DETAILS_REFINANCE,
   BTN_TOGGLE_HIGHLIGHTS,
+  BTN_TOGGLE_CHART_TEXTURES,
   BTN_STARTER_SCENARIO_PREFIX,
   TIME_TRAVEL_SCRUBBER,
   INPUT_SCRUBBER_RANGE,

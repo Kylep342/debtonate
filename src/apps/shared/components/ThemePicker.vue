@@ -2,21 +2,21 @@
 import { computed, ref } from 'vue';
 
 import SearchInput from '@/apps/shared/components/ui/SearchInput.vue';
-import constants, { type DaisyThemeOption } from '@/apps/shared/constants/constants';
+import { type DaisyThemeOption } from '@/apps/shared/constants/constants';
 import elementIds from '@/apps/shared/constants/elementIds';
 import { useTheme } from '@/apps/shared/composables/useTheme';
 
-const { activeTheme, setTheme } = useTheme();
+const { activeTheme, availableThemes, themeLibraryEnabled, setTheme } = useTheme();
 
 const isExpanded = ref(false);
 const schemeFilter = ref<'all' | 'light' | 'dark'>('all');
 const searchQuery = ref('');
 
-const themes: readonly DaisyThemeOption[] = constants.DAISYUI_THEMES;
+const themes = availableThemes;
 
 const filteredThemes = computed<DaisyThemeOption[]>(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  return themes.filter((t) => {
+  return themes.value.filter((t) => {
     if (schemeFilter.value !== 'all' && t.scheme !== schemeFilter.value) return false;
     if (q && !t.name.includes(q)) return false;
     return true;
@@ -24,7 +24,7 @@ const filteredThemes = computed<DaisyThemeOption[]>(() => {
 });
 
 const stepTheme = (delta: number): void => {
-  const list = filteredThemes.value.length > 0 ? filteredThemes.value : themes;
+  const list = filteredThemes.value.length > 0 ? filteredThemes.value : themes.value;
   const currentIdx = list.findIndex((t) => t.name === activeTheme.value);
   const nextIdx = currentIdx === -1
     ? 0
@@ -39,6 +39,7 @@ const selectTheme = (name: string): void => {
 
 <template>
   <div
+    v-if="themeLibraryEnabled"
     :id="elementIds.THEME_PICKER"
     class="flex flex-col gap-2.5 pt-2 border-t border-base-content/10"
   >

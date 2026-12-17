@@ -176,14 +176,15 @@ const toneClass = (tone?: TimeTravelTone): string => {
         v-for="stat in stats"
         :key="stat.label"
         class="bg-base-100 rounded-lg px-2.5 py-1 border border-base-content/10 flex flex-col min-w-0"
+        :class="accentColor ? 'time-travel-stat-card' : undefined"
+        :style="accentColor ? { '--tt-accent': accentColor } : undefined"
       >
         <span class="text-[10px] text-base-content/60 leading-tight truncate">
           {{ stat.label }}
         </span>
         <span
           class="font-mono font-bold text-xs sm:text-[13px] leading-snug truncate"
-          :class="accentColor ? undefined : toneClass(stat.tone)"
-          :style="accentColor ? { color: accentColor } : undefined"
+          :class="accentColor ? 'time-travel-stat-value' : toneClass(stat.tone)"
         >
           {{ stat.value }}
         </span>
@@ -199,3 +200,15 @@ const toneClass = (tone?: TimeTravelTone): string => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.time-travel-stat-card {
+  border-left-width: 3px;
+  border-left-color: var(--tt-accent);
+}
+
+.time-travel-stat-value {
+  color: var(--tt-accent);
+  color: color-mix(in oklab, var(--tt-accent) 40%, var(--color-base-content) 60%);
+}
+</style>

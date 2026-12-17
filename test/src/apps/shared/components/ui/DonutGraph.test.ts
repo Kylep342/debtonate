@@ -27,6 +27,29 @@ describe('DonutGraph Component', () => {
     expect(svg.classes()).toContain('aspect-square');
   });
 
+  it('scales center value typography inside the donut inner ring for long currency figures', async () => {
+    const wrapper = mount(DonutGraph, {
+      props: {
+        config: {},
+        graph: mockGraph,
+        anchorId: 'test-center-fit',
+        centerLabel: 'Remaining',
+        centerValue: '$420,013.20',
+      },
+    });
+
+    const val = wrapper.find('.donut-center-value');
+    expect(val.exists()).toBe(true);
+    expect(val.classes()).toContain('text-[10px]');
+    expect(val.classes()).toContain('max-w-[78px]');
+
+    await wrapper.setProps({ centerValue: '$42,000' });
+    expect(val.classes()).toContain('text-xs');
+
+    await wrapper.setProps({ centerValue: '$420,000' });
+    expect(val.classes()).toContain('text-[11px]');
+  });
+
   it('renders paths for data points', async () => {
     // We attach to document body because d3.select searches the document
     const wrapper = mount(DonutGraph, {
@@ -43,12 +66,36 @@ describe('DonutGraph Component', () => {
     await wrapper.vm.$nextTick();
 
     const paths = wrapper.findAll('path');
-    // D3 should have added 2 paths inside the group
+    // D3 should have added 2 arc paths inside the group
     expect(paths.length).toBe(2);
 
-    // Check colors
+    // By default (Accessibility textures OFF), all slices use clean solid fills
     expect(paths[0].attributes('fill')).toBe('red');
+    expect(paths[0].attributes('data-texture')).toBe('solid');
     expect(paths[1].attributes('fill')).toBe('blue');
+    expect(paths[1].attributes('data-texture')).toBe('solid');
+    expect(wrapper.find('defs pattern').exists()).toBe(false);
+
+    // When Accessibility textures are enabled, non-primary slices use SVG hatch/dot/crosshatch patterns
+    await wrapper.setProps({
+      textured: true,
+      graph: [
+        { label: 'A', value: 10, color: 'red' },
+        { label: 'B', value: 20, color: 'blue' },
+        { label: 'C', value: 30, color: 'green' },
+        { label: 'D', value: 40, color: 'orange' },
+      ],
+    });
+    await wrapper.vm.$nextTick();
+    const texturedPaths = wrapper.findAll('path');
+    expect(texturedPaths[0].attributes('fill')).toBe('red');
+    expect(texturedPaths[0].attributes('data-texture')).toBe('solid');
+    expect(texturedPaths[1].attributes('fill')).toBe('url(#donut-tex-test-paths-1)');
+    expect(texturedPaths[1].attributes('data-base-color')).toBe('blue');
+    expect(texturedPaths[1].attributes('data-texture')).toBe('diagonal');
+    expect(wrapper.find('defs pattern#donut-tex-test-paths-1 rect').attributes('fill')).toBe('blue');
+    expect(wrapper.find('defs pattern#donut-tex-test-paths-2 circle').exists()).toBe(true);
+    expect(wrapper.findAll('defs pattern#donut-tex-test-paths-3 line').length).toBe(2);
 
     wrapper.unmount();
   });

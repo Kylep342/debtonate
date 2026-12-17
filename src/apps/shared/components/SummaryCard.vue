@@ -9,6 +9,10 @@ import BaseTable from '@/apps/shared/components/ui/BaseTable.vue';
 import DonutGraph from '@/apps/shared/components/ui/DonutGraph.vue';
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import elementIds from '@/apps/shared/constants/elementIds';
+import {
+  getDonutTexture,
+  getTextureSwatchStyle,
+} from '@/apps/shared/functions/chartTextures';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import { Button, CardBadge, CardMetricRow } from '@/apps/shared/types/app';
 import { Arc } from '@/apps/shared/types/graph';
@@ -94,15 +98,21 @@ const totalGraphValue: ComputedRef<number> = computed(() =>
   safeGraphContent.value.reduce((sum, item) => sum + (Number(item?.value) || 0), 0)
 );
 
+const isChartTexturesEnabled: ComputedRef<boolean> = computed(() =>
+  Boolean(globalOptions?.chartTexturesEnabled)
+);
+
 const graphShares = computed(() => {
   if (totalGraphValue.value <= 0) return [];
   return safeGraphContent.value
-    .filter((item) => Number(item?.value) > 0)
-    .map((item) => {
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => Number(item?.value) > 0)
+    .map(({ item, idx }) => {
       const pct = (Number(item.value) / totalGraphValue.value) * 100;
       return {
         label: item.label,
         color: item.color || 'currentColor',
+        texture: isChartTexturesEnabled.value ? getDonutTexture(idx) : ('solid' as const),
         percent: Math.max(2, Math.round(pct)),
         percentFormatted: `${Math.round(pct)}%`,
       };
@@ -236,6 +246,7 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
           :anchor-id="anchorId"
           :center-label="resolvedCenterLabel"
           :center-value="resolvedCenterValue"
+          :textured="isChartTexturesEnabled"
         />
         <div
           v-if="graphShares.length > 0"
@@ -245,7 +256,10 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
             v-for="slice in graphShares"
             :key="slice.label"
             class="h-full transition-all duration-300"
-            :style="{ width: `${slice.percent}%`, backgroundColor: slice.color }"
+            :style="{
+              width: `${slice.percent}%`,
+              ...getTextureSwatchStyle(slice.color, slice.texture),
+            }"
             :title="`${slice.label}: ${slice.percentFormatted}`"
           />
         </div>
@@ -256,7 +270,7 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
           <tbody class="block w-full">
             <template v-if="showGraph && safeGraphContent.length">
               <tr
-                v-for="datum in safeGraphContent"
+                v-for="(datum, idx) in safeGraphContent"
                 :key="datum.label"
                 class="flex items-center justify-between gap-2 w-full border-b border-base-content/5"
               >
@@ -265,7 +279,10 @@ const resolvedCenterValue: ComputedRef<string> = computed(() => {
                   :text="datum.label"
                   class="min-w-0 flex-1 truncate !px-1 text-xs text-base-content/80"
                 >
-                  <ColorDot :color="datum.color || ''" />{{ datum.label }}
+                  <ColorDot
+                    :color="datum.color || ''"
+                    :texture="isChartTexturesEnabled ? getDonutTexture(idx) : 'solid'"
+                  />{{ datum.label }}
                 </OverflowTooltip>
                 <OverflowTooltip
                   tag="td"

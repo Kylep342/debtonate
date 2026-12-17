@@ -9,6 +9,7 @@ describe('useTheme composable', () => {
     localStorage.clear();
     sessionStorage.clear();
     document.body.innerHTML = '';
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -55,34 +56,60 @@ describe('useTheme composable', () => {
     });
   });
 
-  it('supports setting and resetting any valid DaisyUI theme and persists to localStorage', async () => {
+  it('restricts themes to retro and synthwave by default (prod) and unlocks full library when VITE_ENABLE_THEME_LIBRARY=true', async () => {
     const appEl = document.createElement('div');
     appEl.id = 'app';
     document.body.appendChild(appEl);
 
-    const { activeTheme, darkMode, setTheme, resetTheme } = useTheme();
-    setTheme('nord');
+    // Default (prod): only retro & synthwave are permitted
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'false');
+    const { activeTheme, availableThemes, themeLibraryEnabled, darkMode, setTheme, resetTheme } = useTheme();
+    resetTheme();
+    expect(themeLibraryEnabled.value).toBe(false);
+    expect(availableThemes.value.map((t) => t.name)).toEqual([constants.THEME, constants.THEME_DARK]);
+
+    setTheme('dracula');
+    expect(activeTheme.value).toBe(constants.THEME);
+
+    setTheme(constants.THEME_DARK);
     await Promise.resolve();
-    expect(activeTheme.value).toBe('nord');
-    expect(darkMode.value).toBe(false);
+    expect(activeTheme.value).toBe(constants.THEME_DARK);
+    expect(darkMode.value).toBe(true);
+
+    // Non-prod stored theme is ignored on reload when library is disabled
+    vi.resetModules();
+    localStorage.setItem(keys.LS_THEME, 'dracula');
+    const modProd = await import('@/apps/shared/composables/useTheme');
+    expect([constants.THEME, constants.THEME_DARK]).toContain(modProd.useTheme().activeTheme.value);
+
+    // With VITE_ENABLE_THEME_LIBRARY=true: any valid DaisyUI theme is accepted and persisted
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'true');
+    const devTheme = modProd.useTheme();
+    expect(devTheme.themeLibraryEnabled.value).toBe(true);
+    expect(devTheme.availableThemes.value.length).toBe(constants.DAISYUI_THEMES.length);
+
+    devTheme.setTheme('nord');
+    await Promise.resolve();
+    expect(devTheme.activeTheme.value).toBe('nord');
+    expect(devTheme.darkMode.value).toBe(false);
     expect(localStorage.getItem(keys.LS_THEME)).toBe('nord');
     expect(appEl.getAttribute('data-theme')).toBe('nord');
     expect(document.documentElement.getAttribute('data-theme')).toBe('nord');
 
-    setTheme('dracula');
+    devTheme.setTheme('dracula');
     await Promise.resolve();
-    expect(activeTheme.value).toBe('dracula');
-    expect(darkMode.value).toBe(true);
+    expect(devTheme.activeTheme.value).toBe('dracula');
+    expect(devTheme.darkMode.value).toBe(true);
     expect(localStorage.getItem(keys.LS_THEME)).toBe('dracula');
 
-    // Unknown theme names are ignored
-    setTheme('not-a-real-theme');
-    expect(activeTheme.value).toBe('dracula');
+    // Unknown theme names are still ignored
+    devTheme.setTheme('not-a-real-theme');
+    expect(devTheme.activeTheme.value).toBe('dracula');
 
-    resetTheme();
+    devTheme.resetTheme();
     await Promise.resolve();
-    expect(activeTheme.value).toBe(constants.THEME);
-    expect(darkMode.value).toBe(false);
+    expect(devTheme.activeTheme.value).toBe(constants.THEME);
+    expect(devTheme.darkMode.value).toBe(false);
     expect(appEl.getAttribute('data-theme')).toBe(constants.THEME);
   });
 });

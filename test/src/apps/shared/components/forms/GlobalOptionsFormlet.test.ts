@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GlobalOptionsFormlet from '@/apps/shared/components/forms/GlobalOptionsFormlet.vue';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseButton from '@/apps/shared/components/ui/BaseButton.vue';
@@ -10,6 +10,10 @@ describe('GlobalOptionsFormlet Component', () => {
   beforeEach(() => {
     localStorage.clear();
     setActivePinia(createPinia());
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   const globalConfig = {
@@ -24,6 +28,7 @@ describe('GlobalOptionsFormlet Component', () => {
 
     expect(wrapper.text()).toContain('Theme Appearance');
     expect(wrapper.text()).toContain('Periods as Dates');
+    expect(wrapper.find(`#${htmlid.THEME_PICKER}`).exists()).toBe(false);
 
     const buttons = wrapper.findAllComponents(BaseButton);
     const initialDarkMode = store.darkMode;
@@ -102,5 +107,34 @@ describe('GlobalOptionsFormlet Component', () => {
     await resetBtn.trigger('click');
     expect(store.isCustomBaseDate).toBe(false);
     expect(wrapper.find(`#${htmlid.BTN_RESET_BASE_DATE}`).exists()).toBe(false);
+  });
+
+  it('shows ThemePicker only when VITE_ENABLE_THEME_LIBRARY=true', () => {
+    vi.stubEnv('VITE_ENABLE_THEME_LIBRARY', 'true');
+    const wrapper = mount(GlobalOptionsFormlet, { global: globalConfig });
+    expect(wrapper.find(`#${htmlid.THEME_PICKER}`).exists()).toBe(true);
+    expect(wrapper.text()).toContain('browse all built-in color palettes');
+  });
+
+  it('toggles Chart Textures & Shapes under the Accessibility section and persists preference', async () => {
+    const store = useGlobalOptionsStore();
+    const wrapper = mount(GlobalOptionsFormlet, { global: globalConfig });
+
+    expect(wrapper.text()).toContain('Accessibility');
+    expect(wrapper.text()).toContain('Chart Textures & Shapes');
+
+    const toggleBtn = wrapper.find(`#${htmlid.BTN_TOGGLE_CHART_TEXTURES}`);
+    expect(toggleBtn.exists()).toBe(true);
+    expect(store.chartTexturesEnabled).toBe(false);
+    expect(toggleBtn.text()).toBe('Off');
+    expect(toggleBtn.attributes('aria-pressed')).toBe('false');
+
+    await toggleBtn.trigger('click');
+    expect(store.chartTexturesEnabled).toBe(true);
+    expect(toggleBtn.text()).toBe('On');
+    expect(toggleBtn.attributes('aria-pressed')).toBe('true');
+
+    await toggleBtn.trigger('click');
+    expect(store.chartTexturesEnabled).toBe(false);
   });
 });

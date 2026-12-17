@@ -29,6 +29,7 @@ export interface GlobalOptionsState {
   autoLoadState: Ref<boolean>;
   autoSaveState: Ref<boolean>;
   baseDate: Ref<number>;
+  chartTexturesEnabled: Ref<boolean>;
   colorPalette: ComputedRef<string[]>;
   currency: Ref<CurrencyCode>;
   darkMode: ComputedRef<boolean>;
@@ -92,6 +93,7 @@ export interface GlobalOptionsActions {
   setAutoLoadState: (value: boolean) => void;
   setAutoSaveState: (value: boolean) => void;
   setBaseDate: (newDate: number | string | Date) => boolean;
+  setChartTexturesEnabled: (value: boolean) => void;
   setCurrency: (newCurrency: CurrencyCode) => void;
   setInflationCadence: (cadence: inflation.InflationCadence) => void;
   setInflationFactor: (newFactor: number) => void;
@@ -100,6 +102,7 @@ export interface GlobalOptionsActions {
   resetTheme: () => void;
   toggleAutoLoadState: () => void;
   toggleAutoSaveState: () => void;
+  toggleChartTextures: () => void;
   toggleDeflateAllMoney: (newFactor?: number) => void;
   toggleGlossary: () => void;
   togglePeriodsAsDates: () => void;
@@ -223,6 +226,30 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     },
   );
 
+  const getInitialChartTexturesEnabled = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const stored = localStorage.getItem(keys.LS_CHART_TEXTURES_ENABLED);
+      return stored !== null ? JSON.parse(stored) === true : false;
+    } catch {
+      return false;
+    }
+  };
+
+  const chartTexturesEnabled: Ref<boolean> = ref(getInitialChartTexturesEnabled());
+
+  watch(
+    () => chartTexturesEnabled.value,
+    (newValue) => {
+      if (typeof window === 'undefined') return;
+      try {
+        localStorage.setItem(keys.LS_CHART_TEXTURES_ENABLED, JSON.stringify(newValue));
+      } catch {
+        // ignore
+      }
+    },
+  );
+
 
   /** COMPOSABLES */
 
@@ -280,6 +307,9 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     }
     if (data[keys.LS_AUTO_SAVE_STATE] !== undefined) {
       autoSaveState.value = Boolean(data[keys.LS_AUTO_SAVE_STATE]);
+    }
+    if (data[keys.LS_CHART_TEXTURES_ENABLED] !== undefined) {
+      chartTexturesEnabled.value = Boolean(data[keys.LS_CHART_TEXTURES_ENABLED]);
     }
   };
 
@@ -380,6 +410,14 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
 
   const toggleAutoSaveState = (): void => {
     setAutoSaveState(!autoSaveState.value);
+  };
+
+  const setChartTexturesEnabled = (value: boolean): void => {
+    chartTexturesEnabled.value = Boolean(value);
+  };
+
+  const toggleChartTextures = (): void => {
+    setChartTexturesEnabled(!chartTexturesEnabled.value);
   };
 
   const autoSaveIfEnabled = (saveFn: () => void): boolean => {
@@ -764,6 +802,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     autoSaveState,
     baseDate,
     baseDateIso,
+    chartTexturesEnabled,
     clearState,
     closeGlossary,
     closeShareExport,
@@ -806,6 +845,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     setAutoLoadState,
     setAutoSaveState,
     setBaseDate,
+    setChartTexturesEnabled,
     setCurrency,
     setInflationCadence,
     setInflationFactor,
@@ -814,6 +854,7 @@ export const useGlobalOptionsStore = defineStore('globalOptions', () => {
     Time,
     toggleAutoLoadState,
     toggleAutoSaveState,
+    toggleChartTextures,
     toggleDeflateAllMoney,
     toggleGlossary,
     togglePeriodsAsDates,

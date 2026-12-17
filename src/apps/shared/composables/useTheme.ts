@@ -1,13 +1,18 @@
 import { computed, ref, watch, ComputedRef, Ref, readonly } from 'vue';
 
-import constants from '@/apps/shared/constants/constants';
+import constants, { type DaisyThemeOption } from '@/apps/shared/constants/constants';
 import keys from '@/apps/shared/constants/keys';
 
-const VALID_THEME_MAP = new Map(
-  constants.DAISYUI_THEMES.map((theme) => [theme.name, theme.scheme]),
-);
+export const isThemeLibraryEnabled = (): boolean =>
+  import.meta.env.VITE_ENABLE_THEME_LIBRARY === 'true';
 
-const isDarkTheme = (themeName: string): boolean => VALID_THEME_MAP.get(themeName) === 'dark';
+const getAvailableThemes = (): readonly DaisyThemeOption[] =>
+  (isThemeLibraryEnabled() ? constants.DAISYUI_THEMES : constants.PROD_THEMES);
+
+const getThemeScheme = (themeName: string): 'light' | 'dark' | undefined =>
+  getAvailableThemes().find((theme) => theme.name === themeName)?.scheme;
+
+const isDarkTheme = (themeName: string): boolean => getThemeScheme(themeName) === 'dark';
 
 const activeTheme: Ref<string> = ref(constants.THEME);
 const darkMode: ComputedRef<boolean> = computed(() => isDarkTheme(activeTheme.value));
@@ -16,18 +21,21 @@ const colorPalette: ComputedRef<string[]> = computed(() => constants.COLOR_PALET
 const applyThemeToDom = (themeName: string): void => {
   if (typeof document === 'undefined') return;
 
+  const scheme = isDarkTheme(themeName) ? 'dark' : 'light';
   const root = document.querySelector('#app');
   if (root) {
     root.setAttribute('data-theme', themeName);
+    root.setAttribute('data-theme-scheme', scheme);
   }
   document.documentElement.setAttribute('data-theme', themeName);
+  document.documentElement.setAttribute('data-theme-scheme', scheme);
 };
 
 // set initial theme on composable initialization
 if (typeof window !== 'undefined') {
   const storedTheme = localStorage.getItem(keys.LS_THEME);
 
-  if (storedTheme && VALID_THEME_MAP.has(storedTheme)) {
+  if (storedTheme && getThemeScheme(storedTheme)) {
     activeTheme.value = storedTheme;
   } else if (window.matchMedia) {
     const prefersDark = !!window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -52,12 +60,15 @@ watch(
 );
 
 export function useTheme() {
+  const themeLibraryEnabled = computed<boolean>(() => isThemeLibraryEnabled());
+  const availableThemes = computed<readonly DaisyThemeOption[]>(() => getAvailableThemes());
+
   const toggleTheme = () => {
     activeTheme.value = darkMode.value ? constants.THEME : constants.THEME_DARK;
   };
 
   const setTheme = (themeName: string) => {
-    if (!VALID_THEME_MAP.has(themeName)) return;
+    if (!getThemeScheme(themeName)) return;
     activeTheme.value = themeName;
   };
 
@@ -67,6 +78,8 @@ export function useTheme() {
 
   return {
     activeTheme: readonly(activeTheme),
+    availableThemes,
+    themeLibraryEnabled,
     darkMode,
     colorPalette,
     resetTheme,

@@ -40,12 +40,12 @@ const BUDGETS = 'Budgets';
 // User feedback Google form
 const BUG_FORM_LINK = "https://forms.gle/5hdgxA4jKGQA5U8J9"
 
-// App color scheme (DaisyUI 5 theme color variables)
+// Dedicated data-visualization palette (distinct from app UI chrome, theme-scheme aware)
 const COLOR_PALETTE = [
-  'var(--color-secondary)',
-  'var(--color-primary)',
-  'var(--color-accent)',
-  'var(--color-base-content)',
+  'var(--chart-series-0)',
+  'var(--chart-series-1)',
+  'var(--chart-series-2)',
+  'var(--chart-series-3)',
 ];
 
 const DATE = 'Date'
@@ -152,6 +152,11 @@ export interface DaisyThemeOption {
   scheme: 'light' | 'dark';
 }
 
+const PROD_THEMES: readonly DaisyThemeOption[] = Object.freeze([
+  { name: THEME, scheme: 'light' },
+  { name: THEME_DARK, scheme: 'dark' },
+]);
+
 const DAISYUI_THEMES: readonly DaisyThemeOption[] = Object.freeze([
   { name: 'abyss', scheme: 'dark' },
   { name: 'acid', scheme: 'light' },
@@ -232,6 +237,7 @@ export default Object.freeze({
   NAME_MIN_BUDGET,
   PERIOD,
   PERIODS_PER_YEAR,
+  PROD_THEMES,
   PT_CAREER,
   PT_CURRENT_DEBT,
   PT_REFINANCING,

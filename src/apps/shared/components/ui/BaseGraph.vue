@@ -14,6 +14,11 @@ import {
 
 import HoverTemplate from '@/apps/shared/components/HoverTemplate.vue';
 import {
+  getAdjacentLineDasharray,
+  getMarkerSvgPath,
+  getSeriesMarkerShape,
+} from '@/apps/shared/functions/chartTextures';
+import {
   resolveFocusedGraphLineIds,
   resolveGraphSeriesColor,
 } from '@/apps/shared/functions/timeTravel';
@@ -164,6 +169,13 @@ const activeTooltipConfig = computed<TooltipConfig | null>(() => {
     ? chart.tooltipNote()
     : (hasNominalPoints ? globalOptions.graphHoverInflationNote : '');
 
+  const lineKeys = Object.keys(linesObj);
+  const useTextures = Boolean(globalOptions.chartTexturesEnabled);
+  const focusedIds = props.focusedSeriesId !== null && props.focusedSeriesId !== undefined
+    ? resolveFocusedGraphLineIds(props.graph, props.anchorId, props.focusedSeriesId)
+    : new Set<string>();
+  const hasFocus = focusedIds.size > 0;
+
   return {
     xLabel: typeof chart.xLabel === 'function' ? chart.xLabel() : 'Period',
     xFormat: (chart.xFormat as any) || ((x: any) => `${x}`),
@@ -172,6 +184,22 @@ const activeTooltipConfig = computed<TooltipConfig | null>(() => {
     color: (chart.color as any) || (() => '#ffffff'),
     lineName: tooltipLineName,
     yFormat: tooltipYFormat,
+    ...(useTextures
+      ? {
+          markerShape: (id: string) => {
+            const idx = lineKeys.indexOf(id);
+            return getSeriesMarkerShape(idx >= 0 ? idx : 0);
+          },
+          strokeDasharray: (id: string) => {
+            const nativeDash = typeof chart.strokeDasharray === 'function'
+              ? chart.strokeDasharray(id)
+              : undefined;
+            if (!hasFocus || focusedIds.has(id)) return nativeDash;
+            const idx = lineKeys.indexOf(id);
+            return nativeDash || getAdjacentLineDasharray(idx >= 0 ? idx : 0);
+          },
+        }
+      : {}),
     seriesLabel: typeof chart.seriesLabel === 'function'
       ? chart.seriesLabel()
       : (chart.seriesLabel || 'Budget'),
@@ -256,11 +284,13 @@ const initializeChart = () => {
       .attr('stroke-opacity', 0.1));
 
   // Line paths (draw adjacent/unfocused lines dotted first, focused line(s) crisp on top)
+  const useTextures = Boolean(globalOptions.chartTexturesEnabled);
   const focusedLineIds = props.focusedSeriesId !== null && props.focusedSeriesId !== undefined
     ? resolveFocusedGraphLineIds(props.graph, props.anchorId, props.focusedSeriesId)
     : new Set<string>();
   const hasFocus = focusedLineIds.size > 0;
   const lineEntries = Object.entries(graph.lines);
+  const seriesIndexMap = new Map<string, number>(lineEntries.map(([id], idx) => [id, idx]));
   const orderedEntries = hasFocus
     ? [
         ...lineEntries.filter(([id]) => !focusedLineIds.has(id)),
@@ -269,6 +299,7 @@ const initializeChart = () => {
     : lineEntries;
 
   orderedEntries.forEach(([id, linePts]: [string, any]) => {
+    const seriesIdx = seriesIndexMap.get(id) ?? 0;
     const isFocused = !hasFocus || focusedLineIds.has(id);
     const baseWidth = typeof chart.strokeWidth === 'function' ? chart.strokeWidth(id) : 2;
     const strokeWidth = hasFocus
@@ -277,16 +308,19 @@ const initializeChart = () => {
     const nativeDash = typeof chart.strokeDasharray === 'function'
       ? chart.strokeDasharray(id)
       : undefined;
-    const dash = isFocused ? nativeDash : (nativeDash || '2,4');
+    const adjacentDash = useTextures ? getAdjacentLineDasharray(seriesIdx) : '2,4';
+    const dash = isFocused ? nativeDash : (nativeDash || adjacentDash);
+    const markerShape = useTextures ? getSeriesMarkerShape(seriesIdx) : 'circle';
 
     const path = g.append('path')
       .datum(linePts)
       .attr('class', isFocused ? 'graph-line graph-line-focused' : 'graph-line graph-line-adjacent')
       .attr('data-series-id', id)
+      .attr('data-marker-shape', markerShape)
       .attr('fill', 'none')
       .attr('stroke', chart.color(id))
       .attr('stroke-width', strokeWidth)
-      .attr('stroke-opacity', isFocused ? 1 : 0.65)
+      .attr('stroke-opacity', isFocused ? 1 : 0.72)
       .attr('d', draw);
 
     if (dash) {
@@ -313,11 +347,14 @@ const initializeChart = () => {
     .style('display', 'none')
     .style('pointer-events', 'none');
 
-  // Focus dots per line
+  // Focus markers per line (circles by default; distinct geometric shapes when Accessibility textures are enabled)
   const focusDots: Record<string, any> = {};
   Object.keys(graph.lines).forEach((id) => {
-    focusDots[id] = g.append('circle')
-      .attr('r', 4.5)
+    const shape = useTextures ? getSeriesMarkerShape(seriesIndexMap.get(id) ?? 0) : 'circle';
+    focusDots[id] = g.append('path')
+      .attr('class', 'focus-marker')
+      .attr('data-marker-shape', shape)
+      .attr('d', getMarkerSvgPath(shape, 4.5))
       .attr('fill', chart.color(id))
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 1.5)
@@ -354,8 +391,7 @@ const initializeChart = () => {
       const pt = line.find((p: Point) => p.x === period);
       if (pt) {
         focusDots[id]
-          .attr('cx', px)
-          .attr('cy', y(chart.y(pt.y)))
+          .attr('transform', `translate(${px}, ${y(chart.y(pt.y))})`)
           .style('display', null);
       } else {
         focusDots[id].style('display', 'none');
@@ -380,11 +416,15 @@ const initializeChart = () => {
   const scrubberDots: Record<string, any> = {};
   Object.keys(graph.lines).forEach((id) => {
     const isFocused = !hasFocus || focusedLineIds.has(id);
-    scrubberDots[id] = g.append('circle')
+    const shape = useTextures ? getSeriesMarkerShape(seriesIndexMap.get(id) ?? 0) : 'circle';
+    const radius = hasFocus ? (isFocused ? 5.5 : 4) : 5;
+    scrubberDots[id] = g.append('path')
       .attr('class', 'scrubber-dot')
-      .attr('r', hasFocus ? (isFocused ? 5.5 : 3.5) : 5)
+      .attr('data-series-id', id)
+      .attr('data-marker-shape', shape)
+      .attr('d', getMarkerSvgPath(shape, radius))
       .attr('fill', chart.color(id))
-      .attr('fill-opacity', isFocused ? 1 : 0.7)
+      .attr('fill-opacity', isFocused ? 1 : 0.78)
       .attr('stroke', 'var(--color-base-100, #ffffff)')
       .attr('stroke-width', isFocused ? 2 : 1.5)
       .style('display', 'none')
@@ -412,9 +452,9 @@ const initializeChart = () => {
       }
       const exact = linePts.find((p: Point) => p.x === period);
       if (exact) {
+        const dotX = Math.max(0, Math.min(innerWidth, x(chart.x(exact.x))));
         scrubberDots[id]
-          .attr('cx', Math.max(0, Math.min(innerWidth, x(chart.x(exact.x)))))
-          .attr('cy', y(chart.y(exact.y)))
+          .attr('transform', `translate(${dotX}, ${y(chart.y(exact.y))})`)
           .style('display', null);
       } else {
         scrubberDots[id].style('display', 'none');
@@ -548,6 +588,7 @@ watch(
     () => globalOptions.language,
     () => globalOptions.baseDate,
     () => globalOptions.periodsAsDates,
+    () => globalOptions.chartTexturesEnabled,
   ],
   () => {
     if (props.graph) {

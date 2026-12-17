@@ -62,7 +62,7 @@ describe('TimeTravelScrubber Component', () => {
     expect(wrapper.emitted('update:modelValue')![3]).toEqual([null]);
   });
 
-  it('applies accentColor as font color on all summary card values and falls back to stat tones when unset', async () => {
+  it('applies accentColor via contrast-safe CSS token and left accent border, falling back to stat tones when unset', async () => {
     const wrapper = mount(TimeTravelScrubber, {
       props: {
         minPeriod: 0,
@@ -79,29 +79,34 @@ describe('TimeTravelScrubber Component', () => {
       },
     });
 
+    const cards = wrapper.findAll('.time-travel-stat-card');
     const values = wrapper.findAll('.font-mono.font-bold');
+    expect(cards).toHaveLength(4);
     expect(values).toHaveLength(4);
+    cards.forEach((card) => {
+      expect(card.attributes('style')).toContain('--tt-accent: var(--color-secondary)');
+    });
     values.forEach((el) => {
-      expect(el.attributes('style')).toContain('color: var(--color-secondary)');
+      expect(el.classes()).toContain('time-travel-stat-value');
       expect(el.classes()).not.toContain('text-primary');
       expect(el.classes()).not.toContain('text-success');
       expect(el.classes()).not.toContain('text-warning');
       expect(el.classes()).not.toContain('text-base-content');
     });
 
-    // Updating accentColor updates inline color reactively (e.g. hex color on special graphs)
+    // Updating accentColor updates CSS custom property reactively (e.g. hex color on special graphs)
     await wrapper.setProps({ accentColor: '#a855f7' });
-    values.forEach((el) => {
-      expect(el.attributes('style')).toBeTruthy();
+    cards.forEach((card) => {
+      expect(card.attributes('style')).toContain('--tt-accent: #a855f7');
     });
 
-    // Clearing accentColor falls back to toneClass
+    // Clearing accentColor falls back to toneClass and removes accent card styling
     await wrapper.setProps({ accentColor: null });
+    expect(wrapper.findAll('.time-travel-stat-card')).toHaveLength(0);
     expect(values[0].classes()).toContain('text-primary');
     expect(values[1].classes()).toContain('text-success');
     expect(values[2].classes()).toContain('text-warning');
     expect(values[3].classes()).toContain('text-base-content');
-    expect(values[0].attributes('style')).toBeUndefined();
   });
 
   it('hides itself when maxPeriod <= minPeriod', () => {

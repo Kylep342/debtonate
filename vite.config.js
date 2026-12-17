@@ -3,8 +3,23 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
+const enableThemeLibrary = process.env.VITE_ENABLE_THEME_LIBRARY === 'true';
+
+const daisyThemeLibraryPlugin = () => ({
+  name: 'daisy-theme-library',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!enableThemeLibrary) return null;
+    if (!id.endsWith('/src/assets/main.css')) return null;
+    return code.replace(
+      'themes: retro --default, synthwave --prefersdark;',
+      'themes: all;'
+    );
+  },
+});
+
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [daisyThemeLibraryPlugin(), vue(), tailwindcss()],
 
   resolve: {
     alias: {

@@ -489,15 +489,28 @@ describe('BaseGraph Component', () => {
     expect(paths[paths.length - 1].classes()).toContain('graph-line-focused');
     expect(paths[paths.length - 1].attributes('stroke-dasharray')).toBe('5,5');
 
+    // Default (Accessibility textures OFF): adjacent lines use uniform '2,4' dots and circle markers
     const b1Path = wrapper.find('path[data-series-id="b1"]');
     const b2Path = wrapper.find('path[data-series-id="b2"]');
     expect(b1Path.classes()).toContain('graph-line-adjacent');
     expect(b1Path.attributes('stroke-dasharray')).toBe('2,4');
     expect(b1Path.attributes('stroke-linecap')).toBe('round');
+    expect(b1Path.attributes('data-marker-shape')).toBe('circle');
     expect(b2Path.attributes('stroke-dasharray')).toBe('2,4');
+    expect(b2Path.attributes('data-marker-shape')).toBe('circle');
     expect(wrapper.find('.scrubber-line').attributes('stroke')).toBe('#a855f7');
 
-    // Switch focus to 'b1' -> b1 is solid & focused, b2 is dotted, default_interest_ref keeps its '5,5' reference dash
+    // Enabling Accessibility Chart Textures applies distinct dash rhythms and geometric marker shapes
+    const globalOptions = useGlobalOptionsStore();
+    globalOptions.setChartTexturesEnabled(true);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('path[data-series-id="b1"]').attributes('stroke-dasharray')).toBe('2,4');
+    expect(wrapper.find('path[data-series-id="b2"]').attributes('stroke-dasharray')).toBe('6,4');
+    expect(wrapper.find('.scrubber-dot[data-series-id="b1"]').attributes('data-marker-shape')).toBe('circle');
+    expect(wrapper.find('.scrubber-dot[data-series-id="b2"]').attributes('data-marker-shape')).toBe('diamond');
+
+    // Switch focus to 'b1' -> b1 is solid & focused, b2 keeps its distinct '6,4' dash, default_interest_ref keeps its '5,5' reference dash
     await wrapper.setProps({ focusedSeriesId: 'b1' });
     await wrapper.vm.$nextTick();
 
@@ -505,7 +518,7 @@ describe('BaseGraph Component', () => {
     expect(updatedPaths[updatedPaths.length - 1].attributes('data-series-id')).toBe('b1');
     expect(wrapper.find('path[data-series-id="b1"]').attributes('stroke-dasharray')).toBeUndefined();
     expect(wrapper.find('path[data-series-id="b1"]').classes()).toContain('graph-line-focused');
-    expect(wrapper.find('path[data-series-id="b2"]').attributes('stroke-dasharray')).toBe('2,4');
+    expect(wrapper.find('path[data-series-id="b2"]').attributes('stroke-dasharray')).toBe('6,4');
     expect(wrapper.find('path[data-series-id="default_interest_ref"]').attributes('stroke-dasharray')).toBe('5,5');
     expect(wrapper.find('path[data-series-id="default_interest_ref"]').classes()).toContain('graph-line-adjacent');
     expect(wrapper.find('.scrubber-line').attributes('stroke')).toBe('#519903');

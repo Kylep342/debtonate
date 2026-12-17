@@ -86,6 +86,8 @@ export type TooltipConfig = {
   color: (id: string) => string;
   lineName: (id: string, period?: number) => string;
   yFormat: (value: number, id?: string, period?: number, point?: Point) => string;
+  markerShape?: (id: string) => 'circle' | 'diamond' | 'square' | 'triangle' | 'cross';
+  strokeDasharray?: (id: string) => string | undefined;
   seriesLabel?: string;
   valueLabel?: string;
   note?: string;

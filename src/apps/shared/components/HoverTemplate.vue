@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, onUpdated, ref } from 'vue';
+import { computed, onMounted, onUnmounted, onUpdated, ref } from 'vue';
+import {
+  getMarkerSvgPath,
+  type MarkerShape,
+} from '@/apps/shared/functions/chartTextures';
 import { Point, TooltipConfig, TooltipSize } from '@/apps/shared/types/graph';
 
 const props = defineProps<{
@@ -49,6 +53,22 @@ const splitSegments = (raw: string): TextSegment[] => {
   });
 };
 
+const showTexturedLegend = computed<boolean>(
+  () => typeof props.tooltipConfig.markerShape === 'function'
+);
+
+const resolveMarkerShape = (id: string): MarkerShape => (
+  typeof props.tooltipConfig.markerShape === 'function'
+    ? props.tooltipConfig.markerShape(id)
+    : 'circle'
+);
+
+const resolveLineDash = (id: string): string | undefined => (
+  typeof props.tooltipConfig.strokeDasharray === 'function'
+    ? props.tooltipConfig.strokeDasharray(id)
+    : undefined
+);
+
 onMounted(() => {
   reportSize();
   if (templateRef.value && typeof ResizeObserver !== 'undefined') {
@@ -79,7 +99,7 @@ onUnmounted(() => {
     <table class="table table-xs w-full">
       <thead>
         <tr class="border-b border-base-content/10 text-[10px] uppercase font-bold text-base-content/60 tracking-wider">
-          <th class="p-1 w-4" />
+          <th :class="showTexturedLegend ? 'p-1 w-6' : 'p-1 w-4'" />
           <th class="p-1 text-left font-bold text-base-content/70">
             {{ tooltipConfig.seriesLabel || 'Budget' }}
           </th>
@@ -94,8 +114,34 @@ onUnmounted(() => {
           :key="id"
           class="border-b border-base-content/5"
         >
-          <td class="p-1 w-4">
+          <td :class="showTexturedLegend ? 'p-1 w-6' : 'p-1 w-4'">
+            <svg
+              v-if="showTexturedLegend"
+              aria-hidden="true"
+              class="inline-block w-5 h-3.5 align-middle"
+              viewBox="-10 -6 20 12"
+              :data-marker-shape="resolveMarkerShape(id as string)"
+            >
+              <line
+                x1="-9"
+                y1="0"
+                x2="9"
+                y2="0"
+                :stroke="tooltipConfig.color(id as string)"
+                stroke-width="2"
+                :stroke-dasharray="resolveLineDash(id as string)"
+                stroke-linecap="round"
+              />
+              <path
+                :d="getMarkerSvgPath(resolveMarkerShape(id as string), 3.6)"
+                :fill="tooltipConfig.color(id as string)"
+                stroke="var(--color-base-100, #ffffff)"
+                stroke-width="1"
+              />
+            </svg>
             <span
+              v-else
+              aria-hidden="true"
               class="inline-block w-2.5 h-2.5 rounded-full"
               :style="{ backgroundColor: tooltipConfig.color(id as string) }"
             />
