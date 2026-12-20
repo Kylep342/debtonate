@@ -6,7 +6,10 @@ import constants from '@/apps/debtonate/constants/constants';
 import { useDebtonateAnalysis } from '@/apps/debtonate/stores/analysis';
 import { toBigIntLoan, toUILoan } from '@/apps/debtonate/stores/converters';
 import { useDebtonateGraphs } from '@/apps/debtonate/stores/graphs';
-import { useDebtonatePersistence } from '@/apps/debtonate/stores/persistence';
+import {
+  resolveRefinancingSelectedLoanId,
+  useDebtonatePersistence,
+} from '@/apps/debtonate/stores/persistence';
 import { useDebtonateRefinancingGraphs } from '@/apps/debtonate/stores/refinancingGraphs';
 import { useDebtonateSchedules } from '@/apps/debtonate/stores/schedules';
 import { useDebtonateTables } from '@/apps/debtonate/stores/tables';
@@ -49,6 +52,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
   const roundingScale: Ref<number> = ref(100);
   const selectedBudgetId: Ref<string | null> = ref(constants.DEFAULT);
   const selectedLoanId: Ref<string | null> = ref(constants.TOTALS);
+  const selectedRefinancingScenarioId: Ref<string | null> = ref(null);
   const snowballSort: Ref<boolean> = ref(false);
   const timeTravelPeriod: Ref<number | null> = ref(null);
   const viewPhase: Ref<string> = ref(constants.PHASE_DEBTONATE);
@@ -72,6 +76,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     roundingScale,
     selectedBudgetId,
     selectedLoanId,
+    selectedRefinancingScenarioId,
     snowballSort,
     timeTravelPeriod,
     viewPhase,
@@ -148,7 +153,10 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     loanDetailsPanelActive.value = false;
     currentLoanId.value = null;
   };
-  const viewLoan = (id: string): void => {
+  const viewLoan = (id: string, scenarioId?: string): void => {
+    if (scenarioId !== undefined) {
+      selectedRefinancingScenarioId.value = scenarioId === id ? null : scenarioId;
+    }
     currentLoanId.value = id;
     loanDetailsPanelActive.value = true;
   };
@@ -165,7 +173,13 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     selectedBudgetId.value = id;
   };
   const setSelectedLoanId = (id: string | null): void => {
+    if (selectedLoanId.value !== id) {
+      selectedRefinancingScenarioId.value = null;
+    }
     selectedLoanId.value = id;
+  };
+  const setSelectedRefinancingScenarioId = (id: string | null): void => {
+    selectedRefinancingScenarioId.value = id;
   };
   const setPhase = (phase: string): void => {
     if (viewPhase.value !== phase) {
@@ -173,6 +187,13 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
       unviewLoan();
       timeTravelPeriod.value = null;
       viewPhase.value = phase;
+      if (phase === constants.PHASE_REPATRIATE) {
+        selectedLoanId.value = resolveRefinancingSelectedLoanId(
+          selectedLoanId.value,
+          loans.value,
+          refinancingScenarios.value
+        );
+      }
     }
   };
   const setTimeTravelPeriod = (period: number | null): void => {
@@ -261,6 +282,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     loans.value = loans.value.filter((loanItem) => loanItem.id !== id);
     if (selectedLoanId.value === id) {
       selectedLoanId.value = constants.TOTALS;
+      selectedRefinancingScenarioId.value = null;
     }
   };
   const editLoan = (id: string): void => {
@@ -314,6 +336,9 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     refinancingScenarios.value[parentLoanId] = refinancingScenarios.value[
       parentLoanId
     ].filter((scenario) => scenario.id !== scenarioId);
+    if (selectedRefinancingScenarioId.value === scenarioId) {
+      selectedRefinancingScenarioId.value = null;
+    }
   };
 
   const createBudget = (proposedBudget: number): string => {
@@ -446,6 +471,7 @@ export const useDebtonateCoreStore = defineStore('debtonateCore', () => {
     saveState: persistence.saveState,
     setSelectedBudgetId,
     setSelectedLoanId,
+    setSelectedRefinancingScenarioId,
     setTimeTravelPeriod,
     setPhase,
     setRoundingScale,

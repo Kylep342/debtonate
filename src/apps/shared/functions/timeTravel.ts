@@ -136,10 +136,13 @@ export const resolveGraphSeriesColor = (
   return null;
 };
 
+const DEPLETION_EPSILON = 0.01;
+
 export const getDebtonatePeriodSnapshot = (
   startingBalance: number,
   schedule: paymentTypes.PaymentSchedule | null | undefined,
-  period: number
+  period: number,
+  nominalSchedule?: paymentTypes.PaymentSchedule | null
 ): DebtonatePeriodSnapshot => {
   const records = schedule?.amortizationSchedule || [];
   const totalPeriods = records.length;
@@ -165,10 +168,28 @@ export const getDebtonatePeriodSnapshot = (
   }
 
   const totalPaid = Math.round((cumulativePrincipal + cumulativeInterest) * 100) / 100;
-  const eradicatedPct = startingBalance > 0
-    ? Math.min(100, Math.max(0, ((startingBalance - remainingBalance) / startingBalance) * 100))
-    : 100;
   const isPaidOff = totalPeriods > 0 && clampedPeriod >= totalPeriods;
+
+  let eradicatedPct = 100;
+  if (startingBalance > 0) {
+    if (clampedPeriod === 0) {
+      eradicatedPct = 0;
+    } else if (isPaidOff) {
+      eradicatedPct = 100;
+    } else if (nominalSchedule?.amortizationSchedule?.length) {
+      const nomRecords = nominalSchedule.amortizationSchedule;
+      const nomRemaining = clampedPeriod >= nomRecords.length
+        ? 0
+        : Math.max(0, Number(nomRecords[Math.min(clampedPeriod, nomRecords.length) - 1].principalRemaining || 0));
+      eradicatedPct = Math.min(100, Math.max(0, ((startingBalance - nomRemaining) / startingBalance) * 100));
+    } else {
+      const lifetimePrincipal = Number(schedule?.lifetimePrincipal || 0);
+      const isDeflatedSchedule = lifetimePrincipal > 0 && Math.abs(lifetimePrincipal - startingBalance) > 1;
+      eradicatedPct = isDeflatedSchedule
+        ? Math.min(100, Math.max(0, (cumulativePrincipal / lifetimePrincipal) * 100))
+        : Math.min(100, Math.max(0, ((startingBalance - remainingBalance) / startingBalance) * 100));
+    }
+  }
   const remainingMonths = Math.max(0, totalPeriods - clampedPeriod);
 
   return {
@@ -212,8 +233,13 @@ export const getAppreciateCareerPeriodSnapshot = (
   }
 
   const totalPrincipal = startingBalance + cumulativeContributions;
-  const contribShare = balance > 0 ? Math.min(100, Math.max(0, (totalPrincipal / balance) * 100)) : 0;
-  const growthShare = balance > 0 ? Math.min(100, Math.max(0, (cumulativeGrowth / balance) * 100)) : 0;
+  const compositionTotal = totalPrincipal + Math.max(0, cumulativeGrowth);
+  const contribShare = compositionTotal > 0
+    ? Math.min(100, Math.max(0, (totalPrincipal / compositionTotal) * 100))
+    : 0;
+  const growthShare = compositionTotal > 0
+    ? Math.min(100, Math.max(0, (Math.max(0, cumulativeGrowth) / compositionTotal) * 100))
+    : 0;
   const monthlyPassive = (balance * swrRate) / 12;
 
   return {
@@ -239,7 +265,9 @@ export const getAppreciateRetirementPeriodSnapshot = (
   let balance = startingBalance;
   let cumulativeWithdrawals = 0;
   let cumulativeGrowth = 0;
-  let monthlyNet = 0;
+  let monthlyNet = startingBalance > DEPLETION_EPSILON && records.length > 0
+    ? Number(records[0].netAmount || 0)
+    : 0;
   let isDepleted = false;
 
   if (period > startPeriod && records.length > 0) {
@@ -258,7 +286,10 @@ export const getAppreciateRetirementPeriodSnapshot = (
     if (lastRec) {
       balance = Math.max(0, Number(lastRec.currentBalance || 0));
       monthlyNet = Number(lastRec.netAmount || 0);
-      isDepleted = balance <= 0 && period >= lastRec.period;
+      isDepleted = balance <= DEPLETION_EPSILON && period >= lastRec.period;
+      if (isDepleted) {
+        balance = 0;
+      }
     }
   }
 
@@ -282,6 +313,7 @@ export interface DebtonateMilestoneInput {
   period: number;
   startingBalance: number;
   schedule: paymentTypes.PaymentSchedule;
+  nominalSchedule?: paymentTypes.PaymentSchedule | null;
   loanPayoffPeriods?: { id: string; name: string; payoffPeriod: number }[];
   formatters: TimeTravelFormatters;
 }
@@ -289,9 +321,12 @@ export interface DebtonateMilestoneInput {
 export const buildDebtonateTimeTravelStats = (
   input: DebtonateMilestoneInput
 ): TimeTravelStat[] => {
-  const { period, startingBalance, schedule, loanPayoffPeriods = [], formatters } = input;
-  const snap = getDebtonatePeriodSnapshot(startingBalance, schedule, period);
+  const { period, startingBalance, schedule, nominalSchedule, loanPayoffPeriods = [], formatters } = input;
+  const snap = getDebtonatePeriodSnapshot(startingBalance, schedule, period, nominalSchedule);
   const cym = formatters.cymSuffix || '';
+  const principalTarget = Number(schedule?.lifetimePrincipal || 0) > 0
+    ? Number(schedule.lifetimePrincipal)
+    : startingBalance;
 
   const stats: TimeTravelStat[] = [
     {
@@ -303,7 +338,7 @@ export const buildDebtonateTimeTravelStats = (
     {
       label: `Principal Paid${cym}`,
       value: formatters.Money(snap.cumulativePrincipal),
-      sub: `of ${formatters.Money(startingBalance)}`,
+      sub: `of ${formatters.Money(principalTarget)}`,
       tone: snap.cumulativePrincipal > 0 ? 'primary' : 'default',
     },
     {

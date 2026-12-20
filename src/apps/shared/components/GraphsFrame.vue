@@ -177,7 +177,7 @@ const scrubberBounds = computed<{ min: number; max: number }>(() => {
   }
 
   if (!Number.isFinite(minX)) minX = 0;
-  const effectiveMin = minX > 1 ? minX : 0;
+  const effectiveMin = Math.max(0, Math.round(minX));
   return {
     min: effectiveMin,
     max: Math.max(effectiveMin, Math.round(maxX)),
@@ -212,6 +212,12 @@ watch(scrubberBounds, ({ min, max }) => {
     activeScrubbedPeriod.value = null;
   } else if (current < min || current > max) {
     activeScrubbedPeriod.value = Math.min(max, Math.max(min, current));
+  }
+});
+
+watch(isExtraView, (inExtraView) => {
+  if (inExtraView && activeScrubbedPeriod.value !== null) {
+    activeScrubbedPeriod.value = null;
   }
 });
 

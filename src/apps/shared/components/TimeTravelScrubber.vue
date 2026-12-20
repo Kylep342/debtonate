@@ -58,8 +58,12 @@ const stepBackward = (): void => {
 };
 
 const stepForward = (): void => {
-  const base = isActive.value ? sliderValue.value : props.minPeriod;
-  const next = Math.min(props.maxPeriod, base + 1);
+  if (!isActive.value) {
+    const start = props.minPeriod === 0 ? Math.min(props.maxPeriod, 1) : props.minPeriod;
+    emit('update:modelValue', start);
+    return;
+  }
+  const next = Math.min(props.maxPeriod, sliderValue.value + 1);
   emit('update:modelValue', next);
 };
 

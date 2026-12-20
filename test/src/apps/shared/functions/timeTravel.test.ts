@@ -151,6 +151,7 @@ describe('timeTravel helpers', () => {
     });
     expect(atStart[0].value).toBe('$100,000.00');
     expect(atStart[1].value).toBe('$0.00');
+    expect(atStart[3].value).toBe('$3,400.00/mo');
 
     const active = buildAppreciateRetirementTimeTravelStats({
       period: 121,
@@ -179,6 +180,73 @@ describe('timeTravel helpers', () => {
     expect(depleted[0].tone).toBe('warning');
     expect(depleted[3].value).toBe('$0.00/mo');
     expect(depleted[3].sub).toBe('Portfolio exhausted');
+
+    // Rounding dust (<= $0.01) also counts as depleted
+    const dustDepleted = buildAppreciateRetirementTimeTravelStats({
+      period: 125,
+      startPeriod: 120,
+      startingBalance: 100000,
+      retirementTaxRate: 15,
+      schedule: {
+        lifetimeGrowth: 0,
+        lifetimeWithdrawal: 100000,
+        amortizationSchedule: [
+          { period: 121, withdrawal: 99999.99, netAmount: 85000, growth: 0, currentBalance: 0.01 },
+        ],
+      } as any,
+      formatters: mockFormatters,
+    });
+    expect(dustDepleted[0].value).toBe('$0.00');
+    expect(dustDepleted[0].sub).toBe('Depleted');
+    expect(dustDepleted[3].value).toBe('$0.00/mo');
+  });
+
+  it('reconciles Debtonate and Appreciate Career stats cleanly under CYM inflation deflation', () => {
+    // Deflated Debtonate schedule: lifetimePrincipal in CYM is $900 vs $1000 nominal starting balance
+    const deflatedDebt: any = {
+      lifetimeInterest: 120,
+      lifetimePrincipal: 900,
+      amortizationSchedule: [
+        { period: 1, principal: 450, interest: 60, principalRemaining: 450 },
+        { period: 2, principal: 450, interest: 60, principalRemaining: 0 },
+      ],
+    };
+    const nominalDebt: any = {
+      lifetimeInterest: 150,
+      lifetimePrincipal: 1000,
+      amortizationSchedule: [
+        { period: 1, principal: 400, interest: 75, principalRemaining: 600 },
+        { period: 2, principal: 600, interest: 75, principalRemaining: 0 },
+      ],
+    };
+    const cymMid = buildDebtonateTimeTravelStats({
+      period: 1,
+      startingBalance: 1000,
+      schedule: deflatedDebt,
+      nominalSchedule: nominalDebt,
+      formatters: { ...mockFormatters, cymSuffix: ' (CYM)' },
+    });
+    // Uses nominal payoff % (40.0%) rather than inflation-skewed 55.0%, and CYM lifetimePrincipal target ($900)
+    expect(cymMid[0].sub).toBe('40.0% eradicated');
+    expect(cymMid[1].sub).toBe('of $900.00');
+
+    // Deflated Appreciate Career schedule: contribShare + growthShare still sum to 100%
+    const deflatedCareer: any = {
+      lifetimeGrowth: 3000,
+      lifetimeContribution: 5000,
+      amortizationSchedule: [
+        { period: 1, contribution: 5000, growth: 3000, currentBalance: 14000 },
+      ],
+    };
+    const cymCareer = buildAppreciateCareerTimeTravelStats({
+      period: 1,
+      startingBalance: 10000,
+      schedule: deflatedCareer,
+      formatters: { ...mockFormatters, cymSuffix: ' (CYM)' },
+    });
+    // Principal = 15,000 / 18,000 = 83.3%, Growth = 3,000 / 18,000 = 16.7%
+    expect(cymCareer[1].sub).toBe('83.3% principal share');
+    expect(cymCareer[2].sub).toBe('16.7% of balance');
   });
 
   it('resolves focused series color across budget, derived, refinancing, longevity, and fallback graphs', () => {

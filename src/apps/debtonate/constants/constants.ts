@@ -24,11 +24,14 @@ const LOAN_DETAILS_ID = 'loanDetails';
 const LOAN_DETAILS = 'Loan Details';
 const LOAN_FORM_ID = 'loanForm';
 const LOANS = 'Loans';
+const NAME_CURRENT_TERMS = 'Current Terms';
 const NAME_TOTALS_AS_LOAN = 'All Loans';
 const OPTIONS_FORM_ID = 'optionsForm';
 const PHASE_DEBTONATE = 'Debtonate';
 const PHASE_REPATRIATE = 'Repatriate';
 const REFINANCING_FORM_ID = 'refinanceForm';
+const SCENARIOS = 'Scenarios';
+const VIEW_REFINANCING_COMPARISON = 'Comparison';
 // TK - table keys
 const TK_AMOUNT_PAID = 'amountPaid';
 const TK_INTEREST_PAID = 'interestPaid';
@@ -60,11 +63,14 @@ export default Object.freeze({
   LOAN_FORM_ID,
   LOAN,
   LOANS,
+  NAME_CURRENT_TERMS,
   NAME_TOTALS_AS_LOAN,
   OPTIONS_FORM_ID,
   PHASE_DEBTONATE,
   PHASE_REPATRIATE,
   REFINANCING_FORM_ID,
+  SCENARIOS,
+  VIEW_REFINANCING_COMPARISON,
   TK_AMOUNT_PAID,
   TK_INTEREST_PAID,
   TK_PERIOD,

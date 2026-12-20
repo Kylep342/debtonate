@@ -60,6 +60,14 @@ describe('TimeTravelScrubber Component', () => {
     // Reset returns null
     await wrapper.find(`#${elementIds.BTN_SCRUBBER_RESET}`).trigger('click');
     expect(wrapper.emitted('update:modelValue')![3]).toEqual([null]);
+
+    // When minPeriod >= 1, stepping forward from inactive enters at minPeriod, then increments
+    await wrapper.setProps({ minPeriod: 1, modelValue: null });
+    await wrapper.find(`#${elementIds.BTN_SCRUBBER_NEXT}`).trigger('click');
+    expect(wrapper.emitted('update:modelValue')![4]).toEqual([1]);
+    await wrapper.setProps({ modelValue: 1 });
+    await wrapper.find(`#${elementIds.BTN_SCRUBBER_NEXT}`).trigger('click');
+    expect(wrapper.emitted('update:modelValue')![5]).toEqual([2]);
   });
 
   it('applies accentColor via contrast-safe CSS token and left accent border, falling back to stat tones when unset', async () => {

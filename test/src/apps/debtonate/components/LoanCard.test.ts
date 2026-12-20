@@ -296,6 +296,14 @@ describe('LoanCard Component (Debtonate)', () => {
 
     expect(wrapper.text()).toContain('Paid Off');
     expect(wrapper.text()).toContain('$0.00');
+
+    // Clear Time-Travel and attach refinancing offers -> shows offer-count badge
+    store.setTimeTravelPeriod(null);
+    store.refinancingScenarios = {
+      [mockLoan.id]: [{ ...mockLoan, id: 'offer-1', name: 'Offer 1' }],
+    } as any;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('1 Offer');
   });
 });
 

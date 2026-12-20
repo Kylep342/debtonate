@@ -321,14 +321,15 @@ describe('BudgetCard Component (Debtonate)', () => {
             amortizationSchedule: [
               { period: 1, principal: 150, interest: 50, principalRemaining: 9850 },
               { period: 2, principal: 151, interest: 49, principalRemaining: 9699 },
+              { period: 3, principal: 9699, interest: 48, principalRemaining: 0 },
             ],
           }
         : {
             lifetimePrincipal: 10000,
-            lifetimeInterest: 800,
+            lifetimeInterest: 90,
             amortizationSchedule: [
-              { period: 1, principal: 350, interest: 50, principalRemaining: 9650 },
-              { period: 2, principal: 9650, interest: 48, principalRemaining: 0 },
+              { period: 1, principal: 350, interest: 45, principalRemaining: 9650 },
+              { period: 2, principal: 9650, interest: 45, principalRemaining: 0 },
             ],
           }
     ) as any);
@@ -353,16 +354,23 @@ describe('BudgetCard Component (Debtonate)', () => {
     expect(labels).toContain('Remaining');
     expect(labels).toContain('Paid to Date');
     expect(labels).toContain('Interest Paid');
-    expect(labels).toContain('Ahead of Min');
+    expect(labels).toContain('Interest Saved');
     expect(labels).toContain('Status');
     expect(wrapper.text()).toContain('$9,650.00');
-    expect(wrapper.text()).toContain('$200.00 less debt');
+    expect(wrapper.text()).toContain('$5.00 saved');
     expect(wrapper.text()).toContain('1 mo left');
 
-    // Anchor at Month 2 (paid off) -> Debt-Free status
+    // Anchor at Month 2 (paid off) -> Debt-Free status and growing Interest Saved ($9.00)
     store.timeTravelPeriod = 2;
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('Debt-Free');
+    expect(wrapper.text()).toContain('$9.00 saved');
+
+    // Anchor at Month 3 (baseline also paid off) -> Interest Saved continues growing to $57.00
+    store.timeTravelPeriod = 3;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('Debt-Free');
+    expect(wrapper.text()).toContain('$57.00 saved');
 
     // Reset back to full timeline
     store.timeTravelPeriod = null;

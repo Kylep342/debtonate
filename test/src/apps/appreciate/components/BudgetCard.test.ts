@@ -523,12 +523,13 @@ describe('BudgetCard Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('$12,500.00');
     expect(wrapper.text()).toContain('Ahead of Base');
     expect(wrapper.text()).toContain('+$1,500.00');
-    const compoundGrowthRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Compound Growth'));
-    expect(compoundGrowthRow).toBeDefined();
-    expect(compoundGrowthRow!.find('b').classes()).toContain('text-base-content');
-    expect(compoundGrowthRow!.find('b').classes()).not.toContain('text-success');
+    // Donut legend renders Starting / Contributions / Growth without duplicating them in metric rows
+    const careerRowLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(careerRowLabels).toContain('Growth');
+    expect(careerRowLabels).not.toContain('Compound Growth');
+    expect(careerRowLabels.filter((l) => l === 'Contributions')).toHaveLength(1);
 
-    // Retirement phase at period 2
+    // Retirement phase at period 2 (drawing down -> "left" badge, 2-slice non-double-counted donut)
     store.viewPhase = constants.PHASE_RETIREMENT;
     store.timeTravelPeriod = 2;
     await wrapper.vm.$nextTick();
@@ -536,10 +537,25 @@ describe('BudgetCard Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('$9,300.00');
     expect(wrapper.text()).toContain('Withdrawn');
     expect(wrapper.text()).toContain('$1,700.00/mo');
+    const retirementLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(retirementLabels.filter((l) => l === 'Withdrawn')).toHaveLength(1);
+    expect(retirementLabels).not.toContain('Balance');
+    expect(retirementLabels).not.toContain('Growth');
     const retirementGrowthRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Retirement Growth'));
     expect(retirementGrowthRow).toBeDefined();
     expect(retirementGrowthRow!.find('b').classes()).toContain('text-base-content');
     expect(retirementGrowthRow!.find('b').classes()).not.toContain('text-success');
+
+    // Growing retirement portfolio (>100% of start) uses "of start" badge instead of ">100% left"
+    vi.mocked(store.getWithdrawalSchedule).mockReturnValue({
+      lifetimeGrowth: 5000,
+      lifetimeWithdrawal: 1000,
+      amortizationSchedule: [{ period: 2, withdrawal: 1000, netAmount: 850, growth: 5000, currentBalance: 16500 }],
+    } as any);
+    store.timeTravelPeriod = 3;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('of start');
+    expect(wrapper.text()).not.toContain('left');
   });
 });
 

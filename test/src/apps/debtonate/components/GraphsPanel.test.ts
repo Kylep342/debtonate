@@ -149,8 +149,8 @@ describe('GraphsPanel Component (Debtonate)', () => {
           GraphsFrame: {
             name: 'GraphsFrame',
             template: '<div class="graphs-frame" />',
-            props: ['headlineTakeaway', 'scrubberStats', 'scrubberSeriesId'],
-            emits: ['update:scrubbed-period'],
+            props: ['headlineTakeaway', 'scrubberStats', 'scrubberSeriesId', 'scrubberSeriesOptions'],
+            emits: ['update:scrubbed-period', 'update:scrubber-series-id'],
           },
         },
       },
@@ -181,9 +181,25 @@ describe('GraphsPanel Component (Debtonate)', () => {
     expect(singleLoanStats.length).toBe(4);
     expect(singleLoanStats[0].label).toContain('Remaining Balance');
 
-    // Refinancing phase headline compares refinance offers against current loan
+    // Refinancing phase headline compares refinance offers against current loan and uses Scenario sub-pivot
     store.viewPhase = constants.PHASE_REPATRIATE;
     await wrapper.vm.$nextTick();
     expect(String(frame().props('headlineTakeaway'))).toContain('Lower APR Refi');
+
+    const refiSeriesOptions = frame().props('scrubberSeriesOptions') as Array<{ id: string; label: string }>;
+    expect(refiSeriesOptions.map((o) => o.label)).toEqual([constants.NAME_CURRENT_TERMS, 'Lower APR Refi']);
+    expect(frame().props('scrubberSeriesId')).toBe(loanId);
+
+    // Selecting a refi scenario updates store.selectedRefinancingScenarioId and Time-Travel stats
+    const refiScenarioId = store.refinancingScenarios[loanId][0].id;
+    frame().vm.$emit('update:scrubber-series-id', refiScenarioId);
+    await wrapper.vm.$nextTick();
+    expect(store.selectedRefinancingScenarioId).toBe(refiScenarioId);
+    expect(frame().props('scrubberSeriesId')).toBe(refiScenarioId);
+
+    // Selecting core loan clears selectedRefinancingScenarioId back to null
+    frame().vm.$emit('update:scrubber-series-id', loanId);
+    await wrapper.vm.$nextTick();
+    expect(store.selectedRefinancingScenarioId).toBeNull();
   });
 });

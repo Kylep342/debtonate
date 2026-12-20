@@ -143,5 +143,31 @@ describe('DonutGraph Component', () => {
     expect(wrapper.find('.donut-center-value').text()).toBe('$10,000');
     expect(wrapper.find('svg').classes()).toContain('max-w-[180px]');
   });
+
+  it('renders into each component svg ref independently and reacts to anchorId changes', async () => {
+    const first = mount(DonutGraph, {
+      props: { config: {}, graph: mockGraph, anchorId: 'shared-anchor', textured: true },
+      attachTo: document.body,
+    });
+    const second = mount(DonutGraph, {
+      props: { config: {}, graph: mockGraph, anchorId: 'shared-anchor', textured: true },
+      attachTo: document.body,
+    });
+
+    await first.vm.$nextTick();
+    await second.vm.$nextTick();
+
+    expect(first.findAll('path')).toHaveLength(2);
+    expect(second.findAll('path')).toHaveLength(2);
+
+    await second.setProps({ anchorId: 'unique-anchor' });
+    await second.vm.$nextTick();
+
+    expect(second.find('svg').attributes('id')).toBe('donut-graph-unique-anchor');
+    expect(second.findAll('path')[1].attributes('fill')).toBe('url(#donut-tex-unique-anchor-1)');
+
+    first.unmount();
+    second.unmount();
+  });
 });
 

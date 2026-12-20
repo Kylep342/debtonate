@@ -28,10 +28,14 @@ const periodSnapshot: ComputedRef<DebtonatePeriodSnapshot | null> = computed(() 
   if (activePeriod.value === null || !state.loans.length || typeof state.getPaymentSchedule !== 'function') {
     return null;
   }
+  const nominalSchedule = globalOptions.deflateAllMoney && typeof state.getNominalPaymentSchedule === 'function'
+    ? state.getNominalPaymentSchedule(props.loan.id, props.viewedBudgetId)
+    : undefined;
   return getDebtonatePeriodSnapshot(
     Number(props.loan.currentBalance || 0),
     state.getPaymentSchedule(props.loan.id, props.viewedBudgetId),
-    activePeriod.value
+    activePeriod.value,
+    nominalSchedule
   );
 });
 
@@ -116,7 +120,17 @@ const cardBadge: ComputedRef<CardBadge | null> = computed(() => {
       ? { text: 'Paid Off', badgeClass: 'badge-success' }
       : { text: `${globalOptions.Percent(periodSnapshot.value.eradicatedPct)} Paid`, badgeClass: 'badge-primary badge-outline' };
   }
-  return isTotals.value ? { text: 'Aggregate', badgeClass: 'badge-primary badge-outline' } : null;
+  if (isTotals.value) {
+    return { text: 'Aggregate', badgeClass: 'badge-primary badge-outline' };
+  }
+  const offerCount = state.refinancingScenarios?.[props.loan.id]?.length || 0;
+  if (offerCount > 0) {
+    return {
+      text: `${offerCount} ${offerCount === 1 ? 'Offer' : 'Offers'}`,
+      badgeClass: 'badge-secondary',
+    };
+  }
+  return null;
 });
 
 const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
@@ -125,20 +139,8 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
     const cym = globalOptions.cymSuffix || '';
     return [
       {
-        label: `Remaining${cym}`,
-        value: globalOptions.Money(snap.remainingBalance),
-      },
-      {
         label: `Paid to Date${cym}`,
         value: globalOptions.Money(snap.totalPaid),
-      },
-      {
-        label: `Principal Paid${cym}`,
-        value: globalOptions.Money(snap.cumulativePrincipal),
-      },
-      {
-        label: `Interest Paid${cym}`,
-        value: globalOptions.Money(snap.cumulativeInterest),
       },
       {
         label: 'Status',

@@ -115,46 +115,38 @@ export const buildDebtonateBudgetCardPresentation = (
   );
 
   if (periodSnapshot) {
-    let balanceAheadAtPeriod = 0;
+    let interestSavedAtPeriod = 0;
     if (!isDefault && defaultPaymentSchedule && activePeriod !== null) {
       const baseSnap = getDebtonatePeriodSnapshot(
         startingBalance,
         defaultPaymentSchedule,
         activePeriod,
       );
-      balanceAheadAtPeriod = Math.max(
+      interestSavedAtPeriod = Math.max(
         0,
-        Math.round((baseSnap.remainingBalance - periodSnapshot.remainingBalance) * 100) / 100,
+        Math.round((baseSnap.cumulativeInterest - periodSnapshot.cumulativeInterest) * 100) / 100,
       );
     }
 
     let badge: CardBadge | null = null;
     if (periodSnapshot.isPaidOff) {
       badge = { text: 'Debt-Free', badgeClass: 'badge-success' };
-    } else if (!isDefault && balanceAheadAtPeriod > 0) {
-      badge = { text: `${formatMoney(balanceAheadAtPeriod)} less debt`, badgeClass: 'badge-success' };
+    } else if (!isDefault && interestSavedAtPeriod > 0) {
+      badge = { text: `${formatMoney(interestSavedAtPeriod)} saved`, badgeClass: 'badge-success' };
     } else if (isDefault) {
       badge = { text: 'Baseline', badgeClass: 'badge-primary badge-outline' };
     }
 
     const rows: CardMetricRow[] = [
       {
-        label: `Remaining${cymSuffix}`,
-        value: formatMoney(periodSnapshot.remainingBalance),
-      },
-      {
         label: `Paid to Date${cymSuffix}`,
         value: formatMoney(periodSnapshot.totalPaid),
       },
-      {
-        label: `Interest Paid${cymSuffix}`,
-        value: formatMoney(periodSnapshot.cumulativeInterest),
-      },
     ];
-    if (!isDefault && balanceAheadAtPeriod > 0) {
+    if (!isDefault && interestSavedAtPeriod > 0) {
       rows.push({
-        label: `Ahead of Min${cymSuffix}`,
-        value: `${formatMoney(balanceAheadAtPeriod)} less debt`,
+        label: `Interest Saved${cymSuffix}`,
+        value: `${formatMoney(interestSavedAtPeriod)} saved`,
         rowClass: 'bg-success/10',
         labelClass: 'text-success font-semibold',
         valueClass: 'text-success',

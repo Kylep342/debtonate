@@ -75,23 +75,25 @@ export const buildRetirementBudgetCardPresentation = (
   if (periodSnapshot) {
     const badge: CardBadge = periodSnapshot.isDepleted
       ? { text: 'Depleted', badgeClass: 'badge-warning' }
-      : {
-          text: `${formatPercent(periodSnapshot.remainingPct)} left`,
-          badgeClass: 'badge-primary badge-outline',
-        };
+      : periodSnapshot.remainingPct > 100
+        ? {
+            text: `${formatPercent(periodSnapshot.remainingPct)} of start`,
+            badgeClass: 'badge-success badge-outline',
+          }
+        : {
+            text: `${formatPercent(periodSnapshot.remainingPct)} left`,
+            badgeClass: 'badge-primary badge-outline',
+          };
 
     return {
       graphContent: [
         { label: 'Remaining', value: periodSnapshot.balance, color: colorPalette[1] },
-        { label: 'Growth', value: periodSnapshot.cumulativeGrowth, color: colorPalette[0] },
         { label: 'Withdrawn', value: periodSnapshot.cumulativeWithdrawals, color: colorPalette[2] },
       ],
       donutCenterLabel: periodSnapshot.isDepleted ? 'Depleted' : 'Balance',
       donutCenterValue: formatMoney(periodSnapshot.balance),
       badge,
       metrics: [
-        { label: `Balance${cymSuffix}`, value: formatMoney(periodSnapshot.balance) },
-        { label: `Withdrawn${cymSuffix}`, value: formatMoney(periodSnapshot.cumulativeWithdrawals) },
         {
           label: `Retirement Growth${cymSuffix}`,
           value: formatMoney(periodSnapshot.cumulativeGrowth),

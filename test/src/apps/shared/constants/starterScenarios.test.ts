@@ -48,9 +48,27 @@ describe('Starter Scenarios', () => {
       if (scenario.id === 'debtonate-refinance') {
         expect(store.viewPhase).toBe(debtonateConstants.PHASE_REPATRIATE);
         const parentLoanId = store.loans[0].id;
+        expect(store.loans[0].name).toBe('30-Year Mortgage');
+        expect(store.selectedLoanId).toBe(parentLoanId);
         expect(store.refinancingScenarios[parentLoanId]?.length).toBe(2);
+
+        const refiBalanceGraph = store.graphs[debtonateConstants.GRAPH_BALANCES_OVER_TIME];
+        expect(Object.keys(refiBalanceGraph.graphs?.[parentLoanId]?.lines || {})).toHaveLength(3);
       }
     }
+
+    const mortgageScenario = DEBTONATE_STARTER_SCENARIOS.find((s) => s.id === 'debtonate-mortgage')!;
+    const refiScenario = DEBTONATE_STARTER_SCENARIOS.find((s) => s.id === 'debtonate-refinance')!;
+    const multiDebtScenario = DEBTONATE_STARTER_SCENARIOS.find((s) => s.id === 'debtonate-multi-debt')!;
+    expect(refiScenario.state['debtonate.loans'][0]).toEqual(mortgageScenario.state['debtonate.loans'][0]);
+
+    // Switching from refinance scenario to another scenario resets stale selectedLoanId to TOTALS
+    const store = useDebtonateCoreStore();
+    store.clearState();
+    store.importState(refiScenario.state);
+    expect(store.selectedLoanId).toBe('starter-mortgage');
+    store.importState(multiDebtScenario.state);
+    expect(store.selectedLoanId).toBe(debtonateConstants.TOTALS);
   });
 
   it('hydrates every Appreciate starter scenario with valid career and retirement schedules while preserving user currency', () => {

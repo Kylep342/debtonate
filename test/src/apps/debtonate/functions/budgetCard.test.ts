@@ -77,7 +77,7 @@ describe('buildDebtonateBudgetCardPresentation', () => {
     }));
     expect(baselineSnap.badge).toEqual({ text: 'Baseline', badgeClass: 'badge-primary badge-outline' });
     expect(baselineSnap.donutCenterLabel).toBe('Remaining');
-    expect(baselineSnap.metrics.find((m) => m.label === 'Ahead of Min')).toBeUndefined();
+    expect(baselineSnap.metrics.find((m) => m.label === 'Interest Saved')).toBeUndefined();
 
     // Non-default with no lead over baseline during Time-Travel -> null badge
     const noLead = buildDebtonateBudgetCardPresentation(baseInput({
@@ -93,5 +93,23 @@ describe('buildDebtonateBudgetCardPresentation', () => {
     }));
     expect(empty.metrics[0].value).toBe('$0.00');
     expect(empty.metrics.at(-1)?.value).toBe(0);
+  });
+
+  it('tracks cumulative Interest Saved monotonically through Debt-Free to final baseline period', () => {
+    const mid = buildDebtonateBudgetCardPresentation(baseInput({ activePeriod: 10 }));
+    // 10 * (62 - 44) = $180.00 saved
+    expect(mid.badge).toEqual({ text: '$180.00 saved', badgeClass: 'badge-success' });
+    expect(mid.metrics.find((m) => m.label === 'Interest Saved')?.value).toBe('$180.00 saved');
+
+    // Paid off at month 18: continues growing as baseline keeps accruing interest through month 24
+    const atPayoff = buildDebtonateBudgetCardPresentation(baseInput({ activePeriod: 18 }));
+    // 18 * 62 - 18 * 44 = 1116 - 792 = $324.00
+    expect(atPayoff.badge).toEqual({ text: 'Debt-Free', badgeClass: 'badge-success' });
+    expect(atPayoff.metrics.find((m) => m.label === 'Interest Saved')?.value).toBe('$324.00 saved');
+
+    const postPayoff = buildDebtonateBudgetCardPresentation(baseInput({ activePeriod: 24 }));
+    // 24 * 62 - 18 * 44 = 1488 - 792 = $696.00 (strictly larger, never shrinks to $0)
+    expect(postPayoff.badge).toEqual({ text: 'Debt-Free', badgeClass: 'badge-success' });
+    expect(postPayoff.metrics.find((m) => m.label === 'Interest Saved')?.value).toBe('$696.00 saved');
   });
 });

@@ -109,11 +109,6 @@ export const buildCareerBudgetCardPresentation = (
 
     const rows: CardMetricRow[] = [
       { label: `Balance${cymSuffix}`, value: formatMoney(periodSnapshot.balance) },
-      { label: `Contributions${cymSuffix}`, value: formatMoney(periodSnapshot.cumulativeContributions) },
-      {
-        label: `Compound Growth${cymSuffix}`,
-        value: formatMoney(periodSnapshot.cumulativeGrowth),
-      },
     ];
     if (!isDefault && extraNetWorthAtPeriod > 0) {
       rows.push({

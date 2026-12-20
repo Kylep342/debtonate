@@ -5,6 +5,7 @@ import { nextTick } from 'vue';
 import { setActivePinia } from 'pinia';
 
 import LoanDetailsPanel from '@/apps/debtonate/components/LoanDetailsPanel.vue';
+import constants from '@/apps/debtonate/constants/constants';
 import { useDebtonateCoreStore } from '@/apps/debtonate/stores/core';
 import { useGlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 import BaseModal from '@/apps/shared/components/ui/BaseModal.vue';
@@ -200,7 +201,7 @@ describe('LoanDetailsPanel Component', () => {
     // Both Scenario and Budget dropdown menus exist
     const menus = wrapper.findAllComponents(BaseMenu);
     expect(menus.length).toBe(2);
-    expect(menus[0].props('text')).toBe('Auto Loan');
+    expect(menus[0].props('text')).toBe(constants.NAME_CURRENT_TERMS);
     expect(menus[1].props('text')).toBe('Minimum');
 
     // Switch to Scenario via dropdown button
@@ -226,13 +227,13 @@ describe('LoanDetailsPanel Component', () => {
     expect(wrapper.text()).toContain('Refi Offer 1');
     expect(wrapper.text()).toContain('$1,891.36');
 
-    // Delete scenario from TabularAnalysis
-    const deleteBtn = wrapper.find('#btn-delete-scenario-scen-1');
-    expect(deleteBtn.exists()).toBe(true);
-    await deleteBtn.trigger('click');
-    await nextTick();
+    // Comparative Analysis does not expose inline scenario deletion (handled by scenario cards)
+    expect(wrapper.findAll('thead th button')).toHaveLength(0);
 
-    expect(store.deleteRefinancingScenario).toHaveBeenCalledWith('loan-1', 'scen-1');
+    // Deleting the active scenario externally resets selection back to the parent loan
+    store.refinancingScenarios = { 'loan-1': [] };
+    await nextTick();
+    expect(wrapper.findComponent(TabularAnalysis).props('title')).toBe('Auto Loan - Budget Comparison');
   });
 
   it('shows post-inflation minimum payment worth in stat ribbon only when inflation is toggled on', async () => {

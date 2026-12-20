@@ -4,7 +4,7 @@ import { schemeCategory10 } from 'd3-scale-chromatic';
 import { select } from 'd3-selection';
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape';
 import { getActivePinia } from 'pinia';
-import { computed, getCurrentInstance, onMounted, shallowReactive, watch } from 'vue';
+import { computed, getCurrentInstance, onMounted, ref, shallowReactive, watch } from 'vue';
 
 import OverflowTooltip from '@/apps/shared/components/ui/OverflowTooltip.vue';
 import {
@@ -60,17 +60,21 @@ const isTextured = computed<boolean>(() => (
     : Boolean(globalOptions?.chartTexturesEnabled)
 ));
 
-const elId = `donut-graph-${props.anchorId}`;
+const elId = computed<string>(() => `donut-graph-${props.anchorId}`);
+const svgRef = ref<SVGSVGElement | null>(null);
 
 const chart = shallowReactive<Record<string, any>>({});
 
 const initializeChart = () => {
+  const svgNode = svgRef.value;
+  if (!svgNode) return;
+
   const width = 220;
   const height = 220;
   const margin = 12;
   const radius = Math.min(width, height) / 2 - margin;
 
-  const rootSvg = select(`#${elId}`)
+  const rootSvg = select(svgNode)
     .html('')
     .attr('viewBox', `0 0 ${width} ${height}`)
     .attr('preserveAspectRatio', 'xMidYMid meet');
@@ -213,14 +217,13 @@ onMounted(() => {
 });
 
 watch(
-  [() => props.graph, isTextured],
+  [() => props.graph, () => props.anchorId, isTextured],
   ([value]) => {
     if (value) {
       Object.assign(chart, value);
       initializeChart();
     }
   },
-  { immediate: true },
 );
 </script>
 
@@ -228,6 +231,7 @@ watch(
   <div class="relative flex items-center justify-center w-full min-w-0 overflow-hidden my-1">
     <svg
       :id="elId"
+      ref="svgRef"
       role="img"
       :aria-label="donutAriaLabel"
       width="220"

@@ -19,6 +19,8 @@ defineProps<{
 const state: DebtonateCoreStore = useDebtonateCoreStore();
 const globalOptions: GlobalOptionsStore = useGlobalOptionsStore();
 
+const isRefinancingPhase = computed<boolean>(() => state.viewPhase === constants.PHASE_REPATRIATE);
+
 const pivotItems = computed(() => state.loansWithTotals);
 
 const watchedItems = computed(() => state.loans);
@@ -37,22 +39,60 @@ const scrubbedPeriod = computed<number | null>({
     }
   },
 });
-const scrubberSeriesOptions = computed<TimeTravelSeriesOption[]>(() =>
-  state.monthlyBudgets.map((b) => ({
+
+const activeBudgetId = computed<string>(() => {
+  const budgets = state.monthlyBudgets || [];
+  const candidate = state.selectedBudgetId || constants.DEFAULT;
+  if (budgets.some((b) => b.id === candidate)) {
+    return candidate;
+  }
+  return budgets[0]?.id || constants.DEFAULT;
+});
+
+const scrubberSeriesOptions = computed<TimeTravelSeriesOption[]>(() => {
+  if (isRefinancingPhase.value) {
+    const loanId = initialItemId.value;
+    const offers = state.refinancingScenarios?.[loanId] || [];
+    return [
+      { id: loanId, label: constants.NAME_CURRENT_TERMS },
+      ...offers.map((scenario) => ({
+        id: scenario.id,
+        label: state.getLoanName(scenario.id),
+      })),
+    ];
+  }
+  return (state.monthlyBudgets || []).map((b) => ({
     id: b.id,
     label: state.getBudgetName(b.id),
-  }))
-);
+  }));
+});
 
-const selectedScrubberBudgetId = computed<string>({
+const scrubberSeriesLabel = computed<string>(() => (
+  isRefinancingPhase.value ? 'Scenario' : 'Budget'
+));
+
+const selectedScrubberSeriesId = computed<string>({
   get: () => {
-    const candidate = state.selectedBudgetId || constants.DEFAULT;
-    if (scrubberSeriesOptions.value.some((o) => o.id === candidate)) {
-      return candidate;
+    if (isRefinancingPhase.value) {
+      const loanId = initialItemId.value;
+      const candidate = state.selectedRefinancingScenarioId || loanId;
+      if (scrubberSeriesOptions.value.some((o) => o.id === candidate)) {
+        return candidate;
+      }
+      return loanId;
     }
-    return scrubberSeriesOptions.value[0]?.id || constants.DEFAULT;
+    return activeBudgetId.value;
   },
   set: (val: string) => {
+    if (isRefinancingPhase.value) {
+      const nextVal = val === initialItemId.value ? null : val;
+      if (typeof state.setSelectedRefinancingScenarioId === 'function') {
+        state.setSelectedRefinancingScenarioId(nextVal);
+      } else {
+        state.selectedRefinancingScenarioId = nextVal;
+      }
+      return;
+    }
     if (typeof state.setSelectedBudgetId === 'function') {
       state.setSelectedBudgetId(val);
     } else {
@@ -71,17 +111,23 @@ watch(
 const scrubberStats = computed<TimeTravelStat[]>(() => {
   if (scrubbedPeriod.value === null || !state.loans.length) return [];
   const loanId = initialItemId.value;
-  const budgetId = selectedScrubberBudgetId.value || constants.DEFAULT;
+  const budgetId = activeBudgetId.value;
+  const targetId = isRefinancingPhase.value
+    ? (selectedScrubberSeriesId.value || loanId)
+    : loanId;
 
-  const isTotals = loanId === constants.TOTALS;
+  const isTotals = targetId === constants.TOTALS;
   const loanObj = isTotals
     ? null
-    : state.getLoan(loanId) || state.loansWithScenarios.find((s) => s.id === loanId);
+    : state.getLoan(targetId) || state.loansWithScenarios.find((s) => s.id === targetId);
   const startingBalance = isTotals
     ? Number(state.totalCurrentBalance || 0)
     : Number(loanObj?.currentBalance || 0);
 
-  const schedule = state.getPaymentSchedule(loanId, budgetId);
+  const schedule = state.getPaymentSchedule(targetId, budgetId);
+  const nominalSchedule = globalOptions.deflateAllMoney && typeof state.getNominalPaymentSchedule === 'function'
+    ? state.getNominalPaymentSchedule(targetId, budgetId)
+    : undefined;
   const loanPayoffPeriods = isTotals
     ? state.loans.map((l) => ({
       id: l.id,
@@ -94,6 +140,7 @@ const scrubberStats = computed<TimeTravelStat[]>(() => {
     period: scrubbedPeriod.value,
     startingBalance,
     schedule,
+    nominalSchedule,
     loanPayoffPeriods,
     formatters: {
       Money: globalOptions.Money,
@@ -113,22 +160,21 @@ const deepDiveGraphIds: string[] = [
 const headlineTakeaway = computed<string>(() => {
   if (!state.loans.length) return '';
   const loanId = initialItemId.value;
-  const budgetId = selectedScrubberBudgetId.value || constants.DEFAULT;
+  const budgetId = activeBudgetId.value;
   const baseSchedule = typeof state.getPaymentSchedule === 'function'
-    ? state.getPaymentSchedule(loanId, constants.DEFAULT)
+    ? state.getPaymentSchedule(loanId, isRefinancingPhase.value ? budgetId : constants.DEFAULT)
     : undefined;
   const selectedSchedule = typeof state.getPaymentSchedule === 'function'
     ? state.getPaymentSchedule(loanId, budgetId)
     : undefined;
   if (!baseSchedule || !selectedSchedule) return '';
 
-  const isRefinancingPhase = state.viewPhase === constants.PHASE_REPATRIATE;
-  const selectedBudget = state.monthlyBudgets.find((b) => b.id === budgetId);
-  const refinanceOffers = isRefinancingPhase
+  const selectedBudget = (state.monthlyBudgets || []).find((b) => b.id === budgetId);
+  const refinanceOffers = isRefinancingPhase.value
     ? (state.refinancingScenarios?.[loanId] || [])
         .map((scenario) => {
-          const refiSched = state.refinancingSchedules?.[loanId]?.[scenario.id]?.paymentSchedule?.[scenario.id];
-          if (!refiSched) return null;
+          const refiSched = state.getPaymentSchedule(scenario.id, budgetId);
+          if (!refiSched || !refiSched.amortizationSchedule?.length) return null;
           return {
             name: scenario.name || scenario.id,
             payoffMonths: refiSched.amortizationSchedule.length,
@@ -139,7 +185,7 @@ const headlineTakeaway = computed<string>(() => {
     : undefined;
 
   return buildDebtonateHeadlineTakeaway({
-    isRefinancingPhase,
+    isRefinancingPhase: isRefinancingPhase.value,
     isDefaultBudget: budgetId === constants.DEFAULT,
     extraMonthlyPayment: Number(selectedBudget?.relative || 0),
     totalMonthlyPayment: Number(selectedBudget?.absolute || state.totalMinPayment || 0),
@@ -160,7 +206,7 @@ const headlineTakeaway = computed<string>(() => {
   <GraphsFrame
     :key="state.viewPhase"
     v-model:scrubbed-period="scrubbedPeriod"
-    v-model:scrubber-series-id="selectedScrubberBudgetId"
+    v-model:scrubber-series-id="selectedScrubberSeriesId"
     :title="title"
     :graphs="state.graphs"
     :extra-view-ids="extraViewIds"
@@ -174,7 +220,7 @@ const headlineTakeaway = computed<string>(() => {
     pivot-label="Loan"
     :scrubber-stats="scrubberStats"
     :scrubber-series-options="scrubberSeriesOptions"
-    scrubber-series-label="Budget"
+    :scrubber-series-label="scrubberSeriesLabel"
     @update:viewed-item-id="state.setSelectedLoanId"
   >
     <template #extraPivot>

@@ -95,7 +95,6 @@ const graphContent: ComputedRef<Arc[]> = computed(() => {
     const palette = globalOptions.colorPalette || [];
     return [
       { label: 'Remaining', value: snap.balance, color: palette[1] },
-      { label: 'Growth', value: snap.cumulativeGrowth, color: palette[0] },
       { label: 'Withdrawn', value: snap.cumulativeWithdrawals, color: palette[2] },
     ];
   }
@@ -165,14 +164,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
         value: globalOptions.Money(snap.balance),
       },
       {
-        label: `Contributions${cym}`,
-        value: globalOptions.Money(snap.cumulativeContributions),
-      },
-      {
-        label: `Compound Growth${cym}`,
-        value: globalOptions.Money(snap.cumulativeGrowth),
-      },
-      {
         label: `Passive (4% SWR)${cym}`,
         value: `${globalOptions.Money(snap.monthlyPassive)}/mo`,
       },
@@ -186,14 +177,6 @@ const metrics: ComputedRef<CardMetricRow[]> = computed(() => {
     const snap = periodRetirementSnapshot.value;
     const cym = globalOptions.cymSuffix || '';
     return [
-      {
-        label: `Balance${cym}`,
-        value: globalOptions.Money(snap.balance),
-      },
-      {
-        label: `Withdrawn${cym}`,
-        value: globalOptions.Money(snap.cumulativeWithdrawals),
-      },
       {
         label: `Retirement Growth${cym}`,
         value: globalOptions.Money(snap.cumulativeGrowth),

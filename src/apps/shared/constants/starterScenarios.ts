@@ -22,6 +22,16 @@ export interface StarterScenario {
   state: Record<string, any>;
 }
 
+const STARTER_MORTGAGE_LOAN = {
+  id: 'starter-mortgage',
+  name: '30-Year Mortgage',
+  principal: 420000,
+  currentBalance: 395000,
+  annualRate: 0.0675,
+  termInYears: 30,
+  fees: 0,
+} as const;
+
 export const DEBTONATE_STARTER_SCENARIOS: readonly StarterScenario[] = [
   {
     id: 'debtonate-multi-debt',
@@ -88,15 +98,7 @@ export const DEBTONATE_STARTER_SCENARIOS: readonly StarterScenario[] = [
     ],
     state: {
       [debtonateKeys.LS_LOANS]: [
-        {
-          id: 'starter-mortgage',
-          name: '30-Year Mortgage',
-          principal: 420000,
-          currentBalance: 395000,
-          annualRate: 0.0675,
-          termInYears: 30,
-          fees: 0,
-        },
+        { ...STARTER_MORTGAGE_LOAN },
       ],
       [debtonateKeys.LS_BUDGETS]: [
         { id: 'starter-m-1000', relative: 1000 },
@@ -114,44 +116,36 @@ export const DEBTONATE_STARTER_SCENARIOS: readonly StarterScenario[] = [
     app: 'debtonate',
     title: 'Mortgage Refinance Comparison',
     badge: 'Refinancing',
-    description: 'Weigh closing costs against lower rates by comparing 20-year and 15-year refi offers.',
+    description: 'Weigh closing costs against lower rates by comparing 20-year and 15-year refi offers against the 30-year mortgage.',
     metrics: [
-      { label: 'Balance', kind: 'money', value: 340000 },
-      { label: 'Current APR', kind: 'percent', value: 7.125 },
+      { label: 'Balance', kind: 'money', value: STARTER_MORTGAGE_LOAN.currentBalance },
+      { label: 'Current APR', kind: 'percent', value: STARTER_MORTGAGE_LOAN.annualRate * 100 },
       { label: 'Offers', kind: 'count', value: 2, unitLabel: 'refi scenarios' },
     ],
     state: {
       [debtonateKeys.LS_LOANS]: [
-        {
-          id: 'starter-refi-base',
-          name: 'Current Mortgage',
-          principal: 380000,
-          currentBalance: 340000,
-          annualRate: 0.07125,
-          termInYears: 30,
-          fees: 0,
-        },
+        { ...STARTER_MORTGAGE_LOAN },
       ],
       [debtonateKeys.LS_BUDGETS]: [
         { id: 'starter-r-200', relative: 200 },
       ],
       [debtonateKeys.LS_REFINANCING_SCENARIOS]: {
-        'starter-refi-base': [
+        [STARTER_MORTGAGE_LOAN.id]: [
           {
             id: 'starter-refi-20yr',
-            name: '20-Yr Refi (6.15%)',
-            principal: 340000,
-            currentBalance: 340000,
-            annualRate: 0.0615,
+            name: '20-Yr Refi (5.85%)',
+            principal: STARTER_MORTGAGE_LOAN.currentBalance,
+            currentBalance: STARTER_MORTGAGE_LOAN.currentBalance,
+            annualRate: 0.0585,
             termInYears: 20,
             fees: 4500,
           },
           {
             id: 'starter-refi-15yr',
-            name: '15-Yr Refi (5.75%)',
-            principal: 340000,
-            currentBalance: 340000,
-            annualRate: 0.0575,
+            name: '15-Yr Refi (5.45%)',
+            principal: STARTER_MORTGAGE_LOAN.currentBalance,
+            currentBalance: STARTER_MORTGAGE_LOAN.currentBalance,
+            annualRate: 0.0545,
             termInYears: 15,
             fees: 5200,
           },

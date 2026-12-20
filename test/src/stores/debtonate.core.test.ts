@@ -1528,5 +1528,75 @@ describe('Debtonate Core Store', () => {
       // Unknown loan returns null
       expect(state.getEffectiveInterestRate('missing-loan', constants.DEFAULT)).toBeNull();
     });
+
+    it('auto-selects a loan with refinancing offers when entering Refinancing phase or importing', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const autoId = state.createLoan(20000, 0.06, 5, 'Auto Loan', 18000, 0);
+      const mortgageId = state.createLoan(420000, 0.0675, 30, '30-Year Mortgage', 395000, 0);
+      state.createRefinanceScenario(mortgageId, 395000, 0.0585, 20, '20-Yr Refi', 4500);
+
+      // Entering Repatriate from TOTALS (which has no offers) selects the loan with offers
+      state.setSelectedLoanId(constants.TOTALS);
+      state.setPhase(constants.PHASE_REPATRIATE);
+      expect(state.selectedLoanId).toBe(mortgageId);
+
+      // Manual selection back to TOTALS is respected; if TOTALS has consolidation offers, entering Repatriate keeps TOTALS
+      state.setPhase(constants.PHASE_DEBTONATE);
+      state.createRefinanceScenario(constants.TOTALS, 413000, 0.06, 20, 'Consolidation', 3000);
+      state.setSelectedLoanId(constants.TOTALS);
+      state.setPhase(constants.PHASE_REPATRIATE);
+      expect(state.selectedLoanId).toBe(constants.TOTALS);
+
+      // Explicit valid selectedLoanId in importState is honored in non-refi phase and normalized if stale
+      state.importState({
+        loans: state.loans,
+        viewPhase: constants.PHASE_DEBTONATE,
+        selectedLoanId: autoId,
+      });
+      expect(state.selectedLoanId).toBe(autoId);
+
+      state.importState({
+        loans: state.loans,
+        viewPhase: constants.PHASE_DEBTONATE,
+        selectedLoanId: 'stale-loan-id',
+      });
+      expect(state.selectedLoanId).toBe(autoId);
+    });
+
+    it('recalculates refinancing graphs, named tooltips, and comparative analysis when pivoting budgets and Use Highest Payment', () => {
+      const state: DebtonateCoreStore = useDebtonateCoreStore();
+      const mortgageId = state.createLoan(420000, 0.0675, 30, '30-Year Mortgage', 395000, 0);
+      const budgetId = state.createBudget(300);
+      const refiId = state.createRefinanceScenario(mortgageId, 395000, 0.055, 30, '30-Yr Refi (5.5%)', 4000);
+      state.setSelectedLoanId(mortgageId);
+      state.setPhase(constants.PHASE_REPATRIATE);
+
+      const minGraph = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      expect(minGraph.lineName(mortgageId)).toContain(`${constants.NAME_CURRENT_TERMS} | `);
+      expect(minGraph.lineName(refiId)).toContain('30-Yr Refi (5.5%) | ');
+      const minRefiPeriods = minGraph.graphs![mortgageId].lines[refiId].length;
+
+      // Pivoting to extra budget accelerates every scenario in refinancing graphs & tabular analysis
+      state.setSelectedBudgetId(budgetId);
+      const extraGraph = state.graphs[constants.GRAPH_BALANCES_OVER_TIME];
+      const extraRefiPeriods = extraGraph.graphs![mortgageId].lines[refiId].length;
+      expect(extraRefiPeriods).toBeLessThan(minRefiPeriods);
+      expect(state.repatriateTabularAnalysis['Periods to Payoff'][refiId]).toBe(extraRefiPeriods);
+
+      // Toggling Use Highest Payment further accelerates lower-payment refi scenario on that budget
+      state.toggleRefinancingUseHighestPayment();
+      const highestRefiPeriods = state.graphs[constants.GRAPH_BALANCES_OVER_TIME].graphs![mortgageId].lines[refiId].length;
+      expect(highestRefiPeriods).toBeLessThan(extraRefiPeriods);
+
+      // Sub-pivot selection resets when switching loans or deleting the scenario
+      state.setSelectedRefinancingScenarioId(refiId);
+      expect(state.selectedRefinancingScenarioId).toBe(refiId);
+      state.viewLoan(mortgageId, mortgageId);
+      expect(state.selectedRefinancingScenarioId).toBeNull();
+      state.viewLoan(mortgageId, refiId);
+      expect(state.selectedRefinancingScenarioId).toBe(refiId);
+      state.setSelectedLoanId(constants.TOTALS);
+      expect(state.selectedRefinancingScenarioId).toBeNull();
+    });
   });
 });

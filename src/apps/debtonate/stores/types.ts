@@ -30,6 +30,7 @@ export interface DebtonateCoreState {
   roundingScale: Ref<number>;
   selectedBudgetId: Ref<string | null>;
   selectedLoanId: Ref<string | null>;
+  selectedRefinancingScenarioId: Ref<string | null>;
   snowballSort: Ref<boolean>;
   timeTravelPeriod: Ref<number | null>;
   viewPhase: Ref<string>;
@@ -173,6 +174,7 @@ export interface DebtonateCoreActions {
   saveState: () => void;
   setSelectedBudgetId: (id: string | null) => void;
   setSelectedLoanId: (id: string | null) => void;
+  setSelectedRefinancingScenarioId: (id: string | null) => void;
   setTimeTravelPeriod: (period: number | null) => void;
   setPhase: (phase: string) => void;
   setRoundingScale: (newScale: number) => void;
@@ -186,5 +188,5 @@ export interface DebtonateCoreActions {
   unviewBudget: () => void;
   unviewLoan: () => void;
   viewBudget: (id: string) => void;
-  viewLoan: (id: string) => void;
+  viewLoan: (id: string, scenarioId?: string) => void;
 }

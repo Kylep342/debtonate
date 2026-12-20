@@ -51,9 +51,11 @@ export const useDebtonateAnalysis = (
       const fees = scenario.fees || 0;
       const total = paidPrincipal + interest + fees;
       const basePayment = scenario.id === parentLoanId
-        ? parentLoan.minPayment
+        ? (parentLoanId === constants.TOTALS && budget ? budget.absolute : parentLoan.minPayment)
         : schedules.refinancingScenarioPayment(parentLoan, scenario);
-      const monthlyPayment = basePayment + extraPayment;
+      const monthlyPayment = scenario.id === parentLoanId && parentLoanId === constants.TOTALS && budget
+        ? budget.absolute
+        : basePayment + extraPayment;
       const payoffPeriods = schedule.amortizationSchedule.length;
 
       analysis['Current Balance'][scenario.id] = globalOptions.Money(principal);
@@ -75,7 +77,10 @@ export const useDebtonateAnalysis = (
   };
 
   const repatriateTabularAnalysis: ComputedRef<Record<string, Record<string, any>>> = computed(() =>
-    getRefinancingComparativeAnalysis(state.selectedLoanId.value || constants.TOTALS, constants.DEFAULT)
+    getRefinancingComparativeAnalysis(
+      state.selectedLoanId.value || constants.TOTALS,
+      state.selectedBudgetId.value || constants.DEFAULT
+    )
   );
 
   const getLoanComparativeAnalysis = (loanId: string): Record<string, Record<string, any>> => {

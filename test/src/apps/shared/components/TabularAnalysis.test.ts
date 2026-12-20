@@ -186,7 +186,7 @@ describe('TabularAnalysis Component', () => {
     expect(wrapper.text()).toContain('46 years old');
   });
 
-  it('renders delete button for deletable items and emits deleteItem without triggering selectBaseline', async () => {
+  it('does not render inline delete buttons in column headers', async () => {
     const pinia = createTestingPinia({ createSpy: vi.fn });
     setActivePinia(pinia);
 
@@ -199,7 +199,6 @@ describe('TabularAnalysis Component', () => {
         title: 'Refinancing Analysis',
         getItemName: mockGetItemName,
         baselineId: 'b1',
-        canDeleteItem: (id: string) => id !== 'b1',
       },
       global: {
         plugins: [pinia],
@@ -208,14 +207,9 @@ describe('TabularAnalysis Component', () => {
 
     await nextTick();
 
-    expect(wrapper.find('#btn-delete-scenario-b1').exists()).toBe(false);
-    const deleteBtn = wrapper.find('#btn-delete-scenario-b2');
-    expect(deleteBtn.exists()).toBe(true);
-
-    await deleteBtn.trigger('click');
-    expect(wrapper.emitted('deleteItem')).toBeTruthy();
-    expect(wrapper.emitted('deleteItem')![0]).toEqual(['b2']);
-    expect(wrapper.emitted('selectBaseline')).toBeFalsy();
+    expect(wrapper.findAll('thead th button')).toHaveLength(0);
+    await wrapper.findAll('thead th')[2].trigger('click');
+    expect(wrapper.emitted('selectBaseline')).toEqual([['b2']]);
   });
 
   it('allows collapsing and expanding summary highlight cards and uses compact table-sm density', async () => {

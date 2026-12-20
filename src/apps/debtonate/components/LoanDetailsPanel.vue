@@ -131,13 +131,19 @@ const comparativeTabLabel = computed(() => (
   isMobile.value ? 'Comparison' : 'Comparative Analysis'
 ));
 
+const getScenarioLabel = (id: string): string => (
+  currentLoan.value && id === currentLoan.value.id
+    ? constants.NAME_CURRENT_TERMS
+    : state.getLoanName(id)
+);
+
 const scenarioDropdownLabel = computed(() => (
-  activeScenario.value ? state.getLoanName(activeScenario.value.id) : 'Select Scenario'
+  activeScenario.value ? getScenarioLabel(activeScenario.value.id) : 'Select Scenario'
 ));
 
 const scenarioDropdownButtons = computed<Button[]>(() =>
   loanAndScenarios.value.map((item) => ({
-    text: state.getLoanName(item.id),
+    text: getScenarioLabel(item.id),
     onClick: () => setSelectedScenarioId(item.id),
   }))
 );
@@ -166,23 +172,21 @@ const refinancingComparativeAnalysis = computed(() => {
   );
 });
 
-const canDeleteScenario = (id: string): boolean =>
-  Boolean(currentLoan.value && id !== currentLoan.value.id);
-
-const handleDeleteScenario = (scenarioId: string): void => {
-  if (!currentLoan.value) return;
-  state.deleteRefinancingScenario(currentLoan.value.id, scenarioId);
-  if (selectedScenarioId.value === scenarioId) {
-    selectedScenarioId.value = currentLoan.value.id;
-  }
-};
-
 watch(
-  () => state.currentLoanId,
-  (newId) => {
-    if (newId && state.loanDetailsPanelActive) {
+  [() => state.currentLoanId, () => state.loanDetailsPanelActive],
+  ([newId, isActive]) => {
+    if (newId && isActive) {
       currentLoan.value = state.getLoan(newId) || null;
-      selectedScenarioId.value = newId;
+      const loanOffers = state.refinancingScenarios?.[newId] || [];
+      const focusedScenario = state.selectedRefinancingScenarioId;
+      selectedScenarioId.value =
+        focusedScenario && loanOffers.some((s) => s.id === focusedScenario)
+          ? focusedScenario
+          : newId;
+      const candidateBudget = state.selectedBudgetId || constants.DEFAULT;
+      if (state.monthlyBudgets?.some((b) => b.id === candidateBudget)) {
+        setViewedItemId(candidateBudget);
+      }
     }
   },
   { immediate: true },
@@ -389,13 +393,11 @@ watch(
             :note="globalOptions.comparativeInflationNote"
             :analysis="refinancingComparativeAnalysis"
             :items="loanAndScenarios"
-            :get-item-name="state.getLoanName"
+            :get-item-name="getScenarioLabel"
             :baseline-id="activeScenario.id"
-            :can-delete-item="canDeleteScenario"
             :state-hash="state.stateHash"
             class="flex-1 min-h-0 flex flex-col"
             @select-baseline="setSelectedScenarioId"
-            @delete-item="handleDeleteScenario"
           />
           <TabularAnalysis
             v-else

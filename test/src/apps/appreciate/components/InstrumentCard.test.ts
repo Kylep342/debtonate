@@ -223,14 +223,13 @@ describe('InstrumentCard Component (Appreciate)', () => {
     });
 
     expect(wrapper.text()).toContain('$13,000.00');
-    expect(wrapper.text()).toContain('Compound Growth');
     expect(wrapper.text()).toContain('Passive (4% SWR)');
-    const compoundGrowthRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Compound Growth'));
-    expect(compoundGrowthRow).toBeDefined();
-    expect(compoundGrowthRow!.find('b').classes()).toContain('text-base-content');
-    expect(compoundGrowthRow!.find('b').classes()).not.toContain('text-success');
+    const careerLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(careerLabels).toContain('Growth');
+    expect(careerLabels).not.toContain('Compound Growth');
+    expect(careerLabels.filter((l) => l === 'Contributions')).toHaveLength(1);
 
-    // Retirement phase depleted at period 3
+    // Retirement phase depleted at period 3 (2-slice donut: Remaining & Withdrawn, no duplicate Balance/Withdrawn rows)
     store.viewPhase = 'Retirement';
     store.setTimeTravelPeriod(3);
     await wrapper.vm.$nextTick();
@@ -238,6 +237,10 @@ describe('InstrumentCard Component (Appreciate)', () => {
     expect(wrapper.text()).toContain('Depleted');
     expect(wrapper.text()).toContain('Withdrawn');
     expect(wrapper.text()).toContain('$17,500.00');
+    const retirementLabels = wrapper.findAll('tbody tr td:first-child').map((td) => td.text());
+    expect(retirementLabels.filter((l) => l === 'Withdrawn')).toHaveLength(1);
+    expect(retirementLabels).not.toContain('Balance');
+    expect(retirementLabels).not.toContain('Growth');
     const retirementGrowthRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Retirement Growth'));
     expect(retirementGrowthRow).toBeDefined();
     expect(retirementGrowthRow!.find('b').classes()).toContain('text-base-content');

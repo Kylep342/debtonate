@@ -186,6 +186,8 @@ describe('DebtonateView Component', () => {
     await wrapper.vm.$nextTick();
 
     expect(store.loans.length).toBe(1);
+    expect(store.loans[0].name).toBe('30-Year Mortgage');
+    expect(store.selectedLoanId).toBe(store.loans[0].id);
     expect(store.viewPhase).toBe(constants.PHASE_REPATRIATE);
     expect(wrapper.find('[data-testid="site-intro"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="repatriate-applet"]').exists()).toBe(true);

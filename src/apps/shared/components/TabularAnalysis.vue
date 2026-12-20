@@ -14,7 +14,6 @@ const props = withDefaults(
     note?: string;
     exportable?: boolean;
     baselineId?: string | null;
-    canDeleteItem?: (id: string) => boolean;
     showSummaryCards?: boolean;
     stateHash?: string;
   }>(),
@@ -23,7 +22,6 @@ const props = withDefaults(
     note: '',
     exportable: true,
     baselineId: null,
-    canDeleteItem: undefined,
     showSummaryCards: true,
     stateHash: '',
   }
@@ -31,7 +29,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'selectBaseline', id: string): void;
-  (e: 'deleteItem', id: string): void;
 }>();
 
 const showDeltas = ref(Boolean(props.baselineId));
@@ -553,27 +550,15 @@ const handleExportJson = (): void => {
               @click="emit('selectBaseline', item.id)"
             >
               <div class="flex flex-col items-end gap-0.5">
-                <div class="flex items-center gap-1 justify-end">
-                  <OverflowTooltip
-                    tag="span"
-                    :text="getItemName(item.id)"
-                    :detail="displayItems.length > 1 ? (item.id === effectiveBaselineId ? 'Current reference baseline' : 'Click to set as reference baseline') : ''"
-                    :always="displayItems.length > 1"
-                    class="truncate max-w-[140px]"
-                  >
-                    {{ getItemName(item.id) }}
-                  </OverflowTooltip>
-                  <button
-                    v-if="canDeleteItem && canDeleteItem(item.id)"
-                    :id="`${elementIds.BTN_DELETE_SCENARIO_PREFIX}-${item.id}`"
-                    type="button"
-                    class="btn btn-ghost btn-xs text-error hover:bg-error/10 h-5 min-h-0 px-1 font-mono"
-                    title="Delete scenario"
-                    @click.stop="emit('deleteItem', item.id)"
-                  >
-                    x
-                  </button>
-                </div>
+                <OverflowTooltip
+                  tag="span"
+                  :text="getItemName(item.id)"
+                  :detail="displayItems.length > 1 ? (item.id === effectiveBaselineId ? 'Current reference baseline' : 'Click to set as reference baseline') : ''"
+                  :always="displayItems.length > 1"
+                  class="truncate max-w-[140px]"
+                >
+                  {{ getItemName(item.id) }}
+                </OverflowTooltip>
                 <span
                   v-if="props.baselineId && item.id === props.baselineId && displayItems.length > 1"
                   class="badge badge-xs badge-primary uppercase font-bold text-[9px] tracking-wider py-0 px-1"

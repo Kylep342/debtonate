@@ -8,6 +8,24 @@ import { UIDebtLoan } from '@/apps/debtonate/types/core';
 import { computeStateHash } from '@/apps/shared/functions/export';
 import { GlobalOptionsStore } from '@/apps/shared/stores/globalOptions';
 
+export const resolveRefinancingSelectedLoanId = (
+  currentSelectedId: string | null,
+  loans: UIDebtLoan[],
+  refinancingScenarios: Record<string, UIDebtLoan[]>
+): string => {
+  const validIds = new Set([constants.TOTALS, ...loans.map((l) => l.id)]);
+  const normalized = currentSelectedId && validIds.has(currentSelectedId)
+    ? currentSelectedId
+    : constants.TOTALS;
+  if ((refinancingScenarios[normalized]?.length ?? 0) > 0) {
+    return normalized;
+  }
+  const loanWithOffers = loans.find(
+    (loanItem) => (refinancingScenarios[loanItem.id]?.length ?? 0) > 0
+  );
+  return loanWithOffers ? loanWithOffers.id : normalized;
+};
+
 export const useDebtonatePersistence = (
   state: DebtonateCoreState,
   globalOptions: GlobalOptionsStore
@@ -32,6 +50,7 @@ export const useDebtonatePersistence = (
     state.roundingScale.value = 100;
     state.selectedBudgetId.value = constants.DEFAULT;
     state.selectedLoanId.value = constants.TOTALS;
+    state.selectedRefinancingScenarioId.value = null;
     state.snowballSort.value = true;
     state.timeTravelPeriod.value = null;
     state.viewPhase.value = constants.PHASE_DEBTONATE;
@@ -93,6 +112,24 @@ export const useDebtonatePersistence = (
     if (importedViewPhase !== undefined) {
       state.viewPhase.value = importedViewPhase;
     }
+
+    const validLoanIds = new Set([constants.TOTALS, ...state.loans.value.map((l) => l.id)]);
+    const importedSelectedLoanId = data.selectedLoanId;
+    const candidateLoanId =
+      typeof importedSelectedLoanId === 'string' && validLoanIds.has(importedSelectedLoanId)
+        ? importedSelectedLoanId
+        : state.selectedLoanId.value && validLoanIds.has(state.selectedLoanId.value)
+          ? state.selectedLoanId.value
+          : constants.TOTALS;
+
+    state.selectedLoanId.value = state.viewPhase.value === constants.PHASE_REPATRIATE
+      ? resolveRefinancingSelectedLoanId(
+          candidateLoanId,
+          state.loans.value,
+          state.refinancingScenarios.value
+        )
+      : candidateLoanId;
+    state.selectedRefinancingScenarioId.value = null;
   };
 
   const loadState = (): void => {

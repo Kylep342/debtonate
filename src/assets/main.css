@@ -32,6 +32,16 @@
     border-color: color-mix(in oklab, var(--color-primary-content) 45%, transparent);
   }
 
+  [data-theme="retro"] .badge-secondary.badge-outline {
+    color: var(--color-secondary-content);
+    border-color: color-mix(in oklab, var(--color-secondary-content) 45%, transparent);
+  }
+
+  [data-theme="retro"] .badge-warning.badge-outline {
+    color: var(--color-warning-content);
+    border-color: color-mix(in oklab, var(--color-warning-content) 45%, transparent);
+  }
+
   header img {
     margin: 0;
     max-height: 2.25rem;

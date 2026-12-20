@@ -432,6 +432,8 @@ describe('GraphsFrame Component', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).exists()).toBe(true);
+    // Scrubber min aligns to graph data start (minX = 1) rather than forcing a dotless Month 0
+    expect(wrapper.find(`#${elementIds.INPUT_SCRUBBER_RANGE}`).attributes('min')).toBe('1');
     const scrubberLine = wrapper.find('.scrubber-line');
     expect(scrubberLine.exists()).toBe(true);
     expect(scrubberLine.attributes('style')).toContain('display: none');
@@ -449,10 +451,15 @@ describe('GraphsFrame Component', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.find('.scrubber-line').attributes('style')).toContain('display: none');
 
-    // Switching to extra view hides scrubber
+    // Scrub again and switch to extra view -> resets Time-Travel period to null and hides scrubber
+    await wrapper.find(`#${elementIds.INPUT_SCRUBBER_RANGE}`).setValue('6');
+    await wrapper.vm.$nextTick();
     const tableMenuItem = wrapper.findAll('li').find((li) => li.text() === 'Table View');
     await tableMenuItem?.trigger('click');
+    await wrapper.vm.$nextTick();
     expect(wrapper.find(`#${elementIds.TIME_TRAVEL_SCRUBBER}`).exists()).toBe(false);
+    const emittedPeriods = wrapper.emitted('update:scrubbed-period')!;
+    expect(emittedPeriods[emittedPeriods.length - 1]).toEqual([null]);
 
     wrapper.unmount();
   });

@@ -25,7 +25,6 @@ const BTN_THEME_NEXT = 'btn-theme-next';
 const INPUT_THEME_SEARCH = 'input-theme-search';
 const BTN_CLEAR_THEME_SEARCH = 'btn-clear-theme-search';
 const BTN_CARD_COLLAPSE_PREFIX = 'btn-card-collapse';
-const BTN_DELETE_SCENARIO_PREFIX = 'btn-delete-scenario';
 const BAR_REFINANCE_PROMPT = 'bar-refinance-prompt';
 const BTN_DETAILS_REFINANCE = 'btn-details-refinance';
 const BTN_TOGGLE_HIGHLIGHTS = 'btn-toggle-highlights';
@@ -40,13 +39,13 @@ const MENU_ANALYSIS_GRAPH = 'menu-analysis-graph';
 const MENU_ANALYSIS_ENTITY = 'menu-analysis-entity';
 const MENU_ANALYSIS_SERIES = 'menu-analysis-series';
 const MENU_ANALYSIS_CAREER_BUDGET = 'menu-analysis-career-budget';
+const MENU_ANALYSIS_REFINANCING_BUDGET = 'menu-analysis-refinancing-budget';
 const ANALYSIS_HEADLINE_TAKEAWAY = 'analysis-headline-takeaway';
 
 export default Object.freeze({
   GLOBAL_OPTIONS_ID,
   BAR_REFINANCE_PROMPT,
   BTN_CARD_COLLAPSE_PREFIX,
-  BTN_DELETE_SCENARIO_PREFIX,
   BTN_DETAILS_REFINANCE,
   BTN_TOGGLE_HIGHLIGHTS,
   BTN_TOGGLE_CHART_TEXTURES,
@@ -60,6 +59,7 @@ export default Object.freeze({
   MENU_ANALYSIS_ENTITY,
   MENU_ANALYSIS_SERIES,
   MENU_ANALYSIS_CAREER_BUDGET,
+  MENU_ANALYSIS_REFINANCING_BUDGET,
   ANALYSIS_HEADLINE_TAKEAWAY,
   BTN_COPY_SHARE_LINK,
   BTN_EXPORT_SCHEDULE_CSV,

@@ -27,33 +27,59 @@ export const useDebtonateRefinancingGraphs = (
   isInflationHoverActive: ComputedRef<boolean>,
   globalOptions: GlobalOptionsStore
 ) => {
+  const activeBudgetId = computed<string>(() => {
+    const candidate = state.selectedBudgetId.value || constants.DEFAULT;
+    return schedules.monthlyBudgets.value.some((b) => b.id === candidate)
+      ? candidate
+      : constants.DEFAULT;
+  });
+
   const getScenarioPaymentRate = (id: string, anchorId?: string): number => {
     const parentId = anchorId || state.selectedLoanId.value || constants.TOTALS;
     const parentLoan = schedules.getLoan(parentId);
     if (!parentLoan) return 0;
+    const budget = schedules.getBudget(activeBudgetId.value);
+    const extraPayment = budget?.relative || 0;
     if (id === parentId) {
-      return parentLoan.minPayment;
+      return parentId === constants.TOTALS && budget
+        ? budget.absolute
+        : parentLoan.minPayment + extraPayment;
     }
-    return schedules.refinancingSchedules.value[parentId]?.[id]?.paymentAmount || 0;
+    const scenario = state.refinancingScenarios.value[parentId]?.find((s) => s.id === id);
+    if (scenario) {
+      return schedules.refinancingScenarioPayment(parentLoan, scenario) + extraPayment;
+    }
+    return 0;
+  };
+
+  const getScenarioDisplayName = (id: string, anchorId?: string): string => {
+    const parentId = anchorId || state.selectedLoanId.value || constants.TOTALS;
+    return id === parentId ? constants.NAME_CURRENT_TERMS : schedules.getLoanName(id);
   };
 
   const getScenarioLineName = (id: string, anchorId?: string): string => {
     const payment = getScenarioPaymentRate(id, anchorId);
     if (payment > 0) {
       const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
-      return `${globalOptions.Money(payment)}/${suffix}`;
+      return `${getScenarioDisplayName(id, anchorId)} | ${globalOptions.Money(payment)}/${suffix}`;
     }
     return id;
   };
 
-  const getScenarioHoverLineName = (id: string, period?: number, anchorId?: string): string =>
-    formatHoverRateLineName(
+  const getScenarioHoverLineName = (id: string, period?: number, anchorId?: string): string => {
+    const payment = getScenarioPaymentRate(id, anchorId);
+    if (payment <= 0) return id;
+    const suffix = globalOptions.periodsAsDates ? 'month' : 'period';
+    const baseRate = `${globalOptions.Money(payment)}/${suffix}`;
+    const formattedRate = formatHoverRateLineName(
       globalOptions,
-      getScenarioLineName(id, anchorId),
-      getScenarioPaymentRate(id, anchorId),
+      baseRate,
+      payment,
       period,
       isInflationHoverActive.value,
     );
+    return `${getScenarioDisplayName(id, anchorId)} | ${formattedRate}`;
+  };
 
   const getScenarioColor = (id: string): string => {
     if (schedules.getLoan(id)) return globalOptions.colorPalette[0];
@@ -69,17 +95,14 @@ export const useDebtonateRefinancingGraphs = (
   };
 
   const getScenarioSchedule = (
-    parentLoanId: string,
     scenarioId: string
-  ): paymentTypes.PaymentSchedule => (
-    scenarioId === parentLoanId
-      ? schedules.getPaymentSchedule(parentLoanId, constants.DEFAULT)
-      : schedules.refinancingSchedules.value[parentLoanId][scenarioId].paymentSchedule[scenarioId]
-  );
+  ): paymentTypes.PaymentSchedule =>
+    schedules.getPaymentSchedule(scenarioId, activeBudgetId.value);
 
   const refinancingBalancesGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs: Graphs<LineGraphContent> = {};
     const trackNominal = isInflationHoverActive.value;
+    const budgetId = activeBudgetId.value;
 
     schedules.loansWithTotals.value.forEach((parentLoan) => {
       const parentLoanId = parentLoan.id;
@@ -93,9 +116,9 @@ export const useDebtonateRefinancingGraphs = (
       const lines: ChartSeries<Point> = {};
 
       scenarios.forEach((scenario) => {
-        const schedule = getScenarioSchedule(parentLoanId, scenario.id);
+        const schedule = getScenarioSchedule(scenario.id);
         const nomRows = trackNominal
-          ? schedules.getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
+          ? schedules.getNominalPaymentSchedule(scenario.id, budgetId).amortizationSchedule
           : undefined;
 
         maxX = Math.max(maxX, schedule.amortizationSchedule.length);
@@ -134,6 +157,7 @@ export const useDebtonateRefinancingGraphs = (
   const refinancingInterestPaidGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs: Graphs<LineGraphContent> = {};
     const trackNominal = isInflationHoverActive.value;
+    const budgetId = activeBudgetId.value;
 
     schedules.loansWithTotals.value.forEach((parentLoan) => {
       const parentLoanId = parentLoan.id;
@@ -145,9 +169,9 @@ export const useDebtonateRefinancingGraphs = (
       const lines: ChartSeries<Point> = {};
 
       scenarios.forEach((scenario) => {
-        const schedule = getScenarioSchedule(parentLoanId, scenario.id);
+        const schedule = getScenarioSchedule(scenario.id);
         const nomRows = trackNominal
-          ? schedules.getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
+          ? schedules.getNominalPaymentSchedule(scenario.id, budgetId).amortizationSchedule
           : undefined;
 
         let cumulativeInterest = 0;
@@ -193,6 +217,7 @@ export const useDebtonateRefinancingGraphs = (
   const refinancingPaymentValueGraphs: ComputedRef<GraphConfig<LineGraphContent>> = computed(() => {
     const graphs: Graphs<LineGraphContent> = {};
     const trackNominal = isInflationHoverActive.value;
+    const budgetId = activeBudgetId.value;
 
     schedules.loansWithTotals.value.forEach((parentLoan) => {
       const parentLoanId = parentLoan.id;
@@ -204,9 +229,9 @@ export const useDebtonateRefinancingGraphs = (
       const lines: ChartSeries<Point> = {};
 
       scenarios.forEach((scenario) => {
-        const schedule = getScenarioSchedule(parentLoanId, scenario.id);
+        const schedule = getScenarioSchedule(scenario.id);
         const nomRows = trackNominal
-          ? schedules.getNominalPaymentSchedule(scenario.id, constants.DEFAULT).amortizationSchedule
+          ? schedules.getNominalPaymentSchedule(scenario.id, budgetId).amortizationSchedule
           : undefined;
 
         lines[scenario.id] = mapSchedulePoints(

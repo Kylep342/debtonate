@@ -117,6 +117,10 @@ const headerMobilePhaseLabel = computed<string>(() => (
   isRepatriatePhase.value ? 'Refi' : 'Debt'
 ));
 
+const budgetsTabLabel = computed<string>(() => (
+  isRepatriatePhase.value ? constants.SCENARIOS : constants.BUDGETS
+));
+
 useModal(computed<boolean>(() => state.budgetDetailsPanelActive), constants.BUDGET_DETAILS_ID);
 useModal(computed<boolean>(() => state.budgetFormActive), constants.BUDGET_FORM_ID);
 useModal(computed<boolean>(() => state.loanDetailsPanelActive), constants.LOAN_DETAILS_ID);
@@ -209,7 +213,7 @@ const tabClass = (tab: string) => [
           :class="tabClass('budgets')"
           @click="activeTab = 'budgets'"
         >
-          Budgets
+          {{ budgetsTabLabel }}
         </button>
         <button
           type="button"
