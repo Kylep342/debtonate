@@ -1,7 +1,0 @@
-{
-  "database": "dolt",
-  "backend": "dolt",
-  "dolt_mode": "embedded",
-  "dolt_database": "debtonate",
-  "project_id": "225a6eb8-584f-4e99-8bf8-ab653eef3574"
-}
